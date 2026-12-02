@@ -615,7 +615,7 @@ function viewSettings(){
  return `<section class="section settings-form" aria-label="${t("Training settings")}"><h2 class="eyebrow">${t("Preferences")}</h2><label class="setting-row"><span>${t("Appearance")}</span><select id="theme-preference" aria-label="${t("Color theme")}">${['system','light','dark'].map(th=>`<option value="${th}" ${theme===th?'selected':''}>${th==='system'?t("Auto"):th==='light'?t("Light"):t("Dark")}</option>`).join('')}</select></label><label class="setting-row"><span>${t("Language")}</span><select id="language-preference" data-key="language-preference" aria-label="${t("Language")}">${[['auto',t("Auto")],['en','English'],['fr','Français'],['ar','العربية']].map(([v,label])=>`<option value="${v}" ${languagePreference()===v?'selected':''} ${v==='auto'?'':`lang="${v}"`}>${label}</option>`).join('')}</select></label><label class="setting-row"><span>${t("Default weight unit")}</span><select data-setting="unit">${['kg','lb'].map(u=>`<option ${(S.defaultUnit||DEFAULT_UNIT)===u?'selected':''}>${u}</option>`).join('')}</select></label><p class="muted setting-help">${t("Used for new sessions. Existing sets keep their units.")}</p><label class="setting-row"><span>${t("Default rest time")}</span><select data-setting="rest">${[...new Set([30,60,90,120,180,240,300,S.globalRestSeconds])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${S.globalRestSeconds===n?'selected':''}>${t("{n} seconds",{n})}</option>`).join('')}</select></label><label class="setting-row check-setting"><span>${t("Show progression suggestions")}</span><input type="checkbox" data-act="progressiontoggle" ${S.progressionEnabled===false?'':'checked'}></label></section>
  <section class="section settings-data"><h2 class="eyebrow">${t("Your data")}</h2>${backupStatus()}<p class="muted">${t("Workouts are stored only in this browser.")} ${t("{n} sessions",{n:S.sessions.length})} · ${t("{n} custom workouts",{n:S.custom.length})} · ${t("{n} body entries",{n:S.body.length})}.</p><button class="btn" data-destination="data">${icon('download')} ${esc(t("Data & Backups"))}</button></section>
  <section class="section settings-updates" aria-labelledby="updates-heading"><h2 class="eyebrow" id="updates-heading">${t("App updates")}</h2><p class="muted">${t("The app updates itself when it can. Check now to get the newest version straight away. Your workouts and drafts stay on this device.")}</p><div class="row-actions"><button type="button" class="btn" data-check-updates>${icon('download')} ${t("Check for updates")}</button></div><p class="update-status muted" data-update-status role="status" aria-live="polite"></p><p class="muted small" data-app-version></p></section>
- <section class="section settings-help" aria-labelledby="help-heading"><h2 class="eyebrow" id="help-heading">${t("Help")}</h2><p class="muted">${t("See where everything is in five short steps, or read the full guide.")}</p><div class="row-actions"><button type="button" class="btn" data-act="tourstart">${tallyMark(5)} ${t("Take the tour")}</button><a class="btn ghost" href="https://github.com/mshelio/gym-tracker/wiki" target="_blank" rel="noopener">${t("User guide")}</a></div></section>`;
+ <section class="section settings-help" aria-labelledby="help-heading"><h2 class="eyebrow" id="help-heading">${t("Help")}</h2><p class="muted">${t("See where everything is in ten short steps, or read the full guide.")}</p><div class="row-actions"><button type="button" class="btn" data-act="tourstart">${tallyMark(5)} ${t("Take the tour")}</button><a class="btn ghost" href="https://github.com/mshelio/gym-tracker/wiki" target="_blank" rel="noopener">${t("User guide")}</a></div></section>`;
 }
 function sessionOverview(session){
  return `<ul class="session-review-list">${session.exercises.map(e=>`<li><strong>${esc(e.name)}</strong><span>${e.sets.map(x=>`${x.w} × ${x.r}`).join(' · ')} ${esc(e.unit)}</span></li>`).join('')}</ul>`;
@@ -1485,21 +1485,35 @@ let settingsReturn="home";
 const TOUR_KEY="gt-tour-v1";
 const tourSeen=()=>{try{return localStorage.getItem(TOUR_KEY)!==null;}catch{return true;}};
 const markTour=value=>{try{localStorage.setItem(TOUR_KEY,value);}catch{}};
+// Ten steps, two tallies of five. A target may list fallbacks for screens that are empty in a new log.
 const TOUR=[
  {tab:"home",target:".today-workout",get label(){return t("Today");},get title(){return t("Start from Today");},
-  get body(){return t("Your next workout waits here, with one button to start it. The week above shows what's planned, what's done and your rest days.");}},
- {tab:"plan",target:"#app .subnav",get label(){return t("Plan");},get title(){return t("Plan how you train");},
-  get body(){return t("Schedule sets the order of your workouts and rest days. Workouts is where you build and edit them. Exercises lists over 200 moves with photos and the muscles they work.");}},
- {tab:"progress",target:[".progress-summary","#app .subnav"],get label(){return t("Progress");},get title(){return t("See what's improving");},
-  get body(){return t("A plain-words summary, lift charts, records and the muscle map fill in as you log. Every number comes from your own sessions.");}},
+  get body(){return t("Your next workout waits here, with one button to start it. The week strip above shows what's planned, what's done and your rest days. Below it are your body weight and your last session.");}},
+ {tab:"plan",target:[".plan-overview","#app .subnav"],get label(){return t("Schedule");},get title(){return t("Your week, planned");},
+  get body(){return t("The schedule decides which workout comes up on Today. Use a weekly plan with fixed days, or a repeating sequence that moves on each time you train. Any day can be swapped for rest.");}},
+ {tab:"library",target:["#app .view-library > section","#app .subnav"],get label(){return t("Workouts");},get title(){return t("Build your workouts");},
+  get body(){return t("Each workout is a list of exercises with sets, a rep range and rest time. Edit the starters or create your own. Link exercises into supersets, or switch one to time or distance.");}},
+ {tab:"exercises",target:[".exercise-search-panel","#app .subnav"],get label(){return t("Exercises");},get title(){return t("Look up any exercise");},
+  get body(){return t("Over 200 exercises grouped by muscle, with photos and the muscles they work. Search by name, and open one to see its history or change its muscles and equipment.");}},
+ {tab:"progress",target:[".progress-summary",".analytics-dashboard","#app .subnav"],get label(){return t("Progress");},get title(){return t("See what's improving");},
+  get body(){return t("The overview sums up your training in plain words: sessions a week, volume, and which muscles get the most and least work. It fills in as you log, and every number comes from your own sessions.");}},
+ {tab:"lifts",target:[".lift-list","#app .view-lifts .empty","#app .subnav"],get label(){return t("Lifts");},get title(){return t("Lifts and personal records");},
+  get body(){return t("Pick a lift to see its chart, your best sets and your estimated one-rep max. When you're ready, a PR attempt gives you the weight to beat and a warm-up ramp.");}},
+ {tab:"history",target:[".history-toolbar","#app .subnav"],get label(){return t("History");},get title(){return t("Every session you've logged");},
+  get body(){return t("See past sessions as a list or on a calendar, and open any one to review or fix it. Body, the last tab here, tracks your weight and waist over time.");}},
+ {tab:"more",target:".settings-form",get label(){return t("Settings");},get title(){return t("Make it yours");},
+  get body(){return t("The gear opens Settings: light or dark, language, kilograms or pounds, your default rest time, and whether to show weight suggestions. Tap the gear again to go back where you were.");}},
  {tab:"more",target:".settings-data",get label(){return t("Backups");},get title(){return t("Keep a backup");},
   get body(){return t("Your log is saved only on this phone. Export a backup now and then, so you can restore it if you switch phones or clear your browser.");}},
  {tab:"home",target:".today-workout",get label(){return t("Your first workout");},get title(){return t("Your first workout");},
-  get body(){return t("Pick a workout and tap Start. Enter the weight and reps, tick each set when it's done, and the rest timer starts by itself.");}}
-];
-const TALLY_STROKES=["M7 5L6 27","M14 4.5L13.4 27.5","M21 5L20.6 27","M28 4.8L27.4 27.2","M3 22.5L33 8.5"];
+  get body(){return t("Tap Start and the session opens full screen. Enter the weight and reps, tick each set when it's done, and the rest timer starts by itself. Finish shows a review before anything is saved.");}}
+];const TALLY_STROKES=["M7 5L6 27","M14 4.5L13.4 27.5","M21 5L20.6 27","M28 4.8L27.4 27.2","M3 22.5L33 8.5"];
 function tallyMark(lit,fresh=-1){
  return `<svg class="tally" viewBox="0 0 36 32" aria-hidden="true">${TALLY_STROKES.map((d,k)=>`<path d="${d}" pathLength="1" class="${k<lit?"is-lit":""}${k===fresh?" is-fresh":""}"/>`).join("")}</svg>`;
+}
+// One tally of five per five steps; `step` strokes are drawn and the newest one animates.
+function tourTally(step,fresh){
+ return `<span class="tally-row">${Array.from({length:Math.ceil(TOUR.length/5)},(_,g)=>tallyMark(step-g*5,fresh<0?-1:fresh-g*5)).join("")}</span>`;
 }
 // var, not let: views read tourStep and may render before this line runs.
 var tourStep=-1,tourReturnFocus=null,tourPlaceTimer=0;
@@ -1544,7 +1558,7 @@ function showTourStep(i,{forward=true}={}){
  const layer=document.getElementById("tour-layer");
  layer.innerHTML=`<div class="tour-scrim"></div><div class="tour-spot" hidden></div>
  <section class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-body" tabindex="-1">
-  <div class="tour-meta">${tallyMark(i+1,forward?i:-1)}<span class="tour-count">${t("{step} of {total}",{step:i+1,total:TOUR.length})}</span><button type="button" class="tour-skip" data-tour="skip">${t("Skip tour")}</button></div>
+  <div class="tour-meta">${tourTally(i+1,forward?i:-1)}<span class="tour-count">${t("{step} of {total}",{step:i+1,total:TOUR.length})}</span><button type="button" class="tour-skip" data-tour="skip">${t("Skip tour")}</button></div>
   <h2 id="tour-title">${esc(step.title)}</h2><p id="tour-body">${esc(step.body)}</p>
   <div class="tour-actions">${i?`<button type="button" class="btn ghost" data-tour="back">${t("Back a step")}</button>`:"<span></span>"}<button type="button" class="btn primary" data-tour="next">${last?t("Start training"):t("Next: {label}",{label:esc(TOUR[i+1].label)})}</button></div>
  </section>`;
@@ -1583,34 +1597,49 @@ function welcomeStarts(){
   ...(S.schedules.some(s=>s.id==="starter-ppl")?[["ppl",t("Push / Pull / Legs"),t("A repeating plan of 6 workouts, for 3 or more days a week"),"PPL","push"]]:[]),
   ["self",t("I'll set it up myself"),t("Start with an empty plan and build your own workouts."),"+","none"]];
 }
+// A bar that gains a plate with every step: the progress indicator for the three questions.
+function welcomeLoader(i){
+ return `<div class="welcome-loader" aria-hidden="true"><span class="loader-bar"></span>${[0,1,2].map(k=>`<span class="loader-plate p${k}${k<=i?" is-on":""}${k===i?" is-new":""}"></span>`).join("")}<span class="loader-collar${i>=2?" is-on":""}"></span></div>`;
+}
+// The big plate behind the screens turns a notch with each step.
+function welcomeBackdrop(){
+ return `<svg class="welcome-plate" viewBox="0 0 400 400" aria-hidden="true"><defs><path id="plate-arc" d="M200 200m-150 0a150 150 0 1 1 300 0a150 150 0 1 1-300 0"/></defs>
+  <circle cx="200" cy="200" r="196" class="rim"/><circle cx="200" cy="200" r="178"/><circle cx="200" cy="200" r="118"/><circle cx="200" cy="200" r="62"/><circle cx="200" cy="200" r="26" class="bore"/>
+  <text><textPath href="#plate-arc" startOffset="0">GYM TRACKER</textPath><textPath href="#plate-arc" startOffset="25%">20 KG</textPath><textPath href="#plate-arc" startOffset="50%">GYM TRACKER</textPath><textPath href="#plate-arc" startOffset="75%">45 LB</textPath></text></svg>`;
+}
+function welcomeBarbell(){
+ const plates=[[26,150],[20,128],[14,100]];let left="",right="",x=96;
+ plates.forEach(([w,h],k)=>{left+=`<rect class="bb-plate l${k}" x="${x-w}" y="${90-h/2}" width="${w}" height="${h}" rx="5"/>`;right+=`<rect class="bb-plate r${k}" x="${640-x}" y="${90-h/2}" width="${w}" height="${h}" rx="5"/>`;x-=w+5;});
+ return `<svg class="welcome-barbell" viewBox="0 0 640 180" aria-hidden="true"><rect class="bb-bar" x="0" y="84" width="640" height="12" rx="6"/><rect class="bb-sleeve" x="0" y="80" width="112" height="20" rx="6"/><rect class="bb-sleeve" x="528" y="80" width="112" height="20" rx="6"/><rect class="bb-stop" x="100" y="68" width="12" height="44" rx="4"/><rect class="bb-stop" x="528" y="68" width="12" height="44" rx="4"/>${left}${right}</svg>`;
+}
 function welcomeMarkup(){
  const i=welcomeStep,count=`<p class="welcome-count">${t("{n} of {total}",{n:i+1,total:3})}</p>`;
- const strokes=`<div class="welcome-strokes" aria-hidden="true">${[0,1,2].map(k=>`<span class="${k<=i?"is-lit":""}"></span>`).join("")}</div>`;
- const top=i<3?`<div class="welcome-top">${strokes}${count}<button type="button" class="welcome-skip" data-welcome="skip">${t("Skip setup")}</button></div>`:"";
+ const top=i<3?`<div class="welcome-top">${welcomeLoader(i)}${count}<button type="button" class="welcome-skip" data-welcome="skip">${t("Skip setup")}</button></div>`:"";
  const pick=(attr,value,on,inner)=>`<button type="button" class="pick welcome-pick${on?" is-on":""}" data-welcome-${attr}="${value}" aria-pressed="${on}">${inner}</button>`;
  let body="";
- if(i===0)body=`<h1 id="welcome-title" tabindex="-1">${t("Choose your language")}</h1>
+ if(i===0)body=`<p class="welcome-brand"><img src="./assets/icons/icon.svg" alt="" width="28" height="28">Gym Tracker</p><h1 id="welcome-title" tabindex="-1">${t("Choose your language")}</h1>
   <div class="welcome-langs">${WELCOME_LANGS.map(([code,name])=>`<button type="button" class="welcome-lang${lang()===code?" is-on":""}" data-welcome-lang="${code}" lang="${code}" dir="${code==="ar"?"rtl":"ltr"}" aria-pressed="${lang()===code}"><span>${name}</span><svg viewBox="0 0 120 10" preserveAspectRatio="none" aria-hidden="true"><path d="M2 6.5C30 3.5 70 3 118 5.5" pathLength="1"/></svg></button>`).join("")}</div>
   <p class="welcome-note">${t("You can change this later in Settings.")}</p>`;
  else if(i===1)body=`<h1 id="welcome-title" tabindex="-1">${t("How do you weigh your lifts?")}</h1>
   <p class="welcome-lead">${t("Your sets and body weight use this unit. You can switch any exercise later.")}</p>
-  <div class="welcome-picks">${[["kg",t("Kilograms"),"kg"],["lb",t("Pounds"),"lb"]].map(([v,label,short])=>pick("unit",v,welcomeChoice.unit===v,`<span class="badge badge-accent">${short}</span><span><strong>${label}</strong></span>`)).join("")}</div>`;
+  <div class="welcome-units">${[["kg",t("Kilograms"),"20"],["lb",t("Pounds"),"45"]].map(([v,label,stamp])=>`<button type="button" class="welcome-unit${welcomeChoice.unit===v?" is-on":""}" data-welcome-unit="${v}" aria-pressed="${welcomeChoice.unit===v}" aria-label="${label}"><span class="unit-plate" aria-hidden="true"><b>${stamp}</b><i>${v}</i></span><span class="unit-name">${label}</span></button>`).join("")}</div>`;
  else if(i===2)body=`<h1 id="welcome-title" tabindex="-1">${t("How do you want to start?")}</h1>
   <p class="welcome-lead">${t("Pick a plan to follow. Every workout and day can be changed later in Plan.")}</p>
   <div class="welcome-picks">${welcomeStarts().map(([v,label,desc,badge,tone])=>pick("start",v,welcomeChoice.start===v,`<span class="badge ${tone==="none"?"badge-quiet":"badge-"+tone}">${badge}</span><span><strong>${label}</strong><small>${desc}</small></span>`)).join("")}</div>
   <button type="button" class="link-btn welcome-restore" data-welcome="restore">${t("Moving from another phone? Restore a backup")}</button>`;
- else body=`${tallyMark(5,4)}<h1 id="welcome-title" tabindex="-1">${t("You're set")}</h1>
-  <p class="welcome-lead">${t("Take a one-minute look around: where to start a workout, plan your week and see your progress.")}</p>`;
+ else body=`${welcomeBarbell()}<h1 id="welcome-title" tabindex="-1">${t("The bar is loaded")}</h1>
+  <p class="welcome-lead">${t("Take a two-minute walk through the app: where to start a workout, how to plan your week, and where your progress and backups live.")}</p>`;
  const actions=i<3?`${i?`<button type="button" class="btn ghost" data-welcome="back">${t("Back a step")}</button>`:"<span></span>"}<button type="button" class="btn primary" data-welcome="next">${t("Continue")}</button>`
   :`<button type="button" class="btn ghost" data-welcome="notour">${t("Skip the tour")}</button><button type="button" class="btn primary" data-welcome="tour">${tallyMark(5)} ${t("Show me around")}</button>`;
- return `<div class="welcome-inner step-${i}">${top}<div class="welcome-body">${body}</div><div class="welcome-actions">${actions}</div></div>`;
-}
-function showWelcome(i){
+ return `${welcomeBackdrop()}<div class="welcome-inner step-${i}">${top}<div class="welcome-body">${body}</div><div class="welcome-actions">${actions}</div></div>`;
+}function showWelcome(i){
  welcomeStep=i;
  if(i===1&&!welcomeChoice.unit)welcomeChoice.unit=S.defaultUnit||(/^en-(US|LR|MM)$/i.test(navigator.language||"")?"lb":"kg");
  let layer=document.getElementById("welcome");
  if(!layer){layer=document.createElement("section");layer.id="welcome";layer.setAttribute("role","dialog");layer.setAttribute("aria-modal","true");layer.setAttribute("aria-labelledby","welcome-title");document.body.append(layer);document.documentElement.classList.add("welcoming");}
- layer.innerHTML=welcomeMarkup();layer.scrollTop=0;
+ const plate=layer.querySelector(".welcome-plate");
+ if(plate){layer.querySelector(".welcome-inner").outerHTML=welcomeMarkup().slice(welcomeBackdrop().length);}else layer.innerHTML=welcomeMarkup();
+ layer.dataset.step=i;layer.scrollTop=0;
  layer.querySelector("#welcome-title")?.focus({preventScroll:true});
 }
 // Saves the unit and the chosen starting plan. A weekly plan keeps rest days predictable for a beginner.

@@ -27,7 +27,7 @@ A new user gets a short welcome before anything else:
 1. **Choose your language**: English, Français or العربية. The screen translates as soon as you tap one.
 2. **Kilograms or pounds** for your lifts and body weight.
 3. **A starting plan**: full body three days a week, upper and lower four days a week, Push / Pull / Legs, or set it up yourself. The plan starts on the day you set it up, so Today opens on a workout. You can also restore a backup here if you're moving from another phone.
-4. **A one-minute tour** of Today, Plan, Progress and backups, which you can skip.
+4. **A ten-step walkthrough**, about two minutes, which you can skip. It covers Today, the schedule, workouts, the exercise list, the progress overview, lifts and records, history, Settings and backups, and ends on your first workout.
 
 Every choice can be changed later, and the tour can be replayed from **Settings → Help → Take the tour**. If you already have workouts in the app, you never see the welcome.
 

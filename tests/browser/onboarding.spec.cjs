@@ -9,7 +9,7 @@ const title=page=>page.locator('#welcome-title');
 const next=page=>welcome(page).getByRole('button',{name:'Continue',exact:true});
 const tourCard=page=>page.locator('#tour-layer .tour-card');
 
-test('first run: language, unit and plan, then the five-step tour', { tag: ['@cross-engine'] },async({page})=>{
+test('first run: language, unit and plan, then the ten-step tour', { tag: ['@cross-engine'] },async({page})=>{
  await page.goto('/gym-tracker/');
  await expect(welcome(page)).toBeVisible();
  await expect(title(page)).toHaveText('Choose your language');
@@ -41,7 +41,7 @@ test('first run: language, unit and plan, then the five-step tour', { tag: ['@cr
  await next(page).click();
  await next(page).click();
 
- await expect(title(page)).toHaveText("You're set");
+ await expect(title(page)).toHaveText('The bar is loaded');
  await welcome(page).getByRole('button',{name:'Show me around'}).click();
  await expect(welcome(page)).toHaveCount(0);
 
@@ -49,14 +49,20 @@ test('first run: language, unit and plan, then the five-step tour', { tag: ['@cr
  await expect(page.locator('.today-workout h2')).toHaveText('Full body');
  const card=tourCard(page);
  const steps=[
-  ['home','Start from Today','.today-workout','Next: Plan'],
-  ['plan','Plan how you train','#app .subnav','Next: Progress'],
-  ['progress',"See what's improving",'#app .subnav','Next: Backups'],
+  ['home','Start from Today','.today-workout','Next: Schedule'],
+  ['plan','Your week, planned','.plan-overview','Next: Workouts'],
+  ['library','Build your workouts','#app .view-library > section','Next: Exercises'],
+  ['exercises','Look up any exercise','.exercise-search-panel','Next: Progress'],
+  ['progress',"See what's improving",'.analytics-dashboard','Next: Lifts'],
+  ['lifts','Lifts and personal records','#app .view-lifts .empty','Next: History'],
+  ['history',"Every session you've logged",'.history-toolbar','Next: Settings'],
+  ['more','Make it yours','.settings-form','Next: Backups'],
   ['more','Keep a backup','.settings-data','Next: Your first workout'],
   ['home','Your first workout','.today-workout','Start training'],
  ];
  for(const [i,[view,heading,target,label]] of steps.entries()){
-  await expect(card).toContainText(`${i+1} of 5`);
+  await expect(card).toContainText(`${i+1} of 10`);
+  await expect(card.locator('.tally path.is-lit')).toHaveCount(i+1);
   await expect(card.locator('#tour-title')).toHaveText(heading);
   await expect(page.locator(`#app .view-${view}`)).toBeVisible();
   await expect(page.locator(target).first()).toBeVisible();
@@ -115,7 +121,7 @@ test('Skip setup goes straight to the app and Settings can replay the tour',asyn
  await page.getByRole('button',{name:/Take the tour/}).click();
  const card=tourCard(page);
  await expect(card.locator('#tour-title')).toHaveText('Start from Today');
- await card.getByRole('button',{name:'Next: Plan'}).click();
+ await card.getByRole('button',{name:'Next: Schedule'}).click();
  await card.getByRole('button',{name:'Back',exact:true}).click();
  await expect(card.locator('#tour-title')).toHaveText('Start from Today');
  await page.keyboard.press('Escape');
@@ -131,7 +137,7 @@ test('keyboard focus stays inside the welcome screen and the tour card',async({p
  }
  await next(page).click();await next(page).click();await next(page).click();
  await welcome(page).getByRole('button',{name:'Show me around'}).click();
- await tourCard(page).getByRole('button',{name:'Next: Plan'}).click();
+ await tourCard(page).getByRole('button',{name:'Next: Schedule'}).click();
  for(let i=0;i<6;i++){
   await page.keyboard.press('Tab');
   expect(await page.evaluate(()=>!!document.activeElement.closest('.tour-card'))).toBe(true);

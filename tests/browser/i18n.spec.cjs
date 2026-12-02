@@ -55,7 +55,7 @@ test('the workout session and the tour work in Arabic', async({page})=>{
  await page.locator('.settings-launch').click();
  await page.locator('[data-act=tourstart]').click();
  const card=page.locator('.tour-card');
- await expect(card).toContainText('1 من 5');
+ await expect(card).toContainText('1 من 10');
  await page.keyboard.press('Escape');
  await expect(page.locator('#tour-layer')).toHaveCount(0);
  // A workout session is translated, while exercise names stay as they are in the catalog.
