@@ -48,6 +48,8 @@ test('resuming a draft after its workout template changes preserves the original
 });
 
 test('browsing does not start a timer; explicit pause, resume, stop and reset survive reload', { tag: ['@mobile-webkit','@cross-engine'] },async({page})=>{
+ // Three reloads plus timer waits outrun the 20-second mobile WebKit budget.
+ test.slow();
  // Only control wall time: workout clocks use Date.now(), while real browser
  // timers keep reload/service-worker lifecycle independent of fake animation frames.
  let now=Date.now();await page.clock.setFixedTime(now);
