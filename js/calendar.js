@@ -1,4 +1,5 @@
 // Calendar events use local YYYY-MM-DD dates; no UTC conversion or inferred missed days.
+import { t } from "./i18n.js";
 const EVENT_TYPES=new Set(["planned","rest","skipped","completed"]);
 const ID=/^(?!(?:__proto__|constructor|prototype)$)[A-Za-z0-9_.~:@+-]{1,190}$/;
 export function isLocalDate(date){
@@ -7,16 +8,16 @@ export function isLocalDate(date){
  return !Number.isNaN(stamp.getTime())&&stamp.toISOString().slice(0,10)===date;
 }
 export function validateCalendarEvents(events){
- if(!Array.isArray(events))throw Error("Calendar events must be an array");
+ if(!Array.isArray(events))throw Error(t("Calendar events must be an array"));
  const ids=new Set();
  for(const e of events){
-  if(!e||!ID.test(e.id)||ids.has(e.id))throw Error("Calendar event IDs must be unique and valid");
+  if(!e||!ID.test(e.id)||ids.has(e.id))throw Error(t("Calendar event IDs must be unique and valid"));
   ids.add(e.id);
-  if(!isLocalDate(e.date)||!EVENT_TYPES.has(e.type))throw Error("Invalid calendar event date or type");
-  if(e.workoutId!=null&&!ID.test(e.workoutId))throw Error("Invalid calendar workout ID");
-  if(e.sessionId!=null&&!ID.test(e.sessionId))throw Error("Invalid calendar session ID");
-  if(typeof e.updatedAt!=="string"||!Number.isFinite(Date.parse(e.updatedAt))||!/(Z|[+-]\d{2}:\d{2})$/.test(e.updatedAt))throw Error("Invalid calendar event timestamp");
-  if(e.type==="completed"&&!e.sessionId)throw Error("Completed event must link to a session");
+  if(!isLocalDate(e.date)||!EVENT_TYPES.has(e.type))throw Error(t("Invalid calendar event date or type"));
+  if(e.workoutId!=null&&!ID.test(e.workoutId))throw Error(t("Invalid calendar workout ID"));
+  if(e.sessionId!=null&&!ID.test(e.sessionId))throw Error(t("Invalid calendar session ID"));
+  if(typeof e.updatedAt!=="string"||!Number.isFinite(Date.parse(e.updatedAt))||!/(Z|[+-]\d{2}:\d{2})$/.test(e.updatedAt))throw Error(t("Invalid calendar event timestamp"));
+  if(e.type==="completed"&&!e.sessionId)throw Error(t("Completed event must link to a session"));
  }
  return events;
 }

@@ -1,4 +1,5 @@
 import { LOCAL_KEY, DRAFT_KEY } from "./config.js";
+import { t } from "./i18n.js";
 const DB_NAME = "gym-tracker", STORE = "snapshots";
 const empty = () => ({sessions:[],calendarEvents:[],body:[],custom:[],schedules:[],drafts:{},preferences:{}});
 function open(idb){return new Promise((resolve,reject)=>{const r=idb.open(DB_NAME,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE);};r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("Database blocked"));r.onsuccess=()=>resolve(r.result);});}
@@ -9,8 +10,8 @@ export function createLocalStorage({state,preferences,toast,idb=globalThis.index
  const current=()=>({sessions:state.sessions,calendarEvents:state.calendarEvents,body:state.body,custom:state.custom,schedules:state.schedules,drafts:state.drafts,preferences:preferences()});
  async function initialize(){
    if(!idb)return safeLegacy();
-   try{db=await open(idb);}catch{toast("IndexedDB unavailable; using browser storage.");return safeLegacy();}
-   let prior;try{prior=legacy();}catch(error){db.close();throw new Error('Legacy data is malformed; export or restore your backup before migration. '+error.message);}
+   try{db=await open(idb);}catch{toast(t("IndexedDB unavailable; using browser storage."));return safeLegacy();}
+   let prior;try{prior=legacy();}catch(error){db.close();throw new Error(t("Legacy data is malformed; export or restore your backup before migration. {error}",{error:error.message}));}
    // Atomic, idempotent first-run copy. Keep localStorage untouched for recovery.
    const data=await new Promise((resolve,reject)=>{
      const tx=db.transaction(STORE,"readwrite"),store=tx.objectStore(STORE),req=store.get("primary");let value;
@@ -21,7 +22,7 @@ export function createLocalStorage({state,preferences,toast,idb=globalThis.index
    });
    mode="idb";revision=data._revision||0;return data;
  }
- function safeLegacy(){try{return legacy();}catch{toast("Stored data could not be read. Restore a JSON backup.");return empty();}}
+ function safeLegacy(){try{return legacy();}catch{toast(t("Stored data could not be read. Restore a JSON backup."));return empty();}}
  async function readLocal(){return mode==="idb"?(await query(db,"readonly",s=>s.get("primary"))||empty()):safeLegacy();}
  async function writeLocal(){
    // Serialize full-snapshot writes and capture state when each transaction starts.

@@ -3,6 +3,7 @@
 // with the same panel everywhere. The real <select> and <input> stay in the page and keep the
 // value: choosing something sets it and fires the usual input and change events, so nothing else
 // in the app needs to know these exist.
+import { t, intlLocale, monthName, weekdayName, isRTL } from "./i18n.js";
 const doc=document;
 const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const compact=()=>matchMedia('(max-width: 640px)').matches;
@@ -11,10 +12,11 @@ const pad=n=>String(n).padStart(2,'0');
 const iso=(y,m,d)=>y+'-'+pad(m+1)+'-'+pad(d);
 const parseIso=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?{y:+m[1],m:+m[2]-1,d:+m[3]}:null;};
 const todayIso=()=>{const n=new Date();return iso(n.getFullYear(),n.getMonth(),n.getDate());};
-const MONTHS=Array.from({length:12},(_,i)=>new Date(2025,i,1).toLocaleDateString(undefined,{month:'long'}));
-const MONTHS_SHORT=Array.from({length:12},(_,i)=>new Date(2025,i,1).toLocaleDateString(undefined,{month:'short'}));
-const WEEKDAYS=Array.from({length:7},(_,i)=>new Date(2024,0,1+i).toLocaleDateString(undefined,{weekday:'narrow'}));
-const WEEKDAYS_LONG=Array.from({length:7},(_,i)=>new Date(2024,0,1+i).toLocaleDateString(undefined,{weekday:'long'}));
+// Month and weekday names are read per use, so a language switch shows up without a reload.
+// Weekdays start on Monday (index 0), matching the grid's lead-day maths below.
+const monthsShort=()=>Array.from({length:12},(_,i)=>monthName(i,'short'));
+const weekdaysNarrow=()=>Array.from({length:7},(_,i)=>weekdayName(i,'narrow'));
+const monthYear=(m,y)=>monthName(m)+' '+y;
 const CHEVRON_L='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>';
 const CHEVRON_R='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 const CHECK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
@@ -87,7 +89,7 @@ function openSelect(select){
    else if(child.tagName==='OPTION')addOption(child);
   }
   const panel=el('div','pk-select');
-  const name=select.getAttribute('aria-label')||select.closest('label')?.firstChild?.textContent?.trim()||select.labels?.[0]?.textContent?.trim()||'Choose an option';
+  const name=select.getAttribute('aria-label')||select.closest('label')?.firstChild?.textContent?.trim()||select.labels?.[0]?.textContent?.trim()||t("Choose an option");
   list.setAttribute('aria-label',name);
   if(compact()){const h=el('div','pk-title');h.textContent=name;panel.append(h);}
   panel.append(list);
@@ -128,36 +130,36 @@ function openDate(input){
   const value=parseIso(input.value);
   let cursor=value||now,view={y:cursor.y,m:cursor.m},mode='days';
   const panel=el('div','pk-calendar',{role:'dialog'});
-  const name=input.labels?.[0]?.firstChild?.textContent?.trim()||input.getAttribute('aria-label')||'Choose a date';
+  const name=input.labels?.[0]?.firstChild?.textContent?.trim()||input.getAttribute('aria-label')||t("Choose a date");
   const close=openPanel({anchor:input,panel,label:name});
   const pick=p=>{
    const v=iso(p.y,p.m,p.d);
    if(input.value!==v){input.value=v;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}
    close(true);
   };
-  const shift=(dm)=>{const t=view.y*12+view.m+dm;view={y:Math.floor(t/12),m:((t%12)+12)%12};};
+  const shift=(dm)=>{const total=view.y*12+view.m+dm;view={y:Math.floor(total/12),m:((total%12)+12)%12};};
   const draw=(focusDay)=>{
    panel.replaceChildren();
    const head=el('div','pk-cal-head');
-   const prev=el('button','pk-nav',{type:'button','aria-label':mode==='days'?'Previous month':'Previous year'});prev.innerHTML=CHEVRON_L;
-   const next=el('button','pk-nav',{type:'button','aria-label':mode==='days'?'Next month':'Next year'});next.innerHTML=CHEVRON_R;
-   const title=el('button','pk-cal-title',{type:'button','aria-live':'polite','aria-label':mode==='days'?'Choose month and year':'Back to days'});
-   title.textContent=mode==='days'?MONTHS[view.m]+' '+view.y:String(view.y);
+   const prev=el('button','pk-nav',{type:'button','aria-label':mode==='days'?t("Previous month"):t("Previous year")});prev.innerHTML=CHEVRON_L;
+   const next=el('button','pk-nav',{type:'button','aria-label':mode==='days'?t("Next month"):t("Next year")});next.innerHTML=CHEVRON_R;
+   const title=el('button','pk-cal-title',{type:'button','aria-live':'polite','aria-label':mode==='days'?t("Choose month and year"):t("Back to days")});
+   title.textContent=mode==='days'?monthYear(view.m,view.y):String(view.y);
    prev.onclick=()=>{mode==='days'?shift(-1):view.y--;draw();prev.isConnected&&panel.querySelector('.pk-nav')?.focus();};
    next.onclick=()=>{mode==='days'?shift(1):view.y++;draw();panel.querySelectorAll('.pk-nav')[1]?.focus();};
    title.onclick=()=>{mode=mode==='days'?'months':'days';draw();};
    head.append(prev,title,next);panel.append(head);
    if(mode==='months'){
     const grid=el('div','pk-months');
-    MONTHS_SHORT.forEach((label,i)=>{
+    monthsShort().forEach((label,i)=>{
      const b=el('button','pk-month',{type:'button','aria-pressed':String(i===view.m&&view.y===(value?.y??-1)&&i===value?.m)});b.textContent=label;
      if(i===now.m&&view.y===now.y)b.classList.add('is-today');
      b.onclick=()=>{view.m=i;mode='days';draw(true);};grid.append(b);
     });
     panel.append(grid);return;
    }
-   const wk=el('div','pk-weekdays',{'aria-hidden':'true'});WEEKDAYS.forEach(d=>{const s=el('span');s.textContent=d;wk.append(s);});panel.append(wk);
-   const grid=el('div','pk-days',{role:'grid','aria-label':MONTHS[view.m]+' '+view.y});
+   const wk=el('div','pk-weekdays',{'aria-hidden':'true'});weekdaysNarrow().forEach(d=>{const s=el('span');s.textContent=d;wk.append(s);});panel.append(wk);
+   const grid=el('div','pk-days',{role:'grid','aria-label':monthYear(view.m,view.y)});
    const first=new Date(view.y,view.m,1),lead=(first.getDay()+6)%7;
    const start=new Date(view.y,view.m,1-lead);
    for(let i=0;i<42;i++){
@@ -166,7 +168,7 @@ function openDate(input){
     if(i>=35&&p.m!==view.m&&i%7===0)break;
     const b=el('button','pk-day',{type:'button',tabindex:'-1'});
     b.textContent=p.d;b.dataset.date=iso(p.y,p.m,p.d);
-    b.setAttribute('aria-label',d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
+    b.setAttribute('aria-label',d.toLocaleDateString(intlLocale(),{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
     if(p.m!==view.m)b.classList.add('is-outside');
     if(cmp(p,now)===0)b.classList.add('is-today');
     if(value&&cmp(p,value)===0){b.classList.add('is-selected');b.setAttribute('aria-pressed','true');}
@@ -176,14 +178,14 @@ function openDate(input){
    }
    panel.append(grid);
    const foot=el('div','pk-cal-foot');
-   const t=el('button','pk-today',{type:'button'});t.textContent='Today';t.disabled=!inRange(now);t.onclick=()=>pick(now);foot.append(t);
+   const todayBtn=el('button','pk-today',{type:'button'});todayBtn.textContent=t("Today");todayBtn.disabled=!inRange(now);todayBtn.onclick=()=>pick(now);foot.append(todayBtn);
    panel.append(foot);
    if(focusDay){(panel.querySelector('.pk-day[tabindex="0"]')||panel.querySelector('.pk-day:not(:disabled)'))?.focus({preventScroll:true});}
   };
   draw(true);
   panel.addEventListener('keydown',e=>{
    if(mode!=='days'||!e.target.classList?.contains('pk-day'))return;
-   const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];
+   const side=isRTL()?-1:1,step={ArrowLeft:-side,ArrowRight:side,ArrowUp:-7,ArrowDown:7}[e.key];
    let target=null;
    const from=parseIso(e.target.dataset.date);
    if(step){target=new Date(from.y,from.m,from.d+step);}

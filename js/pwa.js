@@ -1,4 +1,5 @@
 // Registration is additive; a failed worker never prevents local-first logging.
+import { t } from "./i18n.js";
 const banner=document.createElement('div');
 banner.id='pwa-status';
 banner.setAttribute('role','status');
@@ -12,11 +13,11 @@ const message=(text,action)=>{
  banner.replaceChildren(document.createTextNode(text));
  // Informational notices step aside so they never cover workout controls; update prompts stay until handled.
  if(!action)hideTimer=setTimeout(()=>{banner.hidden=true;},8000);
- if(action){const button=document.createElement('button');button.type='button';button.textContent='Update now';button.className='pwa-status-action';button.addEventListener('click',action);banner.append(button);}
- if(!action){const close=document.createElement('button');close.type='button';close.className='pwa-status-dismiss';close.textContent='Dismiss';close.setAttribute('aria-label','Dismiss PWA notification');close.addEventListener('click',()=>{banner.hidden=true;});banner.append(close);}
+ if(action){const button=document.createElement('button');button.type='button';button.textContent=t("Update now");button.className='pwa-status-action';button.addEventListener('click',action);banner.append(button);}
+ if(!action){const close=document.createElement('button');close.type='button';close.className='pwa-status-dismiss';close.textContent=t("Dismiss");close.setAttribute('aria-label',t("Dismiss PWA notification"));close.addEventListener('click',()=>{banner.hidden=true;});banner.append(close);}
  banner.hidden=false;
 };
-const connectivity=()=>{if(!navigator.onLine)message('You are offline. Workout logging and saved drafts remain available on this device.');else if(!banner.querySelector('button'))banner.hidden=true;};
+const connectivity=()=>{if(!navigator.onLine)message(t("You are offline. Workout logging and saved drafts remain available on this device."));else if(!banner.querySelector('button'))banner.hidden=true;};
 window.addEventListener('online',connectivity);
 window.addEventListener('offline',connectivity);
 connectivity();
@@ -25,14 +26,14 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(applying){applying=false;location.reload();}});
  navigator.serviceWorker.register('./sw.js',{scope:'./'}).then(reg=>{
   const offer=()=>{if(!reg.waiting||!navigator.serviceWorker.controller)return;
-   message('App update ready. Finish logging and check that your draft is saved before updating.',()=>{
+   message(t("App update ready. Finish logging and check that your draft is saved before updating."),()=>{
     // Never discard an uncommitted draft with an unsolicited reload.
     if(document.querySelector('[data-save-status][data-state="pending"],[data-save-status][data-state="error"],[data-save-status][data-state="conflict"]')){
-     message('Save or export your current draft before updating.');return;
+     message(t("Save or export your current draft before updating."));return;
     }
     applying=true;
     const worker=reg.waiting;
-    message('Updating…');
+    message(t("Updating…"));
     // iOS home-screen apps do not always fire controllerchange, so also reload
     // when the new worker activates, and after a short wait as a last resort.
     const reloadOnce=()=>{if(applying){applying=false;location.reload();}};
@@ -44,7 +45,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
   offer();
   reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',offer));
   registration=reg;offerUpdate=offer;
- }).catch(()=>{if(navigator.onLine)message('Offline installation unavailable; online logging still works.');});
+ }).catch(()=>{if(navigator.onLine)message(t("Offline installation unavailable; online logging still works."));});
 }
 
 // Settings: "Check for updates" asks the server for a newer app shell on demand.
@@ -53,7 +54,7 @@ const updateStatus=text=>{const s=document.querySelector('[data-update-status]')
 const showVersion=async()=>{
  const v=document.querySelector('[data-app-version]');
  if(!v||v.dataset.filled)return;v.dataset.filled='1';
- try{const key=(await caches.keys()).find(k=>k.startsWith('gt-shell-'));v.textContent=key?'Installed version: '+key.slice(9):'';}catch{v.textContent='';}
+ try{const key=(await caches.keys()).find(k=>k.startsWith('gt-shell-'));v.textContent=key?t("Installed version: {version}",{version:key.slice(9)}):'';}catch{v.textContent='';}
 };
 new MutationObserver(showVersion).observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
 const waitForInstall=worker=>new Promise(resolve=>{
@@ -64,14 +65,14 @@ const waitForInstall=worker=>new Promise(resolve=>{
 document.addEventListener('click',async event=>{
  const button=event.target.closest?.('[data-check-updates]');
  if(!button)return;
- if(!navigator.onLine){updateStatus('You are offline. Connect to the internet to check for updates.');return;}
- if(!registration){updateStatus('Updates are not available in this browser. Reload the page to get the newest version.');return;}
- button.disabled=true;updateStatus('Checking for updates…');
+ if(!navigator.onLine){updateStatus(t("You are offline. Connect to the internet to check for updates."));return;}
+ if(!registration){updateStatus(t("Updates are not available in this browser. Reload the page to get the newest version."));return;}
+ button.disabled=true;updateStatus(t("Checking for updates…"));
  try{
   await registration.update();
   await waitForInstall(registration.installing);
-  if(registration.waiting&&navigator.serviceWorker.controller){updateStatus('A new version is ready. Tap Update now in the bar at the bottom to install it.');offerUpdate();}
-  else updateStatus('You have the latest version.');
- }catch{updateStatus('Could not reach the server. Try again in a moment.');}
+  if(registration.waiting&&navigator.serviceWorker.controller){updateStatus(t("A new version is ready. Tap Update now in the bar at the bottom to install it."));offerUpdate();}
+  else updateStatus(t("You have the latest version."));
+ }catch{updateStatus(t("Could not reach the server. Try again in a moment."));}
  finally{if(button.isConnected)button.disabled=false;}
 });

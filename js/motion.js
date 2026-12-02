@@ -2,6 +2,7 @@
 // render call: this module watches what was replaced and animates only what actually
 // changed (a new screen, a sheet opening, a set being ticked). It never blocks input,
 // holds no app state, and does nothing when the user asks for reduced motion.
+import { intlLocale, isRTL } from "./i18n.js";
 const app=document.getElementById('app');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const off=()=>reduced.matches||typeof Element.prototype.animate!=='function';
@@ -83,7 +84,7 @@ function enterView(from,to){
  const a=TAB_ORDER.indexOf(from),b=TAB_ORDER.indexOf(to),tap=recentOrigin();
  items.forEach(({el,box},i)=>{
   let x=0,y=14,scale=1;
-  if(a>=0&&b>=0){x=b>a?24:-24;y=0;}          // tab to tab: content comes from the side the tab is on
+  if(a>=0&&b>=0){x=(b>a?24:-24)*(isRTL()?-1:1);y=0;}          // tab to tab: content comes from the side the tab is on
   else if(tap){                               // anything else opened by a tap grows out of that tap
    const dx=tap.x-(box.left+box.width/2),dy=tap.y-(box.top+box.height/2),reach=Math.hypot(dx,dy)||1,pull=Math.min(40,reach*.14);
    x=dx/reach*pull;y=dy/reach*pull; // position only: scaling would shrink tap targets while they settle
@@ -150,15 +151,16 @@ function burst(anchor,count,delay,power){
 }
 function countUp(el,duration,delay){
  const text=el.textContent.trim();
- if(!/^\d[\d,]*$/.test(text))return;
- const target=Number(text.replace(/,/g,''));
+ // Group separators: "," in English, a (narrow) no-break space in French.
+ if(!/^\d[\d,  ]*$/.test(text))return;
+ const target=Number(text.replace(/\D/g,''));
  if(!target)return;
- const grouped=text.includes(','),start=performance.now()+delay;
+ const grouped=/\D/.test(text),start=performance.now()+delay;
  el.textContent='0';
  const frame=now=>{
   if(!el.isConnected)return;
   const p=Math.min(1,Math.max(0,(now-start)/duration)),value=Math.round(target*(1-Math.pow(1-p,3)));
-  el.textContent=p===1?text:grouped?value.toLocaleString('en-US'):String(value);
+  el.textContent=p===1?text:grouped?value.toLocaleString(intlLocale()||'en-US'):String(value);
   if(p<1)requestAnimationFrame(frame);
  };
  requestAnimationFrame(frame);

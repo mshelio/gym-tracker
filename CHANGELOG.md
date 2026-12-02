@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- French and Arabic, alongside English. Settings → Language offers Auto (follows the browser), English, Français and العربية. The choice is stored on the device like the colour theme and is not part of backups.
+- Arabic is laid out right to left. Directional icons mirror; charts, the muscle map and numbers keep their left-to-right geometry and Latin digits. Arabic text falls back to Noto Sans Arabic or the system's Arabic font.
+- Dates and numbers follow the chosen language through `Intl`. Exercise and workout names stay as they are.
+
 ## [v1.4.0] — 2026-12-02
 
 A mobile-first redesign around Today, Plan and Progress, plus much richer set logging. Backups stay version 4, and v1–v4 backups still import. Release notes: [v1.4.0](https://github.com/mshelio/gym-tracker/releases/tag/v1.4.0).
