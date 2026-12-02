@@ -540,7 +540,7 @@ function viewHome(){
  const weeklyCount=S.sessions.filter(x=>x.date>=thisWeekStart&&x.date<=today()).length;
  const lastTile=last?`<button class="tile today-last" data-act="opensession" data-id="${esc(last.id)}"><span class="eyebrow">Last session</span><strong class="tile-title">${esc(last.dayName)}</strong><span class="muted">${esc(fmtDate(last.date))}, ${last.exercises.reduce((n,e)=>n+e.sets.length,0)} sets</span><span class="tile-action">View session</span></button>`
   :`<div class="tile today-last"><span class="eyebrow">Last session</span><p class="muted">Your first completed workout will appear here.</p></div>`;
- return `<section class="today-dashboard" aria-label="Today dashboard">${weekOverview(week,weeklyCount)}${todayHero(active,day)}${day||S.sessions.length?todayMuscles(day):""}
+ return `<section class="today-dashboard" aria-label="Today dashboard">${tourInvite()}${weekOverview(week,weeklyCount)}${todayHero(active,day)}${day||S.sessions.length?todayMuscles(day):""}
  <div class="home-metrics"><button class="tile" data-act="homebody"><span class="eyebrow">Body weight</span><strong class="metric-value">${body?esc(body.weight)+' <small>'+esc(body.unit||DEFAULT_UNIT)+'</small>':'—'}</strong><span class="muted">${body?esc(fmtDate(body.date)):'No entries yet'}</span><span class="tile-action">+ Log weight</span></button>${lastTile}</div>${backupReminder()}</section>`;
 }
 const STARTER_WORKOUTS={
@@ -601,7 +601,8 @@ function viewSettings(){
  const theme=document.documentElement?.dataset?.themePreference||"system";
  return `<section class="section settings-form" aria-label="Training settings"><h2 class="eyebrow">Preferences</h2><label class="setting-row"><span>Appearance</span><select id="theme-preference" aria-label="Color theme">${['system','light','dark'].map(t=>`<option value="${t}" ${theme===t?'selected':''}>${t==='system'?'Auto':t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></label><label class="setting-row"><span>Default weight unit</span><select data-setting="unit">${['kg','lb'].map(u=>`<option ${(S.defaultUnit||DEFAULT_UNIT)===u?'selected':''}>${u}</option>`).join('')}</select></label><p class="muted setting-help">Used for new sessions. Existing sets keep their units.</p><label class="setting-row"><span>Default rest time</span><select data-setting="rest">${[...new Set([30,60,90,120,180,240,300,S.globalRestSeconds])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${S.globalRestSeconds===n?'selected':''}>${n} seconds</option>`).join('')}</select></label><label class="setting-row check-setting"><span>Show progression suggestions</span><input type="checkbox" data-act="progressiontoggle" ${S.progressionEnabled===false?'':'checked'}></label></section>
  <section class="section settings-data"><h2 class="eyebrow">Your data</h2>${backupStatus()}<p class="muted">Workouts are stored only in this browser. ${S.sessions.length} sessions · ${S.custom.length} custom workouts · ${S.body.length} body entries.</p><button class="btn" data-destination="data">${icon('download')} Data &amp; Backups</button></section>
- <section class="section settings-updates" aria-labelledby="updates-heading"><h2 class="eyebrow" id="updates-heading">App updates</h2><p class="muted">The app updates itself when it can. Check now to get the newest version straight away. Your workouts and drafts stay on this device.</p><div class="row-actions"><button type="button" class="btn" data-check-updates>${icon('download')} Check for updates</button></div><p class="update-status muted" data-update-status role="status" aria-live="polite"></p><p class="muted small" data-app-version></p></section>`;
+ <section class="section settings-updates" aria-labelledby="updates-heading"><h2 class="eyebrow" id="updates-heading">App updates</h2><p class="muted">The app updates itself when it can. Check now to get the newest version straight away. Your workouts and drafts stay on this device.</p><div class="row-actions"><button type="button" class="btn" data-check-updates>${icon('download')} Check for updates</button></div><p class="update-status muted" data-update-status role="status" aria-live="polite"></p><p class="muted small" data-app-version></p></section>
+ <section class="section settings-help" aria-labelledby="help-heading"><h2 class="eyebrow" id="help-heading">Help</h2><p class="muted">See where everything is in five short steps, or read the full guide.</p><div class="row-actions"><button type="button" class="btn" data-act="tourstart">${tallyMark(5)} Take the tour</button><a class="btn ghost" href="https://github.com/mshelio/gym-tracker/wiki" target="_blank" rel="noopener">User guide</a></div></section>`;
 }
 function sessionOverview(session){
  return `<ul class="session-review-list">${session.exercises.map(e=>`<li><strong>${esc(e.name)}</strong><span>${e.sets.map(x=>`${x.w} × ${x.r}`).join(' · ')} ${esc(e.unit)}</span></li>`).join('')}</ul>`;
@@ -1442,7 +1443,124 @@ window.addEventListener("popstate",event=>{
 });
 // The settings button toggles: a second tap returns to the screen it was opened from.
 let settingsReturn="home";
-document.querySelector(".settings-launch")?.addEventListener("click",()=>{
+/* ---------- first-run tour ---------- */
+// Five stops, drawn as a chalk tally: four strokes, then the fifth strikes them
+// through, like the app icon. Seen/dismissed is a per-device UI flag, not training
+// data, so it lives in localStorage rather than the v4 backup.
+const TOUR_KEY="gt-tour-v1";
+const tourSeen=()=>{try{return localStorage.getItem(TOUR_KEY)!==null;}catch{return true;}};
+const markTour=value=>{try{localStorage.setItem(TOUR_KEY,value);}catch{}};
+const TOUR=[
+ {tab:"home",target:".today-workout",label:"Today",title:"Start from Today",
+  body:"Your next workout waits here, with one button to start it. The week above shows what's planned, what's done and your rest days."},
+ {tab:"plan",target:"#app .subnav",label:"Plan",title:"Plan how you train",
+  body:"Schedule sets the order of your workouts and rest days. Workouts is where you build and edit them. Exercises lists over 200 moves with photos and the muscles they work."},
+ {tab:"progress",target:[".progress-summary","#app .subnav"],label:"Progress",title:"See what's improving",
+  body:"A plain-words summary, lift charts, records and the muscle map fill in as you log. Every number comes from your own sessions."},
+ {tab:"more",target:".settings-data",label:"Backups",title:"Keep a backup",
+  body:"Your log is saved only on this phone. Export a backup now and then, so you can restore it if you switch phones or clear your browser."},
+ {tab:"home",target:".today-workout",label:"Your first workout",title:"Your first workout",
+  body:"Pick a workout and tap Start. Enter the weight and reps, tick each set when it's done, and the rest timer starts by itself."}
+];
+const TALLY_STROKES=["M7 5L6 27","M14 4.5L13.4 27.5","M21 5L20.6 27","M28 4.8L27.4 27.2","M3 22.5L33 8.5"];
+function tallyMark(lit,fresh=-1){
+ return `<svg class="tally" viewBox="0 0 36 32" aria-hidden="true">${TALLY_STROKES.map((d,k)=>`<path d="${d}" pathLength="1" class="${k<lit?"is-lit":""}${k===fresh?" is-fresh":""}"/>`).join("")}</svg>`;
+}
+function tourInvite(){
+ if(tourStep>=0||S.sessions.length||tourSeen())return "";
+ return `<section class="tour-invite" aria-labelledby="tour-invite-title">${tallyMark(5)}<div><h2 id="tour-invite-title">New here?</h2><p>A one-minute tour shows where to start a workout, plan your week and see your progress.</p></div><div class="row-actions"><button type="button" class="btn primary small" data-act="tourstart">Show me around</button><button type="button" class="btn ghost small" data-act="tourdismiss">Not now</button></div></section>`;
+}
+// var, not let: views read tourStep and may render before this line runs.
+var tourStep=-1,tourReturnFocus=null,tourPlaceTimer=0;
+function tourTarget(){
+ const step=TOUR[tourStep];
+ if(!step)return null;
+ // A step may list fallbacks: a new log has no summary yet, so ring the section switcher instead.
+ for(const sel of [].concat(step.target)){const el=[...document.querySelectorAll(sel)].find(el=>el.getClientRects().length);if(el)return el;}
+ return null;
+}
+function placeTour(){
+ const layer=document.getElementById("tour-layer");if(!layer||tourStep<0)return;
+ const spot=layer.querySelector(".tour-spot"),card=layer.querySelector(".tour-card"),scrim=layer.querySelector(".tour-scrim"),el=tourTarget();
+ const wide=matchMedia("(min-width: 760px)").matches;
+ card.classList.toggle("is-floating",wide&&!!el);
+ if(!el){spot.hidden=true;scrim.classList.add("is-dim");card.style.top=card.style.left="";return;}
+ spot.hidden=false;scrim.classList.remove("is-dim");
+ const r=el.getBoundingClientRect(),pad=8;
+ // Keep the ring inside the part of the screen the card leaves free.
+ const floor=wide?innerHeight-8:card.getBoundingClientRect().top-12;
+ const top=Math.max(8,r.top-pad),bottom=Math.max(top+40,Math.min(floor,r.bottom+pad));
+ Object.assign(spot.style,{top:top+"px",left:Math.max(4,r.left-pad)+"px",width:Math.min(innerWidth-8,r.width+pad*2)+"px",height:(bottom-top)+"px"});
+ if(wide){
+  const cw=card.offsetWidth,ch=card.offsetHeight;
+  // Below the ring, else above it, else tucked into its lower right corner so the heading stays visible.
+  let y=bottom+16,x=r.left;
+  if(y+ch>innerHeight-16){y=top-ch-16;if(y<16){y=innerHeight-ch-16;x=r.right-cw-16;}}
+  card.style.top=Math.max(16,y)+"px";card.style.left=Math.min(Math.max(16,x),innerWidth-cw-16)+"px";
+ }else card.style.top=card.style.left="";
+}
+function queueTourPlace(){
+ if(tourStep<0)return;
+ clearTimeout(tourPlaceTimer);
+ requestAnimationFrame(placeTour);
+ // Screens animate in; measure again once they have settled.
+ tourPlaceTimer=setTimeout(placeTour,460);
+}
+function showTourStep(i,{forward=true}={}){
+ tourStep=i;const step=TOUR[i],last=i===TOUR.length-1;
+ sheet=null;
+ if(S.tab!==step.tab)navigateView(step.tab);else render();
+ const layer=document.getElementById("tour-layer");
+ layer.innerHTML=`<div class="tour-scrim"></div><div class="tour-spot" hidden></div>
+ <section class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-body" tabindex="-1">
+  <div class="tour-meta">${tallyMark(i+1,forward?i:-1)}<span class="tour-count">${i+1} of ${TOUR.length}</span><button type="button" class="tour-skip" data-tour="skip">Skip tour</button></div>
+  <h2 id="tour-title">${esc(step.title)}</h2><p id="tour-body">${esc(step.body)}</p>
+  <div class="tour-actions">${i?`<button type="button" class="btn ghost" data-tour="back">Back</button>`:"<span></span>"}<button type="button" class="btn primary" data-tour="next">${last?"Start training":"Next: "+esc(TOUR[i+1].label)}</button></div>
+ </section>`;
+ const el=tourTarget();
+ if(el){const y=el.getBoundingClientRect().top+scrollY-(matchMedia("(min-width: 760px)").matches?120:88);window.scrollTo({top:Math.max(0,y)});}
+ layer.querySelector(".tour-card").focus();
+ queueTourPlace();
+}
+function startTour(){
+ if(tourStep>=0)return;
+ tourReturnFocus=document.activeElement;
+ const layer=document.createElement("div");layer.id="tour-layer";document.body.append(layer);
+ document.documentElement.classList.add("touring");
+ showTourStep(0);
+}
+function endTour(how){
+ if(tourStep<0)return;
+ markTour(how);tourStep=-1;clearTimeout(tourPlaceTimer);
+ document.getElementById("tour-layer")?.remove();document.documentElement.classList.remove("touring");
+ if(how==="done"){
+  if(S.tab!=="home")navigateView("home");else render();
+  window.scrollTo({top:0});
+  (document.querySelector('.today-workout .btn.primary')||document.querySelector('.today-workout button')||document.querySelector('nav.tabs button'))?.focus();
+ }else{render();(tourReturnFocus?.isConnected?tourReturnFocus:document.querySelector(".settings-launch"))?.focus();}
+}
+document.addEventListener("click",event=>{
+ const b=event.target.closest?.("#tour-layer [data-tour]");if(!b)return;
+ const act=b.dataset.tour;
+ if(act==="skip")endTour("skipped");
+ else if(act==="back"&&tourStep>0)showTourStep(tourStep-1,{forward:false});
+ else if(act==="next"){if(tourStep===TOUR.length-1)endTour("done");else showTourStep(tourStep+1);}
+});
+document.addEventListener("keydown",event=>{
+ if(tourStep<0)return;
+ if(event.key==="Escape"){event.preventDefault();endTour("skipped");return;}
+ if(event.key!=="Tab")return;
+ const card=document.querySelector("#tour-layer .tour-card");if(!card)return;
+ const items=[...card.querySelectorAll("button")];if(!items.length)return;
+ const first=items[0],last=items[items.length-1];
+ if(event.shiftKey&&(document.activeElement===first||document.activeElement===card)){event.preventDefault();last.focus();}
+ else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+ else if(!card.contains(document.activeElement)){event.preventDefault();first.focus();}
+});
+window.addEventListener("resize",queueTourPlace);
+window.addEventListener("scroll",()=>{if(tourStep>=0)requestAnimationFrame(placeTour);},{passive:true});
+window.addEventListener("popstate",()=>{if(tourStep>=0)endTour("skipped");});
+if(typeof MutationObserver==="function"&&document.getElementById("app"))new MutationObserver(queueTourPlace).observe(document.getElementById("app"),{childList:true});document.querySelector(".settings-launch")?.addEventListener("click",()=>{
  if(S.tab==="more"||S.tab==="data"){navigateView(NAV_VIEWS.has(settingsReturn)?settingsReturn:"home");return;}
  settingsReturn=S.tab;navigateView("more");
 });
@@ -1690,6 +1808,8 @@ $("#app").addEventListener("click", async e => {
    if(act==="homeschedule"||act==="homeprogress"||act==="homehistory"){navigateView({homeschedule:"plan",homeprogress:"progress",homehistory:"history"}[act]);return;}
    S.dayId=getDay(b.dataset.id)?.id||activeWorkoutId()||nextDayId();workoutExpanded.clear();if(getDraft(S.dayId).workoutTimer.state!=="running")startWorkoutFor(S.dayId);navigateView("log");return;
   }
+  if(act==="tourstart"){startTour();return;}
+  if(act==="tourdismiss"){markTour("dismissed");render();toast("You can take the tour any time from Settings.");return;}
   if(act==="recoverbackup"){S.tab="data";render();await exportJSON();return;}
   if(act==="reloadconflict"){window.location.reload();return;}
   if(["manageschedules","closeschedules","newschedule","editschedule","cancelschedule","activateschedule","skipscheduled","movescheduleday","addscheduleday","removescheduleday","saveschedule","deleteschedule"].includes(act)){await scheduleAction(b);return;}
