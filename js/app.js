@@ -14,7 +14,7 @@ import { muscleMapData,MUSCLE_HEADS } from "./muscle-map-data.js";
 import { renderMuscleMap,renderExerciseMusclePreview,renderMuscleFigure,headLabel } from "./muscle-map-view.js";
 import { exerciseKey,hardSetCount,normalizeExerciseSetting,convertIncrement,resolveRestSeconds } from "./exercise-settings.js";
 import { createTimers } from "./timers.js";
-import { resolveExerciseMetadata,resolveExerciseIdentity,getExerciseCatalog,setUserExerciseMuscles } from "./exercise-catalog.js";
+import { resolveExerciseMetadata,resolveExerciseIdentity,getExerciseCatalog,setUserExerciseMuscles,builtInExerciseMetadata,muscleLinkName,EQUIPMENT_TYPES } from "./exercise-catalog.js";
 import { validateCalendarEvents,upsertCalendarEvent,removeCalendarEvent,shiftCalendarMonth,calendarPeriod,calendarDays,calendarAdherence } from "./calendar.js";
 
 (() => {
@@ -161,9 +161,16 @@ function starterSchedule(sessions=S.sessions){
 }
 function activeSchedule(){return S.schedules.find(s=>s.id===S.activeScheduleId) || null;}
 const scheduleIndex = (schedule=activeSchedule()) => scheduleIndexFor(schedule);
-function nextSlot(){const s=activeSchedule();return s ? s.days[scheduleIndex(s)] : null;}
+// A one-week swap is stored as calendar events, so a weekly plan honours today's event first.
+function todayOverride(){return (S.calendarEvents||[]).find(e=>e.date===today()&&(e.type==="planned"||e.type==="rest"))||null;}
+function nextSlot(){
+  const s=activeSchedule();if(!s)return null;
+  if(s.mode==="weekly"){const o=todayOverride();if(o?.type==="rest")return null;if(o?.workoutId&&getDay(o.workoutId))return o.workoutId;}
+  return s.days[scheduleIndex(s)];
+}
 function nextDayId(){
   const s=activeSchedule();
+  if(s?.mode==="weekly"&&todayOverride()?.workoutId&&getDay(todayOverride().workoutId))return todayOverride().workoutId;
   if(s){for(let offset=0;offset<s.days.length;offset++){const id=s.days[(scheduleIndex(s)+offset)%s.days.length];if(id && getDay(id))return id;}}
   return ORDER.find(id=>getDay(id)) || S.custom[0]?.id;
 }
@@ -209,7 +216,7 @@ function viewScheduleEditor(){
   const s=S.scheduleEditing;
   const options=id=>`<option value="" ${id==null?"selected":""}>Rest day</option>`+allDays().map(w=>`<option value="${esc(w.id)}" ${w.id===id?"selected":""}>${esc(w.name)}</option>`).join("");
   return `<div class="section stack schedule-editor"><h2 class="display-title">${S.schedules.some(w=>w.id===s.id)?"Edit schedule":"New schedule"}</h2><p class="muted">${s.mode==="weekly"?"Assign any workout or rest to each weekday.":"Reorder days, repeat workouts, or insert rest days. This sequence repeats independently of calendar weekdays."}</p><label class="field-label">Schedule name<input type="text" maxlength="80" data-schedule-name data-key="schedule-name" value="${esc(s.name)}" placeholder="e.g. Upper / Lower, Full body, My PPL"></label>
-  ${s.days.map((id,i)=>`<div class="schedule-edit-row"><label>${s.mode==="weekly"?WEEKDAYS[i]:"Step "+(i+1)}<select data-schedule-day="${i}" aria-label="${s.mode==="weekly"?WEEKDAYS[i]:"Step "+(i+1)} workout">${options(id)}</select></label><div class="row-actions"><button class="btn small" data-act="movescheduleday" data-i="${i}" data-dir="-1" aria-label="Move day ${i+1} up" ${i===0?"disabled":""}>↑</button><button class="btn small" data-act="movescheduleday" data-i="${i}" data-dir="1" aria-label="Move day ${i+1} down" ${i===s.days.length-1?"disabled":""}>↓</button>${s.mode==="cycle"?`<button class="btn small danger" data-act="removescheduleday" data-i="${i}" ${s.days.length===1?"disabled":""}>Remove</button>`:""}</div></div>`).join("")}
+  ${s.days.map((id,i)=>`<div class="schedule-edit-row"><label>${s.mode==="weekly"?WEEKDAYS[i]:"Step "+(i+1)}<select data-schedule-day="${i}" aria-label="${s.mode==="weekly"?WEEKDAYS[i]:"Step "+(i+1)} workout">${options(id)}</select></label><div class="row-actions"><select class="schedule-swap" data-schedule-swap="${i}" aria-label="Swap ${s.mode==="weekly"?WEEKDAYS[i]:"step "+(i+1)} with another day"><option value="">Swap with…</option>${s.days.map((other,k)=>k===i?"":`<option value="${k}">${s.mode==="weekly"?WEEKDAYS[k]:"Step "+(k+1)}: ${esc(other?getDay(other)?.name||"Workout":"Rest")}</option>`).join("")}</select><button class="btn small" data-act="movescheduleday" data-i="${i}" data-dir="-1" aria-label="Move day ${i+1} up" ${i===0?"disabled":""}>↑</button><button class="btn small" data-act="movescheduleday" data-i="${i}" data-dir="1" aria-label="Move day ${i+1} down" ${i===s.days.length-1?"disabled":""}>↓</button>${s.mode==="cycle"?`<button class="btn small danger" data-act="removescheduleday" data-i="${i}" ${s.days.length===1?"disabled":""}>Remove</button>`:""}</div></div>`).join("")}
   ${s.mode==="cycle"?`<button class="btn" data-act="addscheduleday" ${s.days.length>=28?"disabled":""}>+ Add day</button><label class="field-label">Next step after saving<select data-schedule-cursor>${s.days.map((id,i)=>`<option value="${i}" ${i===s.cursor?"selected":""}>Step ${i+1} · ${esc(id?getDay(id)?.name:"Rest")}</option>`).join("")}</select></label>`:""}<p class="muted">Include at least one workout. Saving makes this your active schedule.</p><div class="row-actions two"><button class="btn primary" data-act="saveschedule">Save & use schedule</button><button class="btn" data-act="cancelschedule">Cancel</button></div></div>`;
 }
 async function scheduleAction(b){
@@ -243,6 +250,29 @@ function matchDraftDefinition(day,entry,index){
   if(positional&&(entry.name===positional.n||(positional.alt||[]).includes(entry.name)))return positional;
   return day.ex.find(def=>entry.name===def.n||(def.alt||[]).includes(entry.name))||null;
 }
+// Supersets are chains of adjacent exercises linked with supersetNext, capped at four.
+const SUPERSET_MAX=4;
+function supersetGroup(list,i){
+ if(!Array.isArray(list)||!list[i])return [i];
+ let a=i,b=i;
+ while(a>0&&list[a-1]?.supersetNext)a--;
+ while(b<list.length-1&&list[b]?.supersetNext)b++;
+ return Array.from({length:b-a+1},(_,k)=>a+k);
+}
+// Caps every chain at SUPERSET_MAX members and clears a dangling link on the last row.
+function capSupersets(list){
+ let size=1;
+ list.forEach((e,i)=>{
+  if(e.supersetNext&&i<list.length-1&&size<SUPERSET_MAX){e.supersetNext=true;size++;}
+  else{delete e.supersetNext;size=1;}
+ });
+ return list;
+}
+const MEASURES=["reps","time","distance"];
+const measureOf=e=>MEASURES.includes(e?.measure)?e.measure:"reps";
+// Fields a session copies from the workout template.
+const MEASURE_WORD={reps:"reps",time:"seconds",distance:"meters"},MEASURE_SHORT={reps:"reps",time:"sec",distance:"m"},MEASURE_LABEL={reps:"Reps",time:"Time (seconds)",distance:"Distance (meters)"},MEASURE_CAP={reps:50,time:3600,distance:10000};
+const templateFields=e=>({...(e.supersetNext?{supersetNext:true}:{}),...(measureOf(e)!=="reps"?{measure:e.measure}:{})});
 function getDraft(dayId){
   let d=S.drafts[dayId];
   const day=getDay(dayId);
@@ -254,7 +284,7 @@ function getDraft(dayId){
   }
   if(!Array.isArray(d.ex)||!d.ex.length){
     if(existingDraft)d.recoveryWarning=true;
-    d.ex=day.ex.map(e=>({name:e.n,...(e.exerciseId?{exerciseId:e.exerciseId}:{}),sets:Array.from({length:e.s},()=>({w:"",r:""}))}));
+    d.ex=day.ex.map(e=>({name:e.n,...(e.exerciseId?{exerciseId:e.exerciseId}:{}),...templateFields(e),sets:Array.from({length:e.s},()=>({w:"",r:""}))}));
   }
   if(!Array.isArray(d.extra)){d.extra=[];if(existingDraft)d.recoveryWarning=true;}
   // A draft is a snapshot of the workout the user started. A template can
@@ -311,7 +341,7 @@ function refreshDraftFromTemplate(dayId){
   if(matchIndex>=0)used.add(matchIndex);
   const oldSets=Array.isArray(saved?.sets)?saved.sets:[];
   const sets=Array.from({length:Math.max(definition.s,oldSets.length)},(_,i)=>oldSets[i]?{...oldSets[i]}:{w:"",r:""});
-  return {name:definition.n,...(definition.exerciseId?{exerciseId:definition.exerciseId}:{}),unit:saved?.unit||unitFor(definition.n,day),sets,...(saved?.restSeconds!=null?{restSeconds:saved.restSeconds}:{})};
+  return {name:definition.n,...(definition.exerciseId?{exerciseId:definition.exerciseId}:{}),...templateFields(definition),unit:saved?.unit||unitFor(definition.n,day),sets,...(saved?.restSeconds!=null?{restSeconds:saved.restSeconds}:{})};
  });
  const retainedExtras=previous.filter((entry,i)=>!used.has(i)&&entry&&typeof entry.name==="string"&&entry.name.trim()&&entry.name!=="Extra exercise"&&hasEntryData(entry)).map(entry=>({...entry,sets:(entry.sets||[]).map(set=>({...set}))}));
  d.ex=next;
@@ -401,6 +431,48 @@ function weekOverview(week,count){
  return `<section class="section week-overview" aria-label="Weekly training overview"><div class="week-heading"><button class="icon-btn" data-act="homeweek" data-delta="-1" aria-label="Previous week">${icon('back')}</button><div><h2>${homeWeekOffset===0?'This week':esc(fmtDate(week[0].date))+' – '+esc(fmtDate(week[6].date))}</h2>${homeWeekOffset===0?`<p class="muted"><b>${count}</b> session${count===1?'':'s'}, Monday to Sunday</p>`:'<button class="week-reset" data-act="homeweekreset">Back to this week</button>'}</div><button class="icon-btn" data-act="homeweek" data-delta="1" aria-label="Next week">${icon('next')}</button></div>
  <div class="week-strip">${week.map((d,i)=>`<div class="week-day ${d.type}" ${d.date===today()?'aria-current="date"':''} aria-label="${esc(fmtDate(d.date))}: ${d.type==='none'?'No scheduled workout':d.type}"><span>${['M','T','W','T','F','S','S'][i]}</span><strong>${Number(d.date.slice(-2))}</strong><small aria-hidden="true">${d.type==='completed'?icon('check'):d.type==='planned'?'•':d.type==='rest'?'Rest':d.type==='skipped'?'×':''}</small></div>`).join('')}</div></section>`;
 }
+// This week's days around today, for swapping a workout with a rest day. Weekly plans only.
+function weekSwapState(){
+ const s=activeSchedule();if(s?.mode!=="weekly")return null;
+ const now=today(),from=dateOffset(now,-((new Date(now+"T12:00:00Z").getUTCDay()+6)%7));
+ const week=calendarDays(from,dateOffset(from,6),S.sessions,S.calendarEvents||[],s),todayRow=week.find(d=>d.date===now);
+ if(!todayRow||todayRow.type==="completed")return null;
+ const resting=todayRow.type==="rest"||(todayRow.type==="planned"&&!getDay(todayRow.workoutId));
+ const options=week.filter(d=>d.date!==now&&(resting?(d.type==="planned"&&getDay(d.workoutId)):d.type==="rest"));
+ const swap=(S.calendarEvents||[]).find(e=>e.date===now&&e.id.startsWith("swap-"));
+ return {now,todayRow,resting,options,swap};
+}
+const weekdayName=date=>WEEKDAYS[(new Date(date+"T12:00:00Z").getUTCDay()+6)%7];
+function weekSwapButton(){
+ const w=weekSwapState();if(!w)return "";
+ if(w.swap)return `<p class="swap-note">${icon('swap')}<span>Swapped for this week only.</span><button type="button" class="link-btn" data-act="weekswapundo">Undo swap</button></p>`;
+ if(!w.options.length)return "";
+ return `<button class="btn ghost" data-act="opensheet" data-sheet="reschedule">${icon('swap')} ${w.resting?"Train today instead":"Rest today instead"}</button>`;
+}
+function rescheduleSheet(){
+ const w=weekSwapState();if(!w)return `${sheetHead("Swap with a rest day","")}<p class="muted">Swapping days works with a weekly plan. In a repeating sequence, just choose a workout or mark the rest done.</p><div class="sheet-actions"><button type="button" class="btn primary" data-act="closesheet">Done</button></div>`;
+ const todayName=getDay(w.todayRow.workoutId)?.name;
+ const rows=w.options.map(d=>{const name=getDay(d.workoutId)?.name,past=d.date<w.now;
+  return `<button type="button" class="pick" data-act="weekswap" data-date="${esc(d.date)}"><span><strong>${w.resting?`Do ${esc(name)} today`:`Move ${esc(todayName)} to ${weekdayName(d.date)}`}</strong><small>${w.resting?`${past?"Missed on":"Planned for"} ${esc(fmtDate(d.date))}. ${weekdayName(d.date)} becomes a rest day.`:`Rest today. ${esc(fmtDate(d.date))} becomes a training day.`}</small></span></button>`;}).join("");
+ return `${sheetHead(w.resting?"Train today instead":"Rest today instead",w.resting?"Pull a workout from this week into today":"Move today's workout to a rest day")}
+ <div class="stack">${rows}</div>
+ <p class="muted">This changes this week only. To change every week, edit the plan.</p>
+ <div class="sheet-actions"><button type="button" class="btn ghost" data-act="editplan">Edit the plan</button><button type="button" class="btn primary" data-act="closesheet">Cancel</button></div>`;
+}
+async function weekSwap(otherDate){
+ const w=weekSwapState(),other=w?.options.find(d=>d.date===otherDate);if(!w||!other)throw new Error("That day can no longer be swapped.");
+ const key=`swap-${[w.now,otherDate].sort().join("-")}`,stamp=new Date().toISOString(),moving=w.resting?other.workoutId:w.todayRow.workoutId;
+ let next=(S.calendarEvents||[]).filter(e=>!((e.date===w.now||e.date===otherDate)&&(e.type==="planned"||e.type==="rest")));
+ next=upsertCalendarEvent(next,{id:key+"-a",date:w.now,type:w.resting?"planned":"rest",workoutId:w.resting?moving:null,updatedAt:stamp});
+ next=upsertCalendarEvent(next,{id:key+"-b",date:otherDate,type:w.resting?"rest":"planned",workoutId:w.resting?null:moving,updatedAt:stamp});
+ await persist("calendarEvents",next);
+ return getDay(moving)?.name||"Workout";
+}
+async function weekSwapUndo(){
+ const w=weekSwapState();if(!w?.swap)return;
+ const key=w.swap.id.replace(/-[ab]$/,"");
+ await persist("calendarEvents",(S.calendarEvents||[]).filter(e=>!e.id.startsWith(key+"-")));
+}
 function todayHero(active,day){
  if(active&&day){
   const d=getDraft(day.id),{done,total}=draftProgress(d),clock=d.workoutTimer;
@@ -408,9 +480,9 @@ function todayHero(active,day){
  }
  if(day){
   const sets=day.ex.reduce((n,e)=>n+e.s,0);
-  return `<section class="today-workout hero type-${esc(day.type)}" aria-label="Up next"><div class="hero-row"><p class="eyebrow">${activeSchedule()?'Up next in '+planStepLabel():'Up next'}</p>${typeTag(day.type)}</div><h2>${esc(day.name)}</h2><div class="hero-stats"><span><b>${day.ex.length}</b>exercises</span><span><b>${sets}</b>sets</span><span><b>~${Math.round(sets*2.5/5)*5}</b>minutes</span></div><ul class="hero-thumbs" aria-label="Exercises in ${esc(day.name)}">${day.ex.slice(0,5).map(e=>`<li>${exerciseThumbnail(e.n)}</li>`).join('')}${day.ex.length>5?`<li class="more">+${day.ex.length-5}</li>`:''}</ul><button class="btn primary" data-act="homestart" data-id="${esc(day.id)}">Start workout ${icon('arrow')}</button><button class="btn ghost" data-act="opensheet" data-sheet="swap">${icon('swap')} Swap workout</button></section>`;
+  return `<section class="today-workout hero type-${esc(day.type)}" aria-label="Up next"><div class="hero-row"><p class="eyebrow">${activeSchedule()?'Up next in '+planStepLabel():'Up next'}</p>${typeTag(day.type)}</div><h2>${esc(day.name)}</h2><div class="hero-stats"><span><b>${day.ex.length}</b>exercises</span><span><b>${sets}</b>sets</span><span><b>~${Math.round(sets*2.5/5)*5}</b>minutes</span></div><ul class="hero-thumbs" aria-label="Exercises in ${esc(day.name)}">${day.ex.slice(0,5).map(e=>`<li>${exerciseThumbnail(e.n)}</li>`).join('')}${day.ex.length>5?`<li class="more">+${day.ex.length-5}</li>`:''}</ul><button class="btn primary" data-act="homestart" data-id="${esc(day.id)}">Start workout ${icon('arrow')}</button><button class="btn ghost" data-act="opensheet" data-sheet="swap">${icon('swap')} Swap workout</button>${weekSwapButton()}</section>`;
  }
- if(activeSchedule())return `<section class="today-workout hero is-rest" aria-label="Recovery day"><p class="eyebrow">Recovery day in ${planStepLabel()}</p><h2>Time to recover</h2><p class="muted">Rest is part of your plan. You can still train whenever you are ready.</p><button class="btn primary" data-act="opensheet" data-sheet="swap">Choose a workout</button>${activeSchedule().mode==='cycle'?'<button class="btn ghost" data-act="skipscheduled">Mark rest complete</button>':''}</section>`;
+ if(activeSchedule())return `<section class="today-workout hero is-rest" aria-label="Recovery day"><p class="eyebrow">Recovery day in ${planStepLabel()}</p><h2>Time to recover</h2><p class="muted">Rest is part of your plan. You can still train whenever you are ready.</p><button class="btn primary" data-act="opensheet" data-sheet="swap">Choose a workout</button>${weekSwapButton()}${activeSchedule().mode==='cycle'?'<button class="btn ghost" data-act="skipscheduled">Mark rest complete</button>':''}</section>`;
  const ppl=S.schedules.some(s=>s.id==="starter-ppl");
  // One clear start for a newcomer; everything else is a tap away but out of the way.
  return `<section class="today-workout hero is-choose" aria-label="Choose how you train"><h2>Choose how you train</h2><p class="muted">${S.sessions.length?'Pick a workout for today, or set up a plan to follow.':'New to the gym? Start with one full-body workout. You can change anything later.'}</p>
@@ -475,19 +547,30 @@ function viewLibrary(){
  return `<section aria-label="Workout templates"><div class="section-heading"><h2>Your workouts</h2><button class="btn small accent" data-act="newworkout">${icon('plus')} New workout</button></div><div class="template-grid">${allDays().map(day=>`<button class="template-card type-${esc(day.type)}" data-act="opentemplate" data-id="${esc(day.id)}"><span class="eyebrow">${esc(TYPE_LABEL[day.type]||"Other")}</span><strong>${esc(day.name)}</strong><span class="muted">${day.ex.length} exercises, ${day.ex.reduce((n,e)=>n+e.s,0)} sets${BASE_DAY[day.id]?'':' · custom'}</span></button>`).join("")}</div></section>${starterChoices()}`;
 }
 function viewExercises(){
- const catalog=getExerciseCatalog().sort((a,b)=>a.name.localeCompare(b.name));
- const extras=[...new Set(allDays().flatMap(d=>d.ex.flatMap(e=>[e.n,...(e.alt||[])])))].filter(name=>!catalog.some(e=>e.name.toLowerCase()===name.toLowerCase())).map(name=>({name,custom:true,primaryMuscle:resolveExerciseMetadata(name)?.primaryMuscle||null,secondaryMuscles:resolveExerciseMetadata(name)?.secondaryMuscles||[],equipment:resolveExerciseMetadata(name)?.equipment||'other'}));
+ // Every row shows what the app actually counts: the built-in values, or the user's own edit of them.
+ const resolved=name=>{const m=resolveExerciseMetadata(name);return {primaryMuscle:m?.primaryMuscle||null,secondaryMuscles:m?.secondaryMuscles||[],equipment:m?.equipment||'other',focus:m?.focus||[],edited:!!m?.edited};};
+ const catalog=getExerciseCatalog().map(e=>({...e,...resolved(e.name)}));
+ const extras=[...new Set(allDays().flatMap(d=>d.ex.flatMap(e=>[e.n,...(e.alt||[])])))].filter(name=>name&&!catalog.some(e=>e.name.toLowerCase()===name.toLowerCase())&&!resolveExerciseMetadata(name)?.exerciseId).map(name=>({name,custom:true,...resolved(name)}));
  const entries=[...catalog,...extras].sort((a,b)=>a.name.localeCompare(b.name));
- const rows=entries.map(e=>{
+ const row=e=>{
   const muscles=[e.primaryMuscle,...e.secondaryMuscles].filter(Boolean);
-  const search=[e.name,...muscles,e.equipment].join(' ').toLowerCase();
-  const targets=muscles.length?`<span class="exercise-target-primary">Primary: ${esc(capitalize(e.primaryMuscle))}</span>${e.focus?.length?`<span>Emphasis: ${esc(e.focus.map(headLabel).join(" and ").toLowerCase())}</span>`:''}${e.secondaryMuscles.length?`<span>Secondary: ${esc(e.secondaryMuscles.map(capitalize).join(', '))}</span>`:''}`:'<span class="muted">Muscle targets not classified yet</span>';
-  const link=e.custom&&!resolveExerciseMetadata(e.name)?.exerciseId?`<button type="button" class="link-btn" data-act="opensheet" data-sheet="muscles" data-name="${esc(e.name)}">${muscles.length?'Change muscles':'Link muscles'}</button>`:'';
-  return `<li class="exercise-photo-row" data-exercise-search-item="${esc(search)}">${exerciseThumbnail(e.name)}<div><strong>${esc(e.name)}</strong><span class="exercise-targets">${targets}<span class="exercise-equipment">Equipment: ${esc(capitalize(e.equipment||'other'))}</span></span>${link}${exercisePhotoDetail(e.name)}</div></li>`;
- }).join('');
- return `${exerciseSearchBox()}<p class="muted exercise-library-intro">Browse ${entries.length} curated exercises. Search by exercise, muscle group, or equipment. Primary muscles are the main targets; secondary muscles assist the movement.</p><details class="section exercise-library" open><summary>Exercise encyclopedia, ${entries.length}</summary><ul>${rows}</ul></details>`;
-}
-function viewPlan(){
+  const search=[e.name,...muscles.map(muscleName),e.equipment].join(' ').toLowerCase();
+  const targets=muscles.length?`<span class="exercise-target-primary">Primary: ${esc(muscleName(e.primaryMuscle))}</span>${e.focus?.length?`<span>Emphasis: ${esc(e.focus.map(headLabel).join(" and ").toLowerCase())}</span>`:''}${e.secondaryMuscles.length?`<span>Secondary: ${esc(e.secondaryMuscles.map(muscleName).join(', '))}</span>`:''}`:'<span class="muted">Muscle targets not classified yet</span>';
+  const edit=`<button type="button" class="link-btn" data-act="opensheet" data-sheet="muscles" data-name="${esc(e.name)}">${muscles.length?'Edit muscles':'Link muscles'}</button>${e.edited?'<span class="exercise-edited">Edited by you</span>':''}`;
+  return `<li class="exercise-photo-row" data-exercise-search-item="${esc(search)}">${exerciseThumbnail(e.name)}<div><strong>${esc(e.name)}</strong><span class="exercise-targets">${targets}<span class="exercise-equipment">Equipment: ${esc(capitalize(e.equipment||'other'))}</span></span><span class="exercise-edit">${edit}</span>${exercisePhotoDetail(e.name)}</div></li>`;
+ };
+ // Grouped by primary muscle, in head-to-toe order. The buttons filter the list in place.
+ const ORDER=["chest","back","shoulders","biceps","triceps","forearms","core","glutes","quadriceps","hamstrings","adductors","calves"];
+ const groups=new Map(ORDER.map(m=>[m,[]]));groups.set("none",[]);
+ for(const e of entries)(groups.get(e.primaryMuscle)||groups.get("none")).push(e);
+ const filled=[...groups].filter(([,list])=>list.length);
+ if(exerciseGroup&&!groups.get(exerciseGroup)?.length)exerciseGroup="";
+ const groupName=m=>m!=="none"?muscleName(m):"Not classified yet";
+ const chip=(m,label,count)=>`<button type="button" class="chip-btn" data-act="filtergroup" data-group="${esc(m)}" aria-pressed="${exerciseGroup===m}">${esc(label)} <span>${count}</span></button>`;
+ const nav=`<div class="exercise-group-nav" role="group" aria-label="Show one muscle">${chip("","All",entries.length)}${filled.map(([m,list])=>chip(m,groupName(m),list.length)).join('')}</div>`;
+ const sections=filled.map(([m,list])=>`<section class="exercise-group" data-exercise-group="${esc(m)}" aria-labelledby="exercise-group-title-${esc(m)}"><h3 id="exercise-group-title-${esc(m)}">${esc(groupName(m))} <span class="muted">${list.length}</span></h3><ul>${list.map(row).join('')}</ul></section>`).join('');
+ return `${exerciseSearchBox()}<p class="muted exercise-library-intro">Browse ${entries.length} exercises, grouped by the muscle they train most. Search by exercise, muscle group, or equipment, and edit any exercise's muscles.</p><details class="section exercise-library" open><summary>Exercise encyclopedia, ${entries.length}</summary>${nav}${sections}</details>`;
+}function viewPlan(){
  if(S.scheduleEditing)return viewScheduleEditor();
  if(S.manageSchedules)return viewScheduleManager();
  const s=activeSchedule();
@@ -504,7 +587,8 @@ function viewPlan(){
 function viewSettings(){
  const theme=document.documentElement?.dataset?.themePreference||"system";
  return `<section class="section settings-form" aria-label="Training settings"><h2 class="eyebrow">Preferences</h2><label class="setting-row"><span>Appearance</span><select id="theme-preference" aria-label="Color theme">${['system','light','dark'].map(t=>`<option value="${t}" ${theme===t?'selected':''}>${t==='system'?'Auto':t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></label><label class="setting-row"><span>Default weight unit</span><select data-setting="unit">${['kg','lb'].map(u=>`<option ${(S.defaultUnit||DEFAULT_UNIT)===u?'selected':''}>${u}</option>`).join('')}</select></label><p class="muted setting-help">Used for new sessions. Existing sets keep their units.</p><label class="setting-row"><span>Default rest time</span><select data-setting="rest">${[...new Set([30,60,90,120,180,240,300,S.globalRestSeconds])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${S.globalRestSeconds===n?'selected':''}>${n} seconds</option>`).join('')}</select></label><label class="setting-row check-setting"><span>Show progression suggestions</span><input type="checkbox" data-act="progressiontoggle" ${S.progressionEnabled===false?'':'checked'}></label></section>
- <section class="section settings-data"><h2 class="eyebrow">Your data</h2>${backupStatus()}<p class="muted">Workouts are stored only in this browser. ${S.sessions.length} sessions · ${S.custom.length} custom workouts · ${S.body.length} body entries.</p><button class="btn" data-destination="data">${icon('download')} Data &amp; Backups</button></section>`;
+ <section class="section settings-data"><h2 class="eyebrow">Your data</h2>${backupStatus()}<p class="muted">Workouts are stored only in this browser. ${S.sessions.length} sessions · ${S.custom.length} custom workouts · ${S.body.length} body entries.</p><button class="btn" data-destination="data">${icon('download')} Data &amp; Backups</button></section>
+ <section class="section settings-updates" aria-labelledby="updates-heading"><h2 class="eyebrow" id="updates-heading">App updates</h2><p class="muted">The app updates itself when it can. Check now to get the newest version straight away. Your workouts and drafts stay on this device.</p><div class="row-actions"><button type="button" class="btn" data-check-updates>${icon('download')} Check for updates</button></div><p class="update-status muted" data-update-status role="status" aria-live="polite"></p><p class="muted small" data-app-version></p></section>`;
 }
 function sessionOverview(session){
  return `<ul class="session-review-list">${session.exercises.map(e=>`<li><strong>${esc(e.name)}</strong><span>${e.sets.map(x=>`${x.w} × ${x.r}`).join(' · ')} ${esc(e.unit)}</span></li>`).join('')}</ul>`;
@@ -522,7 +606,7 @@ function viewSessionReview(){
  const unticked=total-count-empty-(sessionReview.includeUnticked?0:pending),plural=n=>n===1?"":"s";
  const leftOut=[empty>0?`${empty} empty set${plural(empty)}`:"",unticked>0?`${unticked} unticked set${plural(unticked)}`:""].filter(Boolean);
  const units=[...new Set(sessionReview.exercises.map(e=>e.unit))];
- const volume=units.length===1?Math.round(sessionReview.exercises.reduce((n,e)=>n+e.sets.reduce((m,x)=>m+x.w*x.r,0),0)):null;
+ const volume=units.length===1?Math.round(sessionReview.exercises.reduce((n,e)=>measureOf(e)!=="reps"?n:n+e.sets.reduce((m,x)=>m+x.w*x.r,0),0)):null;
  return `<section class="session-review" aria-labelledby="review-heading"><button class="link-btn back-btn" data-act="backtosession">${icon('back')} Keep training</button><h1 id="review-heading" class="eyebrow-heading">Review session</h1><p class="muted">Clock paused at ${timerLabel(timerTools.workoutElapsed(draft.workoutTimer))}</p><h2 class="display-title">${esc(sessionReview.dayName)}</h2>
  <div class="stats"><div class="stat"><b>${count}</b><small>sets logged</small></div><div class="stat"><b>${sessionReview.exercises.length}</b><small>exercises</small></div>${volume!=null?`<div class="stat"><b>${volume.toLocaleString()}</b><small>${esc(units[0])} volume</small></div>`:''}</div>
  ${pending>0?`<p class="notice" id="review-pending" role="status">${icon('info')} ${pending} ${pending===1?"set has reps but isn't":"sets have reps but aren't"} ticked.${sessionReview.forcedInclude?" Nothing is ticked, so they're included.":""}</p><label class="toggle-row"><span>Include them</span><input type="checkbox" id="review-include-unticked" data-act="reviewinclude" aria-describedby="review-pending" ${sessionReview.includeUnticked?"checked":""} ${sessionReview.forcedInclude?"disabled":""}></label>`:''}
@@ -535,7 +619,7 @@ function viewSessionSummary(){
  const meta=savedSummaryMeta||{},sets=savedSummary.exercises.reduce((n,e)=>n+e.sets.length,0);
  return `<section class="session-summary" aria-labelledby="summary-heading"><span class="summary-mark" aria-hidden="true">${icon('check')}</span><p class="eyebrow">${esc(savedSummary.dayName)}, ${esc(fmtDate(savedSummary.date))}, saved</p><h1 id="summary-heading" class="display-title">Workout complete</h1>
  <div class="summary-stats">${meta.elapsed?`<div><b>${timerLabel(meta.elapsed)}</b><small>duration</small></div>`:''}<div><b>${sets}</b><small>sets</small></div><div><b>${savedSummary.exercises.length}</b><small>exercises</small></div></div>
- ${meta.records?.length?`<section class="section pr-list" aria-label="New personal records"><p><span class="tag tag-pr">${meta.records.length} PR${meta.records.length===1?'':'s'}</span> New personal records</p>${meta.records.map(r=>`<div class="pr-row"><span>${esc(r.name)}</span><span><b>${r.value} ${esc(r.unit)}</b> <small class="muted">${esc(r.label)}</small></span></div>`).join('')}</section>`:''}
+ ${meta.records?.length?`<section class="section pr-list" aria-label="New personal records"><p><span class="tag tag-pr">${meta.records.length} PR${meta.records.length===1?'':'s'}</span> New personal records</p>${meta.records.map(r=>`<div class="pr-row"><span>${esc(r.name)}</span><span><b>${r.value} ${esc(r.unit)}</b> <small class="muted">${esc(r.label)}${r.previous!=null?`, was ${r.previous}`:""}</small></span></div>`).join('')}</section>`:''}
  ${sessionOverview(savedSummary)}${meta.next?`<p class="muted next-up">${icon('calendar')} Up next in ${esc(meta.next.schedule)}: <b>${esc(meta.next.label)}</b></p>`:''}
  <div class="bottom-actions two"><button class="btn" data-destination="history">View history</button><button class="btn primary" data-destination="home">Back to Today</button></div></section>`;
 }
@@ -685,28 +769,36 @@ function updateTimers(){
  for(const el of document.querySelectorAll('[data-timer]')){
   const key=el.dataset.timer;
   const value=key==="workout"||key==="workout-panel"?timerLabel(timerTools.workoutElapsed(d.workoutTimer))
-   :key==="rest"?restText:key==="overlay-rest"?rest?timerLabel(timerTools.remaining(rest)):"00:00":null;
+   :key==="rest"?restText:key==="overlay-rest"?rest?timerLabel(timerTools.remaining(rest)):"00:00":key==="hold"?timerLabel(holdSeconds()):null;
   if(value!=null&&el.textContent!==value)el.textContent=value;
  }
 }
 if(typeof setInterval === 'function')timerTicker=setInterval(updateTimers,1000);
 document.addEventListener("visibilitychange",updateTimers);
 const SET_TYPE_BADGE={warmup:"W",drop:"D","reverse-drop":"R"};
-function setRows(i, prefix, name, sets, last, lo, hi, unit){
+// A hold timer counts up for a timed set. It lives outside the DOM and is based on timestamps.
+let holdTimer=null,prJustHit="";
+const holdSeconds=()=>holdTimer?Math.max(0,Math.floor((Date.now()-holdTimer.startedAt)/1000)):0;
+const isHolding=(g,i,j)=>holdTimer&&holdTimer.dayId===S.dayId&&holdTimer.g===g&&holdTimer.i===i&&holdTimer.j===j;
+function setRows(i, prefix, name, sets, last, lo, hi, unit, measure="reps", best=null){
+  const word=MEASURE_WORD[measure],short=MEASURE_SHORT[measure];
   return sets.map((s, j) => {
     const ph = last && last.sets[j] ? { w: tidy(conv(last.sets[j].w ?? 0, last.unit, unit), unit), r: last.sets[j].r } : null;
-    const badge = SET_TYPE_BADGE[s.type] || (s.toFailure ? "F" : "");
-    return `<div class="setrow workout-set-row ${s.completed===true?"is-complete":""}" role="group" aria-label="${esc(name)} set ${j+1}"><span class="setrow__label">${j+1}${badge?`<small class="set-badge" title="${esc(s.type||"to failure")}">${badge}</small>`:""}</span>
-      <input type="text" inputmode="decimal" autocomplete="off" aria-label="${esc(name)} set ${j+1} weight in ${unit === "kg" ? "kilograms" : "pounds"}" data-f="w" data-g="${prefix}" data-i="${i}" data-j="${j}" data-key="${prefix}w-${i}-${j}" value="${esc(s.w)}" placeholder="${ph ? esc(ph.w) : unit}">
-      <input type="number" inputmode="numeric" step="1" min="0" aria-label="${esc(name)} set ${j+1} reps" data-f="r" data-g="${prefix}" data-i="${i}" data-j="${j}" data-key="${prefix}r-${i}-${j}" value="${esc(s.r)}" placeholder="${ph ? esc(ph.r ?? "") : (lo ? lo+"–"+hi : "reps")}">
+    const badge = SET_TYPE_BADGE[s.type] || (s.toFailure ? "F" : "") || (s.prAttempt ? "PR" : "");
+    const drop=s.type==="drop"||s.type==="reverse-drop",holding=measure==="time"&&isHolding(prefix,i,j);
+    const hold=measure==="time"&&s.completed!==true?`<button type="button" class="hold-btn ${holding?"is-running":""}" data-act="holdtimer" data-g="${prefix}" data-i="${i}" data-j="${j}" aria-label="${holding?"Stop":"Start"} ${esc(name)} set ${j+1} timer" aria-pressed="${!!holding}">${holding?`<span data-timer="hold" role="timer">${timerLabel(holdSeconds())}</span> Stop`:"Start timer"}</button>`:"";
+    return `<div class="setrow workout-set-row ${s.completed===true?"is-complete":""} ${isPRSet(s,best)?"is-pr":""} ${prJustHit===`${prefix}-${i}-${j}`?"pr-new":""} ${drop?"is-drop":""} ${hold?"has-hold":""}" role="group" aria-label="${esc(name)} set ${j+1}${drop?" (drop)":""}"><span class="setrow__label">${drop?`<span class="drop-arrow" aria-hidden="true">↳</span>`:""}${j+1}${badge?`<small class="set-badge" title="${esc(s.prAttempt&&!SET_TYPE_BADGE[s.type]&&!s.toFailure?"PR attempt":s.type||"to failure")}">${badge}</small>`:""}</span>
+      <input type="text" inputmode="decimal" autocomplete="off" aria-label="${esc(name)} set ${j+1} weight in ${unit === "kg" ? "kilograms" : "pounds"}" data-f="w" data-g="${prefix}" data-i="${i}" data-j="${j}" data-key="${prefix}w-${i}-${j}" value="${esc(s.w)}" placeholder="${ph ? esc(ph.w) : measure==="reps"?unit:"+"+unit}">
+      <input type="number" inputmode="numeric" step="1" min="0" aria-label="${esc(name)} set ${j+1} ${word}" data-f="r" data-g="${prefix}" data-i="${i}" data-j="${j}" data-key="${prefix}r-${i}-${j}" value="${esc(s.r)}" placeholder="${ph ? esc(ph.r ?? "") : (lo ? lo+"–"+hi+(measure==="reps"?"":" "+short) : word)}">
       <button type="button" class="set-complete" data-act="completeset" data-g="${prefix}" data-i="${i}" data-j="${j}" aria-label="${esc(name)} set ${j+1} ${s.completed===true ? "mark incomplete" : "mark complete"}" aria-pressed="${s.completed===true}" title="${s.completed===true?"Mark set incomplete":"Complete set and start rest timer"}">${icon('check')}</button>
-      <button type="button" class="set-more" data-act="opensheet" data-sheet="set" data-g="${prefix}" data-i="${i}" data-j="${j}" aria-label="${esc(name)} set ${j+1} options">${icon('moreV')}</button>
+      <button type="button" class="set-more" data-act="opensheet" data-sheet="set" data-g="${prefix}" data-i="${i}" data-j="${j}" aria-label="${esc(name)} set ${j+1} options">${icon('moreV')}</button>${hold}
     </div>`; }).join("");
 }
-function lastBlock(name, e, unit){
+function lastBlock(name, e, unit, measure="reps"){
   const last = lastFor(name);
   if (!last || !name) return { last:null, html:`<p class="last workout-previous">No history yet. Start light and focus on form.</p>` };
-  return { last, html:`<p class="last workout-previous" aria-label="Previous performance"><span class="eyebrow">Last time, ${esc(fmtDate(last.date))}</span> <span>${last.sets.map(s => `${esc(s.w ?? 0)}&thinsp;×&thinsp;${esc(s.r)}`).join(" · ")} ${esc(last.unit)}</span>${last.unit !== unit ? ` <small>(placeholders converted to ${unit})</small>` : ""}</p>` };
+  const short=MEASURE_SHORT[measure],text=measure==="reps"?`${last.sets.map(s => `${esc(s.w ?? 0)}&thinsp;×&thinsp;${esc(s.r)}`).join(" · ")} ${esc(last.unit)}`:last.sets.map(s=>`${esc(s.r)}&thinsp;${short}${Number(s.w)>0?` with ${esc(s.w)} ${esc(last.unit)}`:""}`).join(" · ");
+  return { last, html:`<p class="last workout-previous" aria-label="Previous performance"><span class="eyebrow">Last time, ${esc(fmtDate(last.date))}</span> <span>${text}</span>${last.unit !== unit ? ` <small>(placeholders converted to ${unit})</small>` : ""}</p>` };
 }
 
 function exerciseDefaultControls(e,i,group,d){
@@ -728,9 +820,9 @@ function progressionHint(e,definition,group="",i=0){
  const fillable=result.weight!=null&&e.sets.some(s=>s.completed!==true&&String(s.w??"").trim()==="");
  return `<div class="progression-hint suggestion kind-${esc(result.kind)}" role="status">${icon('trend')}<span><strong>${esc(title)}</strong><small>${esc(result.reason)}</small></span>${fillable?`<button type="button" class="btn small" data-act="applysuggestion" data-g="${group}" data-i="${i}" aria-label="Fill ${esc(result.weight+" "+result.unit)} into empty ${esc(e.name)} sets">Fill</button>`:""}</div>`;
 }
-let exerciseQuery="";
+let exerciseQuery="",exerciseGroup="";
 function exerciseNameSuggestions(){
- const names=[...new Set([...getExerciseCatalog().map(e=>e.name),...allDays().flatMap(day=>(day.ex||[]).flatMap(e=>[e.n,...(e.alt||[])]).filter(Boolean))])].sort((a,b)=>a.localeCompare(b));
+ const names=[...new Set([...getExerciseCatalog().map(e=>e.name),...allDays().flatMap(day=>(day.ex||[]).flatMap(e=>[e.n,...(e.alt||[])]).filter(n=>n&&!resolveExerciseMetadata(n)?.exerciseId))])].sort((a,b)=>a.localeCompare(b));
  return `<datalist id="exercise-name-suggestions">${names.map(n=>`<option value="${esc(n)}"></option>`).join("")}</datalist>`;
 }
 function exerciseSearchBox(){
@@ -747,10 +839,13 @@ function applyExerciseFilter(){
  const items=[...document.querySelectorAll('[data-exercise-search-item]')];
  let shown=0;
  for(const item of items){
-  const match=(item.dataset.exerciseSearchItem||"").toLocaleLowerCase().includes(needle);
+  const group=item.closest?.('[data-exercise-group]')?.dataset.exerciseGroup;
+  const match=(item.dataset.exerciseSearchItem||"").toLocaleLowerCase().includes(needle)&&(!exerciseGroup||group===undefined||group===exerciseGroup);
   item.hidden=!match;
   if(match)shown++;
  }
+ for(const group of document.querySelectorAll('[data-exercise-group]'))if(group.querySelectorAll)group.hidden=![...group.querySelectorAll('[data-exercise-search-item]')].some(item=>!item.hidden);
+ for(const chip of document.querySelectorAll('[data-act=filtergroup]'))chip.setAttribute?.('aria-pressed',String((chip.dataset.group||"")===exerciseGroup));
  const count=document.querySelector('[data-exercise-search-count]');
  if(count){count.textContent=shown+' of '+items.length+' exercises shown';count.hidden=!needle;}
  const clear=document.querySelector('[data-act=clearexercisesearch]');if(clear)clear.hidden=!needle;
@@ -759,8 +854,8 @@ function applyExerciseFilter(){
 }
 function exerciseActivationInfo(name){
  const metadata=resolveExerciseMetadata(name);
- // An exercise the built-in list does not know can be linked to muscles by hand.
- const link=!metadata||metadata.linked?`<button type="button" class="btn" data-act="opensheet" data-sheet="muscles" data-name="${esc(name)}">${metadata?"Change muscles":"Link muscles"}</button>`:"";
+ // Any exercise's muscles can be edited; one the app does not know yet can be linked.
+ const link=`<button type="button" class="btn" data-act="opensheet" data-sheet="muscles" data-name="${esc(name)}">${metadata?"Edit muscles":"Link muscles"}</button>`;
  return `<details class="exercise-activation" ${metadata?"":"open"}><summary>Muscles worked</summary>${renderExerciseMusclePreview(metadata)}${link}</details>`;
 }
 const LINKABLE_MUSCLES=Object.keys(MUSCLE_HEADS);
@@ -772,15 +867,32 @@ function editorMuscles(name){
  if(!m)return "No muscles linked yet";
  return [muscleName(m.primaryMuscle)+(m.focus.length?" ("+m.focus.map(h=>headLabel(h).toLowerCase()).join(", ")+")":""),...m.secondaryMuscles.map(x=>muscleName(x).toLowerCase())].join(", ");
 }
+// What the editor starts from: the user's saved edit, else the values the app counts today.
+function muscleEditState(name){
+ const meta=resolveExerciseMetadata(name),saved=S.exerciseDefaults?.[muscleLinkKey(muscleLinkName(name))];
+ if(saved?.primaryMuscle)return {primaryMuscle:saved.primaryMuscle,secondaryMuscles:[...(saved.secondaryMuscles||[])],focus:[...(meta?.focus||[])],equipment:meta?.equipment||"other"};
+ return meta?{primaryMuscle:meta.primaryMuscle,secondaryMuscles:[...meta.secondaryMuscles],focus:[...meta.focus],equipment:meta.equipment}:{primaryMuscle:"",secondaryMuscles:[],focus:[],equipment:"other"};
+}
 function muscleSheet(name){
  const clean=String(name||"").trim();if(!clean)return "";
- const meta=resolveExerciseMetadata(clean),link=S.exerciseDefaults?.[muscleLinkKey(clean)]||{};
- if(meta&&!meta.linked)return `${sheetHead("Muscles",esc(clean))}<p class="notice">This exercise is in the built-in list, so its muscles are already connected.</p>${renderExerciseMusclePreview(meta)}<div class="sheet-actions"><button type="button" class="btn primary" data-act="closesheet">Done</button></div>`;
- return `${sheetHead("Link muscles",esc(clean))}<p class="muted">Choose what this exercise trains, so it counts in your muscle balance, recovery and body map.</p>
- <label class="field-label">Main muscle<select data-act="linkprimary" data-name="${esc(clean)}" data-autofocus><option value="">Not linked</option>${LINKABLE_MUSCLES.map(m=>`<option value="${m}" ${link.primaryMuscle===m?"selected":""}>${muscleName(m)}</option>`).join("")}</select></label>
- <div class="sheet-group"><p class="eyebrow" id="link-secondary-label">Also works (up to 4)</p><div class="colors" role="group" aria-labelledby="link-secondary-label">${LINKABLE_MUSCLES.filter(m=>m!==link.primaryMuscle).map(m=>`<label class="choice"><input type="checkbox" data-act="linksecondary" data-name="${esc(clean)}" data-muscle="${m}" ${(link.secondaryMuscles||[]).includes(m)?"checked":""} ${link.primaryMuscle?"":"disabled"}>${muscleName(m)}</label>`).join("")}</div>${link.primaryMuscle?"":'<p class="muted">Pick the main muscle first.</p>'}</div>
+ const builtIn=builtInExerciseMetadata(clean),meta=resolveExerciseMetadata(clean),state=muscleEditState(clean),p=state.primaryMuscle;
+ const n=esc(clean),describe=m=>[muscleName(m.primaryMuscle)+(m.focus.length?" ("+m.focus.map(h=>headLabel(h).toLowerCase()).join(", ")+")":""),...m.secondaryMuscles.map(x=>muscleName(x).toLowerCase())].join(", ");
+ const heads=p?MUSCLE_HEADS[p]||[]:[];
+ const intro=builtIn?(meta?.edited?`<p class="notice">You changed this from the built-in setting: ${esc(describe(builtIn))}.</p>`:`<p class="muted">These are the built-in settings. Change anything here and your version is what counts.</p>`):`<p class="muted">Choose what this exercise trains, so it counts in your muscle balance, recovery and body map.</p>`;
+ return `${sheetHead("Edit muscles",n)}${intro}
+ <div class="muscle-edit-grid"><label class="field-label">Main muscle<select data-act="linkprimary" data-name="${n}" data-autofocus>${builtIn?"":`<option value="">Not linked</option>`}${LINKABLE_MUSCLES.map(m=>`<option value="${m}" ${p===m?"selected":""}>${muscleName(m)}</option>`).join("")}</select></label>
+ <label class="field-label">Equipment<select data-act="linkequipment" data-name="${n}" ${p?"":"disabled"}>${EQUIPMENT_TYPES.map(x=>`<option value="${x}" ${state.equipment===x?"selected":""}>${esc(capitalize(x))}</option>`).join("")}</select></label></div>
+ ${heads.length>1?`<div class="sheet-group"><p class="group-label" id="link-focus-label">Emphasis within ${esc(muscleName(p).toLowerCase())}</p><div class="colors" role="group" aria-labelledby="link-focus-label">${heads.map(h=>`<label class="choice"><input type="checkbox" data-act="linkfocus" data-name="${n}" data-head="${h}" ${state.focus.includes(h)?"checked":""}>${esc(headLabel(h))}</label>`).join("")}</div><p class="muted small">Leave these off when the exercise works the whole muscle evenly.</p></div>`:""}
+ <div class="sheet-group"><p class="group-label" id="link-secondary-label">Also works (up to 6)</p><div class="colors" role="group" aria-labelledby="link-secondary-label">${LINKABLE_MUSCLES.filter(m=>m!==p).map(m=>`<label class="choice"><input type="checkbox" data-act="linksecondary" data-name="${n}" data-muscle="${m}" ${state.secondaryMuscles.includes(m)?"checked":""} ${p?"":"disabled"}>${muscleName(m)}</label>`).join("")}</div>${p?"":'<p class="muted">Pick the main muscle first.</p>'}</div>
  ${meta?renderExerciseMusclePreview(meta):""}
- <div class="sheet-actions"><button type="button" class="btn primary" data-act="closesheet">Done</button></div>`;
+ <div class="sheet-actions">${meta?.edited?`<button type="button" class="btn ghost" data-act="resetmuscles" data-name="${n}">Use built-in setting</button>`:""}<button type="button" class="btn primary" data-act="closesheet">Done</button></div>`;
+}
+// The exercise card's muscle line: the main muscle with the heads it emphasises, then the helpers.
+function muscleTargetHTML(name){
+ const m=resolveExerciseMetadata(name);if(!m)return "";
+ const heads=(m.focus||[]).map(h=>headLabel(h).toLowerCase());
+ const list=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a.at(-1);
+ return `<p class="target-muscles"><span><b>${esc(muscleName(m.primaryMuscle))}</b>${heads.length?`, mostly ${esc(list(heads))}`:""}</span>${m.secondaryMuscles.length?`<span>Also works ${esc(list(m.secondaryMuscles.map(x=>muscleName(x).toLowerCase())))}</span>`:""}</p>`;
 }
 function muscleSummary(name){
  const m=resolveExerciseMetadata(name);
@@ -795,10 +907,18 @@ function sheetHead(eyebrow,title,meta=""){
 function swapSheet(){
  const next=nextSlot(),active=activeWorkoutId();
  const current=active?getDay(active):null;
- return `${sheetHead("",current?"Switch workout":"Choose a workout")}${current?`<p class="notice">${esc(current.name)} stays saved as it is. Pick it again any time to carry on.</p>`:""}<ul class="pick-list">${allDays().map(w=>`<li><button class="pick type-${esc(w.type)} ${w.id===next?"is-next":""}" data-act="homestart" data-id="${esc(w.id)}"><span class="stripe" aria-hidden="true"></span><span><strong>${esc(w.name)}</strong><small>${w.ex.length} exercises, ${w.ex.reduce((n,e)=>n+e.s,0)} sets${esc(lastDoneLabel(w.id))}</small></span>${w.id===active?'<span class="eyebrow accent">In progress</span>':w.id===next?'<span class="eyebrow accent">Up next</span>':""}</button></li>`).join("")}</ul>
- ${activeSchedule()?'<p class="muted">Training a different workout keeps your schedule where it is.</p>':''}<div class="row-actions two"><button class="btn ghost" data-act="homecreate">${icon('plus')} New workout</button><button class="btn ghost" data-destination="library">Manage workouts</button></div>`;
-}
-function weightSheet(){
+ const pick=w=>`<li><button class="pick type-${esc(w.type)} ${w.id===next?"is-next":""}" data-act="homestart" data-id="${esc(w.id)}"><span class="stripe" aria-hidden="true"></span><span><strong>${esc(w.name)}</strong><small>${w.ex.length} exercises, ${w.ex.reduce((n,e)=>n+e.s,0)} sets${esc(lastDoneLabel(w.id))}</small></span>${w.id===active?'<span class="eyebrow accent">In progress</span>':w.id===next?'<span class="eyebrow accent">Up next</span>':""}</button></li>`;
+ // The schedule you follow comes first; everything else waits behind one tap, grouped by where it lives.
+ const schedule=activeSchedule(),all=allDays(),seen=new Set();
+ const inSchedule=s=>[...new Set((s?.days||[]).filter(Boolean))].map(getDay).filter(w=>w&&!seen.has(w.id)&&seen.add(w.id));
+ const mine=schedule?inSchedule(schedule):all.filter(w=>seen.add(w.id));
+ const groups=schedule?[...(S.schedules||[]).filter(s=>s.id!==schedule.id).map(s=>({name:"In "+s.name,list:inSchedule(s)})),{name:"Not in a schedule",list:all.filter(w=>!seen.has(w.id))}].filter(g=>g.list.length):[];
+ const others=groups.reduce((n,g)=>n+g.list.length,0);
+ const openOthers=groups.some(g=>g.list.some(w=>w.id===active));
+ const more=others?`<details class="more-workouts" ${openOthers||!mine.length?"open":""}><summary>Other workouts <span class="muted">${others}</span></summary>${groups.map(g=>`<p class="group-label">${esc(g.name)}</p><ul class="pick-list">${g.list.map(pick).join("")}</ul>`).join("")}</details>`:"";
+ return `${sheetHead("",current?"Switch workout":"Choose a workout")}${current?`<p class="notice">${esc(current.name)} stays saved as it is. Pick it again any time to carry on.</p>`:""}${schedule&&mine.length?`<p class="group-label">From ${esc(schedule.name)}</p>`:""}<ul class="pick-list">${mine.map(pick).join("")}</ul>${more}
+ ${schedule?'<p class="muted">Training a different workout keeps your schedule where it is.</p>':''}<div class="row-actions two"><button class="btn ghost" data-act="homecreate">${icon('plus')} New workout</button><button class="btn ghost" data-destination="library">Manage workouts</button></div>`;
+}function weightSheet(){
  const last=sortBody(S.body).filter(b=>num(b.weight)>0).at(-1),unit=S.bodyUnit||last?.unit||"kg";
  return `${sheetHead("Quick log","Body weight",last?`Last ${esc(last.weight)} ${esc(last.unit||DEFAULT_UNIT)} · ${esc(fmtDate(last.date))}`:"")}<div class="weight-entry"><label class="sr-only" for="bWeight">Weight</label><input type="text" inputmode="decimal" autocomplete="off" id="bWeight" data-autofocus placeholder="${unit==="kg"?"80":"175"}"><select id="bUnit" aria-label="Body weight unit">${["kg","lb"].map(u=>`<option ${u===unit?"selected":""}>${u}</option>`).join("")}</select></div>
  <div class="sheet-grid"><label class="field-label">Date<input type="date" id="bDate" value="${today()}"></label><label class="field-label">Waist cm (optional)<input type="text" inputmode="decimal" autocomplete="off" id="bWaist" placeholder="—"></label></div>
@@ -811,7 +931,7 @@ function sessionSheet(){
  return `${sheetHead("Session options",esc(day.name),`<span>${clockState(clock)}</span> <strong data-timer="workout-panel">${timerLabel(timerTools.workoutElapsed(clock))}</strong>`)}
  <div class="sheet-group"><p class="eyebrow">Workout timer</p><div class="row-actions"><button type="button" class="btn" data-act="${startAction}">${startLabel}</button><button type="button" class="btn" data-act="clockstop" ${clock.state==="idle"||clock.state==="stopped"?"disabled":""}>Stop timer</button><button type="button" class="btn ghost" data-act="clockreset">Reset timer</button></div><p class="muted">Stopping the timer keeps your workout draft.</p></div>
  <div class="sheet-group"><p class="eyebrow">Rest</p><div class="sheet-grid"><label class="field-label">Rest duration<select data-act="restpreset" aria-label="Rest duration">${[...new Set([30,60,90,120,180,240,300,d.restSeconds])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${d.restSeconds===n?"selected":""}>${n} seconds</option>`).join("")}</select></label><button type="button" class="btn" data-act="reststart">Start rest</button></div>
- <details class="training-rest"><summary>Rest between exercises &amp; supersets</summary>${[["betweenExercisesRest","Between exercises",120],["supersetTransitionRest","Between superset exercises",0],["supersetRoundRest","After a superset round",90]].map(([key,label,fallback])=>`<label class="field-label">${label} (seconds)<input type="number" min="0" max="600" data-f="${key}" data-key="${key}" value="${d[key]??fallback}"></label>`).join("")}<p class="muted">Pair adjacent exercises in their options. A set-specific rest overrides these defaults. Zero means no timer.</p></details></div>
+ <details class="training-rest"><summary>Rest between exercises &amp; supersets</summary>${[["betweenExercisesRest","Between exercises",120],["supersetTransitionRest","Between superset exercises",0],["supersetRoundRest","After a superset round",90]].map(([key,label,fallback])=>`<label class="field-label">${label} (seconds)<input type="number" min="0" max="600" data-f="${key}" data-key="${key}" value="${d[key]??fallback}"></label>`).join("")}<p class="muted">Link 2 to 4 exercises in a row from their options, or save the superset in the workout editor. A set-specific rest overrides these defaults. Zero means no timer.</p></details></div>
  <div class="sheet-group"><label class="field-label session-date">Session date<input type="date" data-f="date" data-key="date" value="${esc(d.date)}"></label><label class="field-label" for="notes">Notes</label><textarea id="notes" data-f="notes" data-key="notes" rows="2" placeholder="Energy, sleep, a new personal best…">${esc(d.notes)}</textarea></div>
  <div class="sheet-group"><p class="eyebrow">This workout</p><div class="row-actions two"><button type="button" class="btn" data-act="opensheet" data-sheet="swap">${icon('swap')} Switch workout</button><button type="button" class="btn danger" data-act="discardworkout">${S.armedDelete==="draft:"+day.id?"Tap again to discard":"Discard workout"}</button></div><p class="muted">Switching keeps what you logged here. Discarding removes it and cannot be undone.</p></div>
  <div class="sheet-actions"><button type="button" class="btn primary" data-act="closesheet">Done</button></div>`;
@@ -822,10 +942,50 @@ function exerciseSheet(g,i){
  return `${sheetHead("Exercise options",esc(e.name||"Extra exercise"))}
  ${options?`<label class="field-label exercise-substitution">Swap exercise<select aria-label="Exercise or alternative" data-act="variant" data-i="${i}">${options.map(o=>`<option ${o===e.name?"selected":""}>${esc(o)}</option>`).join("")}</select></label>`:""}
  <div class="sheet-group"><p class="eyebrow">Weight unit</p>${unitSeg(g,i,e.unit)}</div>
+ <label class="field-label">Count each set in<select data-act="exmeasure" data-g="${g}" data-i="${i}" aria-label="What ${esc(e.name||"this exercise")} counts">${MEASURES.map(v=>`<option value="${v}" ${measureOf(e)===v?"selected":""}>${MEASURE_LABEL[v]}</option>`).join("")}</select></label>
  ${g!=="x"&&i<d.ex.length-1?`<label class="toggle-row"><span>Superset with ${esc(d.ex[i+1].name)}</span><input type="checkbox" data-act="supersetpair" data-i="${i}" ${e.supersetNext?"checked":""}></label>`:""}
  <div class="sheet-group"><p class="eyebrow">Defaults for this exercise</p>${exerciseDefaultControls(e,i,g,d)}</div>
  ${e.name.trim()?exerciseActivationInfo(e.name):""}
  <div class="sheet-actions">${g==="x"?`<button type="button" class="btn danger" data-act="rmextra" data-i="${i}">Remove exercise</button>`:""}<button type="button" class="btn primary" data-act="closesheet">Done</button></div>`;
+}
+/* ---------- personal records during a session ---------- */
+// The best estimated 1RM in saved history, in the exercise's current unit. Null without history.
+function historicBest(e){
+ if(!e?.name?.trim()||measureOf(e)!=="reps"||isAssisted(e.name))return null;
+ try{const r=calculateRecords(S.sessions,e.name,e.unit==="lb"?"lb":"kg");return r.estimated1RM?{e1rm:r.estimated1RM.value,weight:r.estimated1RM.weight,reps:r.estimated1RM.reps,heaviest:r.heaviest?.value??null}:null;}catch{return null;}
+}
+function loadStep(e,i,g){const saved=settingFor(e,i,g),amount=Number(e.loadIncrement||saved.loadIncrement)||(e.unit==="kg"?2.5:5);return convertIncrement(amount,e.incrementUnit||saved.incrementUnit||e.unit,e.unit)||(e.unit==="kg"?2.5:5);}
+// The lightest loadable weight that beats the best estimated 1RM at a given rep count.
+function beatWeight(best,reps,step){const need=best.e1rm/(1+reps/30);let w=Math.ceil((need+1e-6)/step)*step;if(e1rm(w,reps)<=best.e1rm+1e-6)w+=step;return Math.round(w*100)/100;}
+const isPRSet=(s,best)=>!!best&&s.completed===true&&(s.type||"working")==="working"&&num(s.w)>0&&Number.isInteger(num(s.r))&&num(s.r)>0&&e1rm(num(s.w),num(s.r))>best.e1rm+1e-6;
+function prTargetLine(e,definition,i,g){
+ const best=historicBest(e);if(!best)return "";
+ const step=loadStep(e,i,g),lo=definition?.lo||5,hi=definition?.hi||lo,reps=[...new Set([lo,Math.round((lo+hi)/2),hi])].filter(r=>r>0&&r<=30);
+ const hit=e.sets.find(s=>isPRSet(s,best));
+ if(hit)return `<p class="pr-target is-hit" role="status"><span class="tag tag-pr">PR</span><span><b>New best: ${esc(tidy(num(hit.w),e.unit))} ${esc(e.unit)} × ${esc(hit.r)}</b><small>Your previous best was ${esc(tidy(best.weight,e.unit))} × ${esc(best.reps)} (est. 1RM ${esc(best.e1rm)} ${esc(e.unit)}).</small></span></p>`;
+ return `<p class="pr-target"><span class="eyebrow">To beat your best</span><span>${reps.map(r=>`<b>${esc(tidy(beatWeight(best,r,step),e.unit))} × ${r}</b>`).join(" or ")} <small>${esc(e.unit)}. Best so far ${esc(tidy(best.weight,e.unit))} × ${esc(best.reps)}.</small></span></p>`;
+}
+const PR_RAMP=[[.5,5,60],[.7,3,90],[.85,1,180]];
+function prAttemptControls(e,s,g,i,j){
+ const best=historicBest(e),step=loadStep(e,i,g),reps=num(s.r)>0?num(s.r):null,at=`data-g="${g}" data-i="${i}" data-j="${j}"`;
+ const target=best?(reps?`${tidy(beatWeight(best,reps,step),e.unit)} ${esc(e.unit)} × ${reps} beats your best.`:`Beat your best with ${tidy(beatWeight(best,3,step),e.unit)} × 3 or ${tidy(beatWeight(best,5,step),e.unit)} × 5 ${esc(e.unit)}.`):"No history yet, so any clean set is your first record.";
+ return `<div class="sheet-group pr-attempt"><label class="toggle-row"><span>PR attempt<small>Longer rest before it, a warm-up ramp and a safety check</small></span><input type="checkbox" data-act="prattempt" ${at} ${s.prAttempt?"checked":""}></label>
+ ${s.prAttempt?`<p class="pr-goal">${target}</p><button type="button" class="btn" data-act="prramp" ${at} ${s.completed?"disabled":""}>Add warm-up ramp: 50%, 70%, 85%</button>
+ <ul class="pr-safety"><li>Set safety arms or pins, or ask for a spotter.</li><li>Use the same depth and form as your normal sets. A rep that breaks form doesn't count.</li><li>Stop on sharp pain, and skip the attempt if anything is sore or injured.</li><li>One attempt is enough. Rest 3 to 5 minutes before it.</li></ul>`:""}</div>`;
+}
+const DROP_PERCENTS=[10,15,20,25,30,40];
+const roundLoad=value=>Math.round(value*2)/2;
+// The drop chain saved for this exercise: 20% and one drop unless the person chose otherwise.
+function dropPlan(e,i,g){const saved=settingFor(e,i,g);return {percent:saved.dropPercent||20,count:saved.dropCount||1};}
+function dropControls(e,s,g,i,j){
+ const {percent,count}=dropPlan(e,i,g),at=`data-g="${g}" data-i="${i}" data-j="${j}"`,start=num(s.w);
+ let load=start;const steps=start>0?Array.from({length:count},()=>load=roundLoad(load*(1-percent/100))):[];
+ const preview=start>0?`${+start.toFixed(2)} → ${steps.join(" → ")} ${esc(e.unit)}`:"Enter this set's weight to see the drops.";
+ return `<div class="sheet-group drop-chain"><p class="eyebrow">Drop sets</p>
+  <div class="sheet-grid"><label class="field-label">Drop by<select data-act="droppercent" ${at} aria-label="${esc(e.name||"Exercise")} drop percentage">${DROP_PERCENTS.map(p=>`<option value="${p}" ${p===percent?"selected":""}>${p}%</option>`).join("")}</select></label><label class="field-label">Drops<select data-act="dropcount" ${at} aria-label="${esc(e.name||"Exercise")} number of drops">${[1,2,3].map(n=>`<option value="${n}" ${n===count?"selected":""}>${n}</option>`).join("")}</select></label></div>
+  <p class="drop-preview ${start>0?"":"is-empty"}" aria-live="polite">${preview}</p>
+  <div class="row-actions two"><button type="button" class="btn ghost" data-act="chainset" data-kind="drop" ${at}>+ ${count>1?`${count} drop sets`:"Drop set"}</button><button type="button" class="btn ghost" data-act="chainset" data-kind="reverse-drop" ${at}>+ Reverse drop</button></div>
+  <p class="muted">Saved for this exercise. Drops count toward volume, not hard sets.</p></div>`;
 }
 function setSheet(g,i,j){
  const d=getDraft(S.dayId),e=(g==="x"?d.extra:d.ex)[i],s=e?.sets[j];if(!s)return "";
@@ -839,35 +999,50 @@ function setSheet(g,i,j){
  <div class="sheet-grid"><label class="field-label">Reps in reserve<input type="number" min="0" max="10" step="1" inputmode="numeric" aria-label="${esc(name)} set ${j+1} RIR" data-f="rir" ${at} data-key="rir-${g}-${i}-${j}" value="${s.rir??""}" placeholder="—"></label><label class="field-label">Rest after (sec)<input type="number" min="0" max="600" step="5" data-f="setrest" ${at} data-key="setrest-${g}-${i}-${j}" value="${s.restSeconds??""}" placeholder="Default"></label></div>
  <div class="sheet-group"><p class="eyebrow">Weight</p><div class="row-actions"><button type="button" class="btn" data-act="adjustweight" ${at} data-direction="-1" aria-label="Decrease ${esc(name)} set ${j+1} weight" ${s.completed?"disabled":""}>− ${step}</button><button type="button" class="btn" data-act="adjustweight" ${at} data-direction="1" aria-label="Increase ${esc(name)} set ${j+1} weight" ${s.completed?"disabled":""}>+ ${step}</button>${ph?`<button type="button" class="btn ghost" data-act="uselastset" ${at} aria-label="Use previous ${esc(name)} set ${j+1}" ${s.completed?"disabled":""}>Use last: ${esc(ph.w)} ${esc(e.unit)} × ${esc(ph.r)}</button>`:""}</div></div>
  <label class="toggle-row"><span>Taken to failure</span><input type="checkbox" data-act="setfailure" ${at} ${s.toFailure?"checked":""}></label>
- <div class="row-actions two"><button type="button" class="btn ghost" data-act="chainset" data-kind="drop" ${at}>+ Drop set</button><button type="button" class="btn ghost" data-act="chainset" data-kind="reverse-drop" ${at}>+ Reverse drop</button></div>
+ ${measureOf(e)==="reps"&&(s.type||"working")==="working"?prAttemptControls(e,s,g,i,j):""}
+ ${dropControls(e,s,g,i,j)}
  <div class="sheet-actions"><button type="button" class="btn danger" data-act="rmsetat" ${at} ${e.sets.length<2?"disabled":""}>Remove set</button><button type="button" class="btn primary" data-act="closesheet">Done</button></div>`;
 }
 function sheetMarkup(s=sheet){
  if(!s||!S.ready)return "";
- const body=s.kind==="swap"?swapSheet():s.kind==="weight"?weightSheet():s.kind==="session"&&getDay(S.dayId)?sessionSheet():s.kind==="exercise"?exerciseSheet(s.g||"",+s.i):s.kind==="set"?setSheet(s.g||"",+s.i,+s.j):s.kind==="muscles"?muscleSheet(s.name):"";
+ const body=s.kind==="swap"?swapSheet():s.kind==="weight"?weightSheet():s.kind==="session"&&getDay(S.dayId)?sessionSheet():s.kind==="exercise"?exerciseSheet(s.g||"",+s.i):s.kind==="set"?setSheet(s.g||"",+s.i,+s.j):s.kind==="muscles"?muscleSheet(s.name):s.kind==="reschedule"?rescheduleSheet():"";
  if(!body)return "";
  return `<div class="sheet-layer" data-sheet-layer><button type="button" class="sheet-backdrop" data-act="closesheet" tabindex="-1" aria-label="Close"></button><section class="sheet sheet-${esc(s.kind)}" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><span class="sheet-grabber" aria-hidden="true"></span>${body}</section></div>`;
 }
 
 function exerciseCard(d,e,i,isOpen,group="base"){
   const isExtra=group==="extra",de=isExtra?d.extra[i]:d.ex[i],g=isExtra?"x":"",id=(isExtra?"extra-":"base-")+i;
-  const name=de.name||"",lb=lastBlock(name.trim(),e,de.unit),done=de.sets.filter(z=>z.completed===true).length,allDone=done===de.sets.length;
-  const superset=!isExtra&&(de.supersetNext||d.ex[i-1]?.supersetNext)?" · Superset":"";
+  const name=de.name||"",m=measureOf(de),word=MEASURE_WORD[m],lb=lastBlock(name.trim(),e,de.unit,m),done=de.sets.filter(z=>z.completed===true).length,allDone=done===de.sets.length;
+  const ssGroup=isExtra?[i]:supersetGroup(d.ex,i),superset=ssGroup.length>1?` · ${ssGroup.indexOf(i)+1} of ${ssGroup.length} in superset`:"";
   const muscles=name.trim()?muscleSummary(name):"";
   const next=!isExtra&&i<d.ex.length-1?d.ex[i+1]:null;
   return `<details class="ex active-exercise focused-exercise ${allDone?"is-done":""}" data-exercise-id="${id}" ${isOpen?"open":""} data-exercise-search-item="${esc([name,...(e?[e.n,...(e.alt||[])]:[])].join(" "))}">
-   <summary class="focused-exercise-summary">${exerciseThumbnail(name)}<span class="focused-exercise-summary-title">${esc(name||"Extra exercise")}<small>${done}/${de.sets.length} sets${e?`, ${e.lo}–${e.hi} reps`:""}${superset}</small></span>${allDone?`<span class="done-badge" role="img" aria-label="All sets done">${icon('check')}</span>`:`<span class="set-count" aria-hidden="true">${done}/${de.sets.length}</span>`}</summary>
+   <summary class="focused-exercise-summary">${exerciseThumbnail(name)}<span class="focused-exercise-summary-title">${esc(name||"Extra exercise")}<small>${done}/${de.sets.length} sets${e?`, ${e.lo}–${e.hi} ${word}`:""}${superset}</small></span>${allDone?`<span class="done-badge" role="img" aria-label="All sets done">${icon('check')}</span>`:`<span class="set-count" aria-hidden="true">${done}/${de.sets.length}</span>`}</summary>
    <div class="focused-exercise-body">
-    <div class="exercise-head">${e?`<p class="target">Target <b>${e.s} × ${e.lo}–${e.hi}</b>${muscles?` · ${esc(muscles)}`:""}</p>`:isExtra?`<input type="text" class="ex-name" list="exercise-name-suggestions" aria-label="Extra exercise name" placeholder="Exercise name" data-f="xname" data-i="${i}" data-key="xname-${i}" value="${esc(name)}">`:`<p class="target">Saved exercise · not in the current template</p>`}<button type="button" class="icon-btn" data-act="opensheet" data-sheet="exercise" data-g="${g}" data-i="${i}" aria-label="Exercise options for ${esc(name||"extra exercise")}">${icon('more')}</button></div>
-    ${name.trim()?lb.html+progressionHint(de,e,g,i):""}
-    <div class="colhead workout-set-heading" aria-hidden="true"><span>Set</span><span>${esc(de.unit)}</span><span>Reps</span><span>Done</span><span></span></div>
-    <div class="sets">${setRows(i, g, name||"Extra exercise", de.sets, lb.last, e?.lo, e?.hi, de.unit)}</div>
+    <div class="exercise-head">${e?`<div class="target-block"><p class="target">Target <b>${e.s} × ${e.lo}–${e.hi}${m==="reps"?"":" "+MEASURE_SHORT[m]}</b>${m==="time"?" hold":m==="distance"?" each":""}</p>${muscles?muscleTargetHTML(name):""}</div>`:isExtra?`<input type="text" class="ex-name" list="exercise-name-suggestions" aria-label="Extra exercise name" placeholder="Exercise name" data-f="xname" data-i="${i}" data-key="xname-${i}" value="${esc(name)}">`:`<p class="target">Saved exercise · not in the current template</p>`}<button type="button" class="icon-btn" data-act="opensheet" data-sheet="exercise" data-g="${g}" data-i="${i}" aria-label="Exercise options for ${esc(name||"extra exercise")}">${icon('more')}</button></div>
+    ${name.trim()?lb.html+(m==="reps"?progressionHint(de,e,g,i)+prTargetLine(de,e,i,g):""):""}
+    <div class="colhead workout-set-heading" aria-hidden="true"><span>Set</span><span>${esc(de.unit)}</span><span>${m==="reps"?"Reps":m==="time"?"Sec":"Meters"}</span><span>Done</span><span></span></div>
+    <div class="sets">${setRows(i, g, name||"Extra exercise", de.sets, lb.last, e?.lo, e?.hi, de.unit, m, historicBest(de))}</div>
     <div class="row-actions two"><button class="btn small" data-act="addset" ${g?'data-g="x" ':''}data-i="${i}">${icon('plus')} Add set</button><button class="btn small" data-act="copyforward" ${g?'data-g="x" ':''}data-i="${i}">Copy last sets</button></div>
     ${next?`<button class="btn ghost next-exercise" data-act="nextexercise" data-i="${i+1}"><span><span class="muted">Next ·</span> ${esc(next.name)}</span>${icon('arrow')}</button>`:""}
     ${name.trim()?`<div class="exercise-media">${exercisePhotoDetail(name,true)}</div>`:""}
    </div></details>`;
 }
 
+// Renders the main exercises, wrapping each superset in one block that shows the current round.
+function supersetBlocks(d,card){
+ let html="",letter=0;
+ for(let i=0;i<d.ex.length;){
+  const group=supersetGroup(d.ex,i);
+  if(group.length<2){html+=card(i);i++;continue;}
+  const label=String.fromCharCode(65+letter++),rounds=Math.max(...group.map(k=>d.ex[k].sets.length));
+  const done=Math.min(...group.map(k=>d.ex[k].sets.filter(s=>s.completed===true).length)),finished=group.every(k=>d.ex[k].sets.every(s=>s.completed===true));
+  const between=d.supersetTransitionRest??0,after=d.supersetRoundRest??90;
+  html+=`<section class="superset-block ${finished?"is-done":""}" aria-label="Superset ${label}"><header class="superset-head"><span class="superset-tag">Superset ${label}</span><span class="superset-round">${finished?"All rounds done":`Round ${Math.min(done+1,rounds)} of ${rounds}`}</span><small>${group.length} exercises back to back${between?`, ${between}s between`:""}, ${after}s rest after each round</small></header>${group.map(k=>card(k)).join("")}</section>`;
+  i=group[group.length-1]+1;
+ }
+ return html;
+}
 function viewLog(){
   if (S.editing) return viewEditor();
   const day = getDay(S.dayId) || getDay(nextDayId());
@@ -877,7 +1052,7 @@ function viewLog(){
   const isOpen=(id,i)=>workoutExpanded.size?workoutExpanded.has(id):id==="base-"+firstOpen;
   const startAction=clock.state==="running"?"clockpause":"clockstart";
   const clockLabel=clock.state==="running"?"Pause workout":clock.state==="paused"?"Resume workout":clock.state==="stopped"?"Restart workout timer":"Start workout timer";
-  const cards=d.ex.map((de,i)=>exerciseCard(d,matchDraftDefinition(day,de,i),i,isOpen("base-"+i,i))).join("")+d.extra.map((x,i)=>exerciseCard(d,null,i,workoutExpanded.has("extra-"+i),"extra")).join("");
+  const cards=supersetBlocks(d,i=>exerciseCard(d,matchDraftDefinition(day,d.ex[i],i),i,isOpen("base-"+i,i)))+d.extra.map((x,i)=>exerciseCard(d,null,i,workoutExpanded.has("extra-"+i),"extra")).join("");
   const totalExercises=d.ex.length+d.extra.length;
   const position=Math.min(totalExercises,firstOpen+1);
   return `<header class="session-bar session-toolbar" aria-label="Session controls">
@@ -899,14 +1074,16 @@ function viewLog(){
 function viewEditor(){
   const w = S.editing, isNew = !S.custom.some(c => c.id === w.id);
   const colors = TYPES.map(([t,label]) => `<label class="choice"><input type="radio" name="edtype" data-ed="type" value="${t}" ${w.type===t?"checked":""}><span class="swatch type-${t}" aria-hidden="true"></span>${label}</label>`).join("");
-  const rows = w.ex.map((e, i) => `<div class="edrow" data-exercise-search-item="${esc(e.n)}">
+  const rows = w.ex.map((e, i) => { const m=measureOf(e),word=MEASURE_WORD[m],cap=MEASURE_CAP[m],linked=e.supersetNext&&i<w.ex.length-1,inGroup=linked||w.ex[i-1]?.supersetNext;
+    return `<div class="edrow ${inGroup?"edrow-superset":""} ${linked?"edrow-linked":""}" data-exercise-search-item="${esc(e.n)}">
       <input type="text" aria-label="Exercise ${i+1} name" list="exercise-name-suggestions" placeholder="Exercise name" data-ef="n" data-i="${i}" data-key="ed-n-${i}" value="${esc(e.n)}">
       <input type="number" inputmode="numeric" min="1" max="10" aria-label="Sets" data-ef="s" data-i="${i}" data-key="ed-s-${i}" value="${esc(e.s)}">
-      <input type="number" inputmode="numeric" min="1" max="50" aria-label="Minimum reps" data-ef="lo" data-i="${i}" data-key="ed-lo-${i}" value="${esc(e.lo)}">
-      <input type="number" inputmode="numeric" min="1" max="50" aria-label="Maximum reps" data-ef="hi" data-i="${i}" data-key="ed-hi-${i}" value="${esc(e.hi)}">
+      <input type="number" inputmode="numeric" min="1" max="${cap}" aria-label="Minimum ${word}" data-ef="lo" data-i="${i}" data-key="ed-lo-${i}" value="${esc(e.lo)}">
+      <input type="number" inputmode="numeric" min="1" max="${cap}" aria-label="Maximum ${word}" data-ef="hi" data-i="${i}" data-key="ed-hi-${i}" value="${esc(e.hi)}">
       <button class="icon-btn" data-act="edrmex" data-i="${i}" aria-label="Remove exercise ${i+1}">${icon('close')}</button>
       <p class="edrow-muscles"><span data-row-muscles>${esc(editorMuscles(e.n))}</span><button type="button" class="link-btn" data-act="opensheet" data-sheet="muscles" data-row="${i}" aria-label="Muscles for exercise ${i+1}">Muscles</button></p>
-    </div>`).join("");
+      <div class="edrow-options"><label class="edrow-measure">Count<select data-ef="measure" data-i="${i}" aria-label="What exercise ${i+1} counts">${MEASURES.map(v=>`<option value="${v}" ${m===v?"selected":""}>${MEASURE_LABEL[v]}</option>`).join("")}</select></label>${i<w.ex.length-1?`<label class="edrow-link"><input type="checkbox" data-ef="supersetNext" data-i="${i}" ${linked?"checked":""}><span>Superset with next</span></label>`:""}</div>
+    </div>`;}).join("");
   return `<div class="section workout-editor">
     <h2 class="display-title">${isNew ? "New workout" : "Edit workout"}</h2>
     <label class="field-label">Name
@@ -1170,7 +1347,7 @@ function viewLifts(){
   const pu = S.bodyUnit || DEFAULT_UNIT;
   sortSessions(filtered).reverse().forEach(s => { const e=(s.exercises||[]).find(x=>x.name===S.progressEx); if(!e) return;
     const eu = exUnit(e, s);
-    let top=0; e.sets.forEach(x=>{const w=num(x.w),r=num(x.r);if(x.type==="warmup"||x.completed===false||w==null||w<0||r==null||!Number.isInteger(r)||r<=0)return;const converted=conv(w,eu,pu)||0;top=Math.max(top,e1rm(converted,r));heaviest=Math.max(heaviest,converted);});
+    let top=0; e.sets.forEach(x=>{const w=num(x.w),r=num(x.r);if(measureOf(e)!=="reps"||x.type==="warmup"||x.completed===false||w==null||w<0||r==null||!Number.isInteger(r)||r<=0)return;const converted=conv(w,eu,pu)||0;top=Math.max(top,e1rm(converted,r));heaviest=Math.max(heaviest,converted);});
     if (top>0){ pts.push({x:new Date(s.date+"T12:00:00").getTime(), y:top}); best=Math.max(best,top);} });
   const first = pts[0] ? pts[0].y : 0, last = pts.length ? pts[pts.length-1].y : 0;
   const change = first ? Math.round(((last-first)/first)*100) : 0;
@@ -1190,7 +1367,7 @@ function viewBody(){
   return `<section id="progress-body" class="section progress-body" aria-labelledby="body-heading"><h2 id="body-heading" class="section-title">Log a measurement</h2>
       <div class="form-row">
         <label class="field-label">Date<input type="date" id="bDate" value="${today()}"></label>
-        <div class="field-label"><label for="bWeight">Weight</label><span class="field-pair"><input type="text" inputmode="decimal" autocomplete="off" id="bWeight" placeholder="${(S.bodyUnit||bu)==="kg"?"87":"192"}"><select id="bUnit" aria-label="Body weight unit">${["kg","lb"].map(u=>`<option ${u===(S.bodyUnit||bu)?"selected":""}>${u}</option>`).join("")}</select></span></div>
+        <div class="field-label weight-field"><label for="bWeight">Weight</label><span class="field-pair"><input type="text" inputmode="decimal" autocomplete="off" id="bWeight" placeholder="${(S.bodyUnit||bu)==="kg"?"87":"192"}"><select id="bUnit" aria-label="Body weight unit">${["kg","lb"].map(u=>`<option ${u===(S.bodyUnit||bu)?"selected":""}>${u}</option>`).join("")}</select></span></div>
         <label class="field-label">Waist (cm)<input type="text" inputmode="decimal" autocomplete="off" id="bWaist" placeholder="optional"></label>
       </div>
       <div class="row-actions"><button class="btn primary" data-act="addbody">Add entry</button></div>
@@ -1250,7 +1427,12 @@ window.addEventListener("popstate",event=>{
  const tab=event.state?.gtView;
  if(NAV_VIEWS.has(tab))navigateView(tab,{record:false});
 });
-document.querySelector(".settings-launch")?.addEventListener("click",()=>navigateView("more"));
+// The settings button toggles: a second tap returns to the screen it was opened from.
+let settingsReturn="home";
+document.querySelector(".settings-launch")?.addEventListener("click",()=>{
+ if(S.tab==="more"||S.tab==="data"){navigateView(NAV_VIEWS.has(settingsReturn)?settingsReturn:"home");return;}
+ settingsReturn=S.tab;navigateView("more");
+});
 document.querySelector("nav.tabs").addEventListener("click", e => {
   const b = e.target.closest("button[data-tab]"); if (!b) return;
   // Keep navigation intent even while IndexedDB is still hydrating.
@@ -1296,6 +1478,8 @@ $("#app").addEventListener("input", e => {
     if (t.dataset.ed === "name") S.editing.name = t.value;
     else if (t.dataset.ed === "type") S.editing.type = t.value;
     else if (t.dataset.ed === "unit") S.editing.unit = t.value;
+    else if (t.dataset.ef==="supersetNext"){const list=S.editing.ex,i=+t.dataset.i;if(t.checked){if(supersetGroup(list,i).length+supersetGroup(list,i+1).length>SUPERSET_MAX){t.checked=false;toast(`A superset can hold up to ${SUPERSET_MAX} exercises.`);return;}list[i].supersetNext=true;}else delete list[i].supersetNext;render();}
+    else if (t.dataset.ef==="measure"){const row=S.editing.ex[+t.dataset.i];if(measureOf({measure:t.value})==="reps")delete row.measure;else row.measure=t.value;render();}
     else if (t.dataset.ef) S.editing.ex[+t.dataset.i][t.dataset.ef] = t.value;
     return;
   }
@@ -1350,27 +1534,48 @@ $("#app").addEventListener("change", async e => {
   if(e.target.dataset.analytics){S.analyticsFilter={...(S.analyticsFilter||{}),[e.target.dataset.analytics]:e.target.value};render();return;}
   if(e.target.dataset.act==="progressiontoggle"){S.progressionEnabled=e.target.checked;saveDrafts();render();return;}
   if(e.target.dataset.act==="incrementunit"){const t=e.target;(t.dataset.g==="x"?getDraft(S.dayId).extra:getDraft(S.dayId).ex)[+t.dataset.i].incrementUnit=t.value;saveDrafts();return;}
-  if(e.target.dataset.act==="linkprimary"||e.target.dataset.act==="linksecondary"){
-   const t=e.target,key=muscleLinkKey(t.dataset.name),prior=S.exerciseDefaults||{},current=prior[key]||{};
-   let next=null;
-   if(t.dataset.act==="linkprimary"){if(t.value)next={primaryMuscle:t.value,secondaryMuscles:(current.secondaryMuscles||[]).filter(m=>m!==t.value)};}
-   else{
-    const chosen=new Set(current.secondaryMuscles||[]);
-    if(t.checked){if(chosen.size>=4){t.checked=false;toast("Pick up to 4 muscles.");return;}chosen.add(t.dataset.muscle);}else chosen.delete(t.dataset.muscle);
-    next={...current,secondaryMuscles:[...chosen]};
-   }
+  if(["linkprimary","linksecondary","linkfocus","linkequipment"].includes(e.target.dataset.act)){
+   const t=e.target,name=t.dataset.name,key=muscleLinkKey(muscleLinkName(name)),prior=S.exerciseDefaults||{};
+   const state=muscleEditState(name),builtIn=builtInExerciseMetadata(name);
+   let next={...state};
+   if(t.dataset.act==="linkprimary"){
+    if(!t.value)next=null;
+    else if(t.value!==state.primaryMuscle){
+     // A new main muscle gets that muscle's usual emphasis back, or none.
+     next={...state,primaryMuscle:t.value,secondaryMuscles:state.secondaryMuscles.filter(m=>m!==t.value),focus:builtIn?.primaryMuscle===t.value?[...builtIn.focus]:[]};
+    }
+   }else if(t.dataset.act==="linksecondary"){
+    const chosen=new Set(state.secondaryMuscles);
+    if(t.checked){if(chosen.size>=6){t.checked=false;toast("Pick up to 6 muscles.");return;}chosen.add(t.dataset.muscle);}else chosen.delete(t.dataset.muscle);
+    next.secondaryMuscles=LINKABLE_MUSCLES.filter(m=>chosen.has(m));
+   }else if(t.dataset.act==="linkfocus"){
+    const chosen=new Set(state.focus);t.checked?chosen.add(t.dataset.head):chosen.delete(t.dataset.head);
+    next.focus=(MUSCLE_HEADS[state.primaryMuscle]||[]).filter(h=>chosen.has(h));
+   }else next.equipment=t.value;
    const all={...prior};
-   if(next){if(!next.secondaryMuscles?.length)delete next.secondaryMuscles;all[key]=next;}else delete all[key];
+   const same=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
+   if(!next||(builtIn&&next.primaryMuscle===builtIn.primaryMuscle&&same(next.secondaryMuscles,builtIn.secondaryMuscles)&&same(next.focus,builtIn.focus)&&next.equipment===builtIn.equipment))delete all[key];
+   else{const link={primaryMuscle:next.primaryMuscle};if(next.secondaryMuscles.length)link.secondaryMuscles=next.secondaryMuscles;link.focus=next.focus;if(next.equipment&&next.equipment!=="other"||builtIn)link.equipment=next.equipment;all[key]=link;}
    S.exerciseDefaults=all;
    if(!await writeLocal()){S.exerciseDefaults=prior;toast("Could not save. Try again.");}
    render();return;
   }
   if(e.target.dataset.act==="setfailure"){const t=e.target,d=getDraft(S.dayId);(t.dataset.g==='x'?d.extra:d.ex)[+t.dataset.i].sets[+t.dataset.j].toFailure=t.checked;saveDrafts();return;}
-  if(e.target.dataset.act==="supersetpair"){const t=e.target,d=getDraft(S.dayId),i=+t.dataset.i;if(t.checked&&(d.ex[i-1]?.supersetNext||d.ex[i+1]?.supersetNext)){t.checked=false;toast("An exercise can belong to one superset pair.");return;}d.ex[i].supersetNext=t.checked;saveDrafts();return;}
+  if(e.target.dataset.act==="supersetpair"){const t=e.target,d=getDraft(S.dayId),i=+t.dataset.i;if(t.checked&&supersetGroup(d.ex,i).length+supersetGroup(d.ex,i+1).length>SUPERSET_MAX){t.checked=false;toast(`A superset can hold up to ${SUPERSET_MAX} exercises.`);return;}if(t.checked)d.ex[i].supersetNext=true;else delete d.ex[i].supersetNext;saveDrafts();render();return;}
+  if(e.target.dataset.act==="prattempt"){const t=e.target,d=getDraft(S.dayId),ex=(t.dataset.g==="x"?d.extra:d.ex)[+t.dataset.i],j=+t.dataset.j,set=ex?.sets[j];if(!set)return;if(t.checked){set.prAttempt=true;const prev=ex.sets[j-1];if(prev&&prev.completed!==true&&!["drop","reverse-drop"].includes(prev.type))prev.restSeconds=Math.max(prev.restSeconds??0,240);}else delete set.prAttempt;saveDrafts();render();return;}
+  if(e.target.dataset.act==="exmeasure"){const t=e.target,d=getDraft(S.dayId),ex=(t.dataset.g==="x"?d.extra:d.ex)[+t.dataset.i];if(!ex)return;if(measureOf({measure:t.value})==="reps")delete ex.measure;else ex.measure=t.value;saveDrafts();render();return;}
+  if(["droppercent","dropcount"].includes(e.target.dataset.act)){
+   const t=e.target,d=getDraft(S.dayId),ex=(t.dataset.g==="x"?d.extra:d.ex)[+t.dataset.i],key=settingKey(ex,+t.dataset.i,t.dataset.g),prior=S.exerciseDefaults||{};
+   const field=t.dataset.act==="droppercent"?"dropPercent":"dropCount",base=Object.hasOwn(prior,key)?prior[key]:settingFor(ex,+t.dataset.i,t.dataset.g);
+   S.exerciseDefaults={...prior,[key]:normalizeExerciseSetting({...base,[field]:Number(t.value)})};
+   if(!await writeLocal()){S.exerciseDefaults=prior;toast("Could not save the drop setting.");}
+   render();return;
+  }
   if(e.target.dataset.act==="settype"){const t=e.target;const d=getDraft(S.dayId);(t.dataset.g==="x"?d.extra:d.ex)[+t.dataset.i].sets[+t.dataset.j].type=t.value;saveDrafts();return;}
   if(e.target.dataset.act==="restpreset"){timerContext().draft.restSeconds=Number(e.target.value);saveDrafts();return;}
   const t = e.target;
   if(t.dataset.act==="useschedule"){useSchedule(t.value).catch(err=>toast(err.message));return;}
+  if(t.dataset.scheduleSwap!=null && S.scheduleEditing){const i=+t.dataset.scheduleSwap,k=Number(t.value),days=S.scheduleEditing.days;if(t.value===""||!Number.isInteger(k)||k===i||k<0||k>=days.length)return;[days[i],days[k]]=[days[k],days[i]];render();toast("Days swapped. Save to keep it for every week.");return;}
   if(t.dataset.scheduleDay!=null && S.scheduleEditing){S.scheduleEditing.days[+t.dataset.scheduleDay]=t.value || null;render();return;}
   if(t.hasAttribute?.("data-schedule-cursor") && S.scheduleEditing){S.scheduleEditing.cursor=+t.value;return;}
   if (t.id === "programFile" && t.files?.[0]) { useProgramFile(t.files[0]); return; }
@@ -1392,7 +1597,12 @@ $("#app").addEventListener("click", async e => {
    if(b.dataset.sheet==="muscles"&&!String(name||"").trim()){toast("Name the exercise first.");return;}
    openSheet({kind:b.dataset.sheet,g:b.dataset.g||"",i:b.dataset.i,j:b.dataset.j,name},b);return;}
   if(act==="closesheet"){closeSheet();return;}
+  if(act==="weekswap"){try{const name=await weekSwap(b.dataset.date);sheet=null;S.dayId=nextDayId();render();toast(todayOverride()?.type==="rest"?`${name} moved. Rest today.`:`${name} is on for today.`);}catch(err){toast(err.message||"Could not swap days.");}return;}
+  if(act==="weekswapundo"){try{await weekSwapUndo();S.dayId=nextDayId();render();toast("Swap undone. Back to your usual week.");}catch(err){toast(err.message||"Could not undo the swap.");}return;}
+  if(act==="editplan"){const s=activeSchedule();if(!s)return;S.scheduleEditing=JSON.parse(JSON.stringify(s));S.manageSchedules=false;S.editing=null;sheet=null;navigateView("plan");render();return;}
   if(act==="minimize"){if(saveStatus==="pending")void flushDrafts();navigateView("home");return;}
+  if(act==="resetmuscles"){const prior=S.exerciseDefaults||{},all={...prior};delete all[muscleLinkKey(muscleLinkName(b.dataset.name))];delete all[muscleLinkKey(b.dataset.name)];S.exerciseDefaults=all;if(!await writeLocal()){S.exerciseDefaults=prior;toast("Could not save. Try again.");}else toast("Back to the built-in setting");render();return;}
+  if(act==="filtergroup"){const g=b.dataset.group||"";exerciseGroup=exerciseGroup===g?"":g;applyExerciseFilter();b.scrollIntoView?.({block:"nearest",inline:"nearest"});return;}
   if(act==="historymode"){historyMode=b.dataset.mode==="calendar"?"calendar":"list";if(historyMode==="calendar"&&!calendarSelected){calendarSelected=today();calendarMonth=today().slice(0,7);}render();return;}
   if(act==="calendarday"){calendarSelected=calendarSelected===b.dataset.date?null:b.dataset.date;render();document.querySelector(`[data-act="calendarday"][data-date="${CSS.escape(b.dataset.date)}"]`)?.focus({preventScroll:true});return;}
   if(act==="analyticsrange"){const days=Number(b.dataset.range);S.analyticsFilter={...(S.analyticsFilter||{workout:"",exercise:""}),from:days?dateOffset(today(),-(days-1)):"",to:""};render();return;}
@@ -1497,21 +1707,43 @@ $("#app").addEventListener("click", async e => {
    }
    saveDrafts();render();document.querySelector(`[data-act="${act}"][data-g="${b.dataset.g}"][data-i="${b.dataset.i}"][data-j="${b.dataset.j}"]`)?.focus({preventScroll:true});return;
   }
+  if(act==="prramp"){
+   const ex=grp(),j=+b.dataset.j,set=ex.sets[j];if(!set||set.completed)return;
+   const best=historicBest(ex),target=num(set.w)>0?num(set.w):best?beatWeight(best,num(set.r)>0?num(set.r):3,loadStep(ex,+b.dataset.i,b.dataset.g)):null;
+   if(!target){toast("Enter the weight you will attempt first.");return;}
+   if(!(num(set.w)>0))set.w=String(target);
+   ex.sets.splice(j,0,...PR_RAMP.map(([part,reps,rest])=>({w:String(roundLoad(target*part)),r:String(reps),type:"warmup",restSeconds:rest})));
+   saveDrafts();sheet=null;render();toast("Warm-up ramp added before your attempt.");return;
+  }
   if(act==="chainset"){
    const exercise=grp(),source=exercise.sets[+b.dataset.j],weight=num(source.w);
    if(weight==null||weight<=0){toast("Enter a positive weight before adding a drop sequence.");return;}
-   const reverse=b.dataset.kind==="reverse-drop",next={w:String(Math.round(weight*(reverse?1.1:.8)*100)/100),r:"",type:reverse?'reverse-drop':'drop'};
-   if(!reverse)source.restSeconds=0;
-   exercise.sets.splice(+b.dataset.j+1,0,next);saveDrafts();render();toast("Suggested weight added. Adjust it and enter actual reps.");return;
+   const reverse=b.dataset.kind==="reverse-drop",{percent,count}=dropPlan(exercise,+b.dataset.i,b.dataset.g),added=[];
+   let load=weight;
+   for(let k=0;k<(reverse?1:count);k++){load=roundLoad(load*(reverse?1.1:1-percent/100));added.push({w:String(load),r:"",type:reverse?'reverse-drop':'drop'});}
+   // Drops run straight on from the set before them, so only the last one rests.
+   if(!reverse){source.restSeconds=0;added.slice(0,-1).forEach(set=>set.restSeconds=0);}
+   exercise.sets.splice(+b.dataset.j+1,0,...added);saveDrafts();render();toast(added.length>1?`${added.length} drop sets added. Adjust the weights and enter actual reps.`:"Suggested weight added. Adjust it and enter actual reps.");return;
   }
-  if (act === "completeset") { const entry=grp().sets[+b.dataset.j]; if(entry.completed===true){entry.completed=false;delete entry.completedAt;}else{if(!(num(entry.r)>0)){toast("Enter reps before completing a set.");return;}entry.completed=true;entry.completedAt=new Date().toISOString();const d=getDraft(S.dayId);timerWorkoutId=S.dayId;const exercise=grp();let seconds=resolveRestSeconds({set:entry,exercise,draft:d,defaults:settingFor(exercise,+b.dataset.i,b.dataset.g),globalRestSeconds:S.globalRestSeconds});
-const index=+b.dataset.i,round=+b.dataset.j,paired=b.dataset.g!=="x"&&(exercise.supersetNext||d.ex[index-1]?.supersetNext),partner=paired?(exercise.supersetNext?index+1:index-1):null;
+  if (act === "holdtimer") {
+   const g=b.dataset.g||"",i=+b.dataset.i,j=+b.dataset.j,d=getDraft(S.dayId);
+   const stop=()=>{const list=holdTimer.g==="x"?S.drafts[holdTimer.dayId]?.extra:S.drafts[holdTimer.dayId]?.ex,set=list?.[holdTimer.i]?.sets[holdTimer.j],secs=holdSeconds();if(set&&secs>0)set.r=String(secs);holdTimer=null;return secs;};
+   if(isHolding(g,i,j)){const secs=stop();saveDrafts();render();toast(secs>0?`${secs} seconds recorded. Tick the set when you're done.`:"Timer stopped.");return;}
+   if(holdTimer)stop();
+   if(!(g==="x"?d.extra:d.ex)[i]?.sets[j]){render();return;}
+   holdTimer={dayId:S.dayId,g,i,j,startedAt:Date.now()};saveDrafts();render();return;
+  }
+  if (act === "completeset") { if(isHolding(b.dataset.g||"",+b.dataset.i,+b.dataset.j)){const list=b.dataset.g==="x"?getDraft(S.dayId).extra:getDraft(S.dayId).ex,set=list[+b.dataset.i].sets[+b.dataset.j],secs=holdSeconds();if(secs>0)set.r=String(secs);holdTimer=null;} const entry=grp().sets[+b.dataset.j]; if(entry.completed===true){entry.completed=false;delete entry.completedAt;}else{if(!(num(entry.r)>0)){toast(`Enter ${MEASURE_WORD[measureOf(grp())]} before completing a set.`);return;}entry.completed=true;entry.completedAt=new Date().toISOString();{const prBest=historicBest(grp());if(isPRSet(entry,prBest)){prJustHit=`${b.dataset.g||""}-${b.dataset.i}-${b.dataset.j}`;setTimeout(()=>{prJustHit="";},1500);}if(isPRSet(entry,prBest))toast(`New PR! ${tidy(num(entry.w),grp().unit)} × ${num(entry.r)} beats your best of ${tidy(prBest.weight,grp().unit)} × ${prBest.reps}.`);}const d=getDraft(S.dayId);timerWorkoutId=S.dayId;const exercise=grp();let seconds=resolveRestSeconds({set:entry,exercise,draft:d,defaults:settingFor(exercise,+b.dataset.i,b.dataset.g),globalRestSeconds:S.globalRestSeconds});
+const index=+b.dataset.i,round=+b.dataset.j,group=b.dataset.g!=="x"?supersetGroup(d.ex,index):[index];
 if(entry.toFailure)entry.rir=0;
-if(paired&&d.ex[partner]){
- const partnerSet=d.ex[partner].sets[round],roundDone=!partnerSet||partnerSet.completed;
- seconds=entry.restSeconds??(roundDone?(d.supersetRoundRest??90):(d.supersetTransitionRest??0));
- const target=roundDone?(exercise.supersetNext?index:partner):partner;
- workoutExpanded.clear();workoutExpanded.add("base-"+target);
+if(group.length>1){
+ // Go through every exercise in the group for this round, then rest and start the next round.
+ const open=k=>d.ex[k].sets[round]&&d.ex[k].sets[round].completed!==true;
+ const pos=group.indexOf(index),nextInRound=[...group.slice(pos+1),...group.slice(0,pos)].find(open);
+ const nextRound=group.find(k=>d.ex[k].sets.some(s=>s.completed!==true));
+ const target=nextInRound??nextRound;
+ seconds=entry.restSeconds??(nextInRound!=null?(d.supersetTransitionRest??0):nextRound!=null?(d.supersetRoundRest??90):(d.betweenExercisesRest??120));
+ if(target!=null){workoutExpanded.clear();workoutExpanded.add("base-"+target);}
 }else if(exercise.sets.every(s=>s.completed))seconds=entry.restSeconds??d.betweenExercisesRest??120;
 if([...d.ex,...d.extra].every(e=>e.sets.every(s=>s.completed)))seconds=0;
 d.restTimer=seconds>0?timerTools.start(seconds):null;}saveDrafts();render();return; }
@@ -1519,7 +1751,7 @@ d.restTimer=seconds>0?timerTools.start(seconds):null;}saveDrafts();render();retu
    if(act==="resetdefault"){const e=grp(),key=settingKey(e,+b.dataset.i,b.dataset.g),prior=S.exerciseDefaults||{},before={restSeconds:e.restSeconds,loadIncrement:e.loadIncrement,incrementUnit:e.incrementUnit};const next={...prior};if(Object.hasOwn(next,exerciseKey(e.name)))next[key]={};else delete next[key];S.exerciseDefaults=next;delete e.restSeconds;delete e.loadIncrement;delete e.incrementUnit;if(!await writeLocal()){S.exerciseDefaults=prior;for(const field of ["restSeconds","loadIncrement","incrementUnit"]){if(before[field]===undefined)delete e[field];else e[field]=before[field];}toast("Could not reset defaults");}else{saveDrafts();render();toast("Exercise default reset");}return;}
   if(act==="savedefault"){const e=grp();const key=settingKey(e,+b.dataset.i,b.dataset.g);const rawIncrement=e.loadIncrement==null||e.loadIncrement===""?S.exerciseDefaults?.[key]?.loadIncrement:e.loadIncrement;
    if(rawIncrement!=null && rawIncrement!=="" && (!Number.isFinite(Number(rawIncrement))||Number(rawIncrement)<=0||Number(rawIncrement)>100)){e.loadIncrement=S.exerciseDefaults?.[key]?.loadIncrement??"";saveDrafts();if(!await flushDrafts()){toast("Could not restore saved increment; export a backup before reloading.");return;}toast("Load increment must be greater than 0 and no more than 100.");return;}
-   const value=normalizeExerciseSetting({restSeconds:e.restSeconds,loadIncrement:rawIncrement==null||rawIncrement===""?undefined:Number(rawIncrement),incrementUnit:e.incrementUnit||S.exerciseDefaults?.[key]?.incrementUnit||e.unit||"kg"});
+   const value=normalizeExerciseSetting({...(S.exerciseDefaults?.[key]||{}),restSeconds:e.restSeconds,loadIncrement:rawIncrement==null||rawIncrement===""?undefined:Number(rawIncrement),incrementUnit:e.incrementUnit||S.exerciseDefaults?.[key]?.incrementUnit||e.unit||"kg"});
    if(e.restSeconds!=null&&!Object.hasOwn(value,"restSeconds")){toast("Rest interval must be 15–600 seconds.");return;}
    const prev=S.exerciseDefaults||{};S.exerciseDefaults={...prev,[key]:value};if(!await writeLocal()){S.exerciseDefaults=prev;toast("Could not save defaults");}else {render();toast("Exercise defaults saved");}return;}
   if(act==="copyforward"){const e=grp(),prev=lastFor(e.name);if(!prev){toast("No previous sets available");return;}
@@ -1539,7 +1771,7 @@ d.restTimer=seconds>0?timerTools.start(seconds):null;}saveDrafts();render();retu
   if (act === "newworkout") { S.editing = { id: uid("c"), name:"", type:"other", unit:DEFAULT_UNIT, ex:[{n:"",s:3,lo:8,hi:12}] }; S.armedDelete = null; render(); window.scrollTo({top:0}); return; }
   if (act === "editday") { const c = S.custom.find(x => x.id === b.dataset.id); if (c) { S.editing = JSON.parse(JSON.stringify(c));if(S.drafts[c.id]&&(draftHasData(S.drafts[c.id])||S.drafts[c.id].workoutTimer?.state!=="idle")){S.editing.id=uid("c");S.editing.name=c.name+" copy";toast("Editing a copy keeps your active session safe.");} S.armedDelete = null; render(); window.scrollTo({top:0}); } return; }
   if (act === "edaddex") { S.editing.ex.push({n:"",s:3,lo:8,hi:12}); render(); const el = document.querySelector(`[data-key="ed-n-${S.editing.ex.length-1}"]`); if (el) el.focus(); return; }
-  if (act === "edrmex") { S.editing.ex.splice(+b.dataset.i, 1); if (!S.editing.ex.length) S.editing.ex.push({n:"",s:3,lo:8,hi:12}); render(); return; }
+  if (act === "edrmex") { const ri=+b.dataset.i,[removed]=S.editing.ex.splice(ri, 1); if(S.editing.ex[ri-1]&&!removed?.supersetNext)delete S.editing.ex[ri-1].supersetNext; if (!S.editing.ex.length) S.editing.ex.push({n:"",s:3,lo:8,hi:12}); render(); return; }
   if (act === "edcancel") { S.editing = null; S.armedDelete = null; render(); return; }
   if (act === "edsave") return saveWorkout(b);
   if (act === "eddelete") {
@@ -1614,8 +1846,8 @@ function newRecords(before,session){
   for(const e of session.exercises){
    if(isAssisted(e.name))continue;
    const old=calculateRecords(before,e.name,e.unit),now=calculateRecords(S.sessions,e.name,e.unit);
-   if(old.heaviest&&now.heaviest&&now.heaviest.value>old.heaviest.value+1e-9)found.push({name:e.name,value:now.heaviest.value,unit:e.unit,label:"heaviest"});
-   else if(old.estimated1RM&&now.estimated1RM&&now.estimated1RM.value>old.estimated1RM.value+1e-9)found.push({name:e.name,value:now.estimated1RM.value,unit:e.unit,label:"est. 1RM"});
+   if(old.heaviest&&now.heaviest&&now.heaviest.value>old.heaviest.value+1e-9)found.push({name:e.name,value:now.heaviest.value,previous:old.heaviest.value,unit:e.unit,label:"heaviest"});
+   else if(old.estimated1RM&&now.estimated1RM&&now.estimated1RM.value>old.estimated1RM.value+1e-9)found.push({name:e.name,value:now.estimated1RM.value,previous:old.estimated1RM.value,unit:e.unit,label:"est. 1RM"});
   }
  }catch{}
  return found.slice(0,4);
@@ -1633,7 +1865,7 @@ async function saveSession(btn,{reviewOnly=false,includeUnticked}={}){
   const named=[...d.ex, ...d.extra.filter(x => x.name.trim())];
   let include=includeUnticked ?? (!reviewOnly&&sessionReview?.includeUnticked===true),forcedInclude=false;
   const pending=named.reduce((n,e)=>n+e.sets.filter(s=>loggedSet(s,true)&&!loggedSet(s,false)).length,0);
-  const build=include=>named.map(e => ({ name:e.name.trim(),...(e.supersetNext&&d.ex[d.ex.indexOf(e)+1]?.sets.some(s=>loggedSet(s,include))?{supersetNext:true}:{}), ...(resolveExerciseIdentity(e.name,e.exerciseId) ? {exerciseId:resolveExerciseIdentity(e.name,e.exerciseId)} : {}), unit: e.unit || DEFAULT_UNIT, sets: e.sets.filter(s => loggedSet(s,include)).map(s => ({ w: num(s.w) ?? 0, r: num(s.r), completed: true, type:s.type||"working",...(s.toFailure?{toFailure:true}:{}),...(s.restSeconds!=null?{restSeconds:s.restSeconds}:{}),...(s.toFailure?{rir:0}:s.rir===null||s.rir===""||s.rir===undefined?{}:{rir:Number(s.rir)}), ...(s.completedAt ? {completedAt:s.completedAt} : {}) })) })).filter(e => e.sets.length);
+  const build=include=>named.map(e => ({ name:e.name.trim(),...(e.supersetNext&&d.ex[d.ex.indexOf(e)+1]?.sets.some(s=>loggedSet(s,include))?{supersetNext:true}:{}), ...(measureOf(e)!=="reps"?{measure:e.measure}:{}), ...(resolveExerciseIdentity(e.name,e.exerciseId) ? {exerciseId:resolveExerciseIdentity(e.name,e.exerciseId)} : {}), unit: e.unit || DEFAULT_UNIT, sets: e.sets.filter(s => loggedSet(s,include)).map(s => ({ w: num(s.w) ?? 0, r: num(s.r), completed: true, type:s.type||"working",...(s.toFailure?{toFailure:true}:{}),...(s.prAttempt?{prAttempt:true}:{}),...(s.restSeconds!=null?{restSeconds:s.restSeconds}:{}),...(s.toFailure?{rir:0}:s.rir===null||s.rir===""||s.rir===undefined?{}:{rir:Number(s.rir)}), ...(s.completedAt ? {completedAt:s.completedAt} : {}) })) })).filter(e => e.sets.length);
   let exercises=build(include);
   if([...d.ex,...d.extra].some(e=>e.sets.some(x=>x.rir!=null&&( !Number.isInteger(Number(x.rir))||Number(x.rir)<0||Number(x.rir)>10)))){reportSessionValidation("RIR must be a whole number from 0 to 10.",document.querySelector("#app [data-f=rir]"));return;}
   // Nothing ticked yet but some sets have reps: open the review with them included, or nothing could be saved.
@@ -1665,11 +1897,12 @@ async function saveWorkout(btn){
   const name = (w.name||"").trim();
   const previousDefinition=S.custom.find(c=>c.id===w.id);
   const ex = w.ex.map((e,i) => {
-    const s = Math.min(10, Math.max(1, Math.round(num(e.s) || 3)));
-    let lo = Math.min(50, Math.max(1, Math.round(num(e.lo) || 8))), hi = Math.min(50, Math.max(1, Math.round(num(e.hi) || lo)));
+    const s = Math.min(10, Math.max(1, Math.round(num(e.s) || 3))), measure=measureOf(e), cap=MEASURE_CAP[measure];
+    let lo = Math.min(cap, Math.max(1, Math.round(num(e.lo) || 8))), hi = Math.min(cap, Math.max(1, Math.round(num(e.hi) || lo)));
     if (lo > hi) [lo, hi] = [hi, lo];
-    return { n: (e.n||"").trim().slice(0,80), s, lo, hi, alt: [], ...(e.exerciseId||(!previousDefinition||!previousDefinition.ex?.[i]||previousDefinition.ex[i].n!==e.n)?{exerciseId:resolveExerciseIdentity(e.n,e.exerciseId)||uid("ex")}:{}) };
+    return { n: (e.n||"").trim().slice(0,80), s, lo, hi, alt: [], ...templateFields(e), ...(e.exerciseId||(!previousDefinition||!previousDefinition.ex?.[i]||previousDefinition.ex[i].n!==e.n)?{exerciseId:resolveExerciseIdentity(e.n,e.exerciseId)||uid("ex")}:{}) };
   }).filter(e => e.n);
+  capSupersets(ex);
   if (!name) { toast("Give the workout a name."); return; }
   if (!ex.length) { toast("Add at least one exercise."); return; }
   const clean = { id: w.id, name: name.slice(0,30), type: TYPES.some(t => t[0]===w.type) ? w.type : "other", unit: w.unit === "kg" ? "kg" : "lb", ex };
@@ -1691,7 +1924,7 @@ async function addBody(){
   catch { toast("Couldn't save. Try again."); }
 }
 
-const DATA_SCHEMA = {"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Gym Tracker app data","description":"Version 4 backup with flexible schedules. Default workouts remain in ppl-default-workouts.json. IDs are unique per collection; schedules must reference available workouts, include a training day, and weekly plans have seven days.","type":"object","properties":{"app":{"const":"ppl-tracker"},"version":{"const":4},"exportedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"sessions":{"type":"array","items":{"$ref":"#/$defs/session"}},"body":{"type":"array","items":{"$ref":"#/$defs/body"}},"custom":{"type":"array","items":{"$ref":"#/$defs/custom"}},"drafts":{"type":"object","propertyNames":{"$ref":"#/$defs/id"},"additionalProperties":{"$ref":"#/$defs/draft"}},"preferences":{"$ref":"#/$defs/preferences"},"schedules":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/schedule"}},"calendarEvents":{"type":"array","items":{"$ref":"#/$defs/calendarEvent"}}},"required":["app","version","exportedAt","sessions","body","custom","drafts","preferences","schedules"],"additionalProperties":false,"$defs":{"id":{"type":"string","pattern":"^(?!(?:__proto__|constructor|prototype)$)[A-Za-z0-9_\\-.~:@+]{1,190}$"},"unit":{"type":"string","enum":["kg","lb"]},"date":{"type":"string","format":"date"},"set":{"type":"object","properties":{"w":{"type":"number","minimum":0},"r":{"type":"integer","minimum":1},"id":{"$ref":"#/$defs/id"},"type":{"type":"string","enum":["working","warmup","drop","reverse-drop"]},"completed":{"type":"boolean"},"completedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"rir":{"anyOf":[{"type":"integer","minimum":0,"maximum":10},{"type":"null"}]},"restSeconds":{"type":"integer","minimum":0,"maximum":3600},"toFailure":{"type":"boolean"}},"required":["w","r"],"additionalProperties":false},"exercise":{"type":"object","properties":{"name":{"type":"string","minLength":1},"unit":{"type":"string","enum":["kg","lb"]},"sets":{"type":"array","items":{"$ref":"#/$defs/set"},"minItems":1},"exerciseId":{"$ref":"#/$defs/id"},"supersetNext":{"type":"boolean"}},"required":["name","unit","sets"],"additionalProperties":false},"session":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"dayId":{"$ref":"#/$defs/id"},"dayName":{"type":"string"},"type":{"type":"string","enum":["pull","push","legs","other"]},"date":{"type":"string","format":"date"},"notes":{"type":"string"},"exercises":{"type":"array","items":{"$ref":"#/$defs/exercise"},"minItems":1},"createdAt":{"type":"integer","minimum":0},"betweenExercisesRest":{"type":"integer","minimum":0,"maximum":600},"supersetTransitionRest":{"type":"integer","minimum":0,"maximum":600},"supersetRoundRest":{"type":"integer","minimum":0,"maximum":600}},"required":["id","dayId","dayName","type","date","notes","exercises","createdAt"],"additionalProperties":false},"body":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"date":{"type":"string","format":"date"},"weight":{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}]},"waist":{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}]},"unit":{"type":"string","enum":["kg","lb"]},"createdAt":{"type":"integer","minimum":0}},"required":["id","date","weight","waist","unit","createdAt"],"additionalProperties":false},"customExercise":{"type":"object","properties":{"n":{"type":"string","minLength":1},"s":{"type":"integer","minimum":1,"maximum":30},"lo":{"type":"integer","minimum":1,"maximum":100},"hi":{"type":"integer","minimum":1,"maximum":100},"alt":{"type":"array","items":{"type":"string"}},"exerciseId":{"$ref":"#/$defs/id"}},"required":["n","s","lo","hi","alt"],"additionalProperties":false},"custom":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"name":{"type":"string","minLength":1},"type":{"type":"string","enum":["pull","push","legs","other"]},"unit":{"type":"string","enum":["kg","lb"]},"ex":{"type":"array","items":{"$ref":"#/$defs/customExercise"},"minItems":1}},"required":["id","name","type","unit","ex"],"additionalProperties":false},"draftValue":{"anyOf":[{"type":"string"},{"type":"number"}]},"draftSet":{"type":"object","properties":{"w":{"$ref":"#/$defs/draftValue"},"r":{"$ref":"#/$defs/draftValue"},"id":{"type":"string"},"type":{"type":"string","enum":["working","warmup","drop","reverse-drop"]},"completed":{"type":"boolean"},"completedAt":{"type":"string","format":"date-time"},"rir":{"anyOf":[{"type":"integer","minimum":0,"maximum":10},{"type":"null"}]},"restSeconds":{"type":"integer","minimum":0,"maximum":3600},"toFailure":{"type":"boolean"}},"required":["w","r"],"additionalProperties":false},"draftExercise":{"type":"object","properties":{"name":{"type":"string"},"unit":{"type":"string","enum":["kg","lb"]},"sets":{"type":"array","items":{"$ref":"#/$defs/draftSet"},"minItems":1},"exerciseId":{"type":"string"},"restSeconds":{"type":"integer","minimum":15,"maximum":600},"loadIncrement":{"anyOf":[{"type":"number","exclusiveMinimum":0,"maximum":100},{"type":"string"},{"type":"null"}]},"incrementUnit":{"type":"string","enum":["kg","lb"]},"supersetNext":{"type":"boolean"}},"required":["name","unit","sets"],"additionalProperties":false},"draft":{"type":"object","properties":{"sig":{"type":"string"},"date":{"type":"string","format":"date"},"notes":{"type":"string"},"ex":{"type":"array","items":{"$ref":"#/$defs/draftExercise"},"minItems":1},"extra":{"type":"array","items":{"$ref":"#/$defs/draftExercise"}},"startedAt":{"type":"number","minimum":0},"restSeconds":{"type":"integer","minimum":15,"maximum":600},"recoveryWarning":{"type":"boolean"},"restTimer":{"anyOf":[{"type":"null"},{"type":"object","properties":{"durationSeconds":{"type":"integer","minimum":0,"maximum":3600},"deadline":{"type":"number"},"pausedRemainingMs":{"anyOf":[{"type":"number","minimum":0},{"type":"null"}]}},"required":["durationSeconds","deadline","pausedRemainingMs"],"additionalProperties":false}]},"workoutTimer":{"type":"object","properties":{"state":{"type":"string","enum":["idle","running","paused","stopped"]},"elapsedMs":{"type":"number","minimum":0},"startedAt":{"anyOf":[{"type":"null"},{"type":"number","minimum":0}]}},"required":["state","elapsedMs","startedAt"],"additionalProperties":false},"betweenExercisesRest":{"type":"integer","minimum":0,"maximum":600},"supersetTransitionRest":{"type":"integer","minimum":0,"maximum":600},"supersetRoundRest":{"type":"integer","minimum":0,"maximum":600}},"required":["sig","date","notes","ex","extra"],"additionalProperties":false},"preferences":{"type":"object","properties":{"bodyUnit":{"type":"string","enum":["kg","lb"]},"selectedWorkoutId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"progressExercise":{"anyOf":[{"type":"string"},{"type":"null"}]},"activeScheduleId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"exerciseDefaults":{"type":"object","propertyNames":{"type":"string","minLength":1,"maxLength":300,"pattern":"^(?!(__proto__|constructor|prototype)$).+$"},"additionalProperties":{"type":"object","properties":{"restSeconds":{"type":"integer","minimum":15,"maximum":600},"loadIncrement":{"type":"number","exclusiveMinimum":0,"maximum":100},"incrementUnit":{"type":"string","enum":["kg","lb"]},"primaryMuscle":{"type":"string","enum":["chest","back","shoulders","biceps","triceps","forearms","quadriceps","hamstrings","glutes","calves","core","adductors"]},"secondaryMuscles":{"type":"array","items":{"type":"string","enum":["chest","back","shoulders","biceps","triceps","forearms","quadriceps","hamstrings","glutes","calves","core","adductors"]},"maxItems":4}},"additionalProperties":false}},"progressionEnabled":{"type":"boolean"},"globalRestSeconds":{"type":"integer","minimum":15,"maximum":600},"defaultUnit":{"$ref":"#/$defs/unit"}},"required":["bodyUnit","selectedWorkoutId","progressExercise","activeScheduleId"],"additionalProperties":false},"schedule":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"name":{"type":"string","minLength":1,"maxLength":80},"mode":{"type":"string","enum":["cycle","weekly"]},"days":{"type":"array","minItems":1,"maxItems":28,"items":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]}},"cursor":{"type":"integer","minimum":0}},"required":["id","name","mode","days","cursor"],"additionalProperties":false},"calendarEvent":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"date":{"$ref":"#/$defs/date"},"type":{"type":"string","enum":["planned","rest","skipped","completed"]},"workoutId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"sessionId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"}},"required":["id","date","type","updatedAt"],"additionalProperties":false}}};
+const DATA_SCHEMA = {"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Gym Tracker app data","description":"Version 4 backup with flexible schedules. Default workouts remain in ppl-default-workouts.json. IDs are unique per collection; schedules must reference available workouts, include a training day, and weekly plans have seven days.","type":"object","properties":{"app":{"const":"ppl-tracker"},"version":{"const":4},"exportedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"sessions":{"type":"array","items":{"$ref":"#/$defs/session"}},"body":{"type":"array","items":{"$ref":"#/$defs/body"}},"custom":{"type":"array","items":{"$ref":"#/$defs/custom"}},"drafts":{"type":"object","propertyNames":{"$ref":"#/$defs/id"},"additionalProperties":{"$ref":"#/$defs/draft"}},"preferences":{"$ref":"#/$defs/preferences"},"schedules":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/schedule"}},"calendarEvents":{"type":"array","items":{"$ref":"#/$defs/calendarEvent"}}},"required":["app","version","exportedAt","sessions","body","custom","drafts","preferences","schedules"],"additionalProperties":false,"$defs":{"id":{"type":"string","pattern":"^(?!(?:__proto__|constructor|prototype)$)[A-Za-z0-9_\\-.~:@+]{1,190}$"},"unit":{"type":"string","enum":["kg","lb"]},"date":{"type":"string","format":"date"},"set":{"type":"object","properties":{"w":{"type":"number","minimum":0},"r":{"type":"integer","minimum":1},"id":{"$ref":"#/$defs/id"},"type":{"type":"string","enum":["working","warmup","drop","reverse-drop"]},"completed":{"type":"boolean"},"completedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"rir":{"anyOf":[{"type":"integer","minimum":0,"maximum":10},{"type":"null"}]},"restSeconds":{"type":"integer","minimum":0,"maximum":3600},"toFailure":{"type":"boolean"},"prAttempt":{"type":"boolean"}},"required":["w","r"],"additionalProperties":false},"exercise":{"type":"object","properties":{"name":{"type":"string","minLength":1},"unit":{"type":"string","enum":["kg","lb"]},"sets":{"type":"array","items":{"$ref":"#/$defs/set"},"minItems":1},"exerciseId":{"$ref":"#/$defs/id"},"supersetNext":{"type":"boolean"},"measure":{"type":"string","enum":["reps","time","distance"]}},"required":["name","unit","sets"],"additionalProperties":false},"session":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"dayId":{"$ref":"#/$defs/id"},"dayName":{"type":"string"},"type":{"type":"string","enum":["pull","push","legs","other"]},"date":{"type":"string","format":"date"},"notes":{"type":"string"},"exercises":{"type":"array","items":{"$ref":"#/$defs/exercise"},"minItems":1},"createdAt":{"type":"integer","minimum":0},"betweenExercisesRest":{"type":"integer","minimum":0,"maximum":600},"supersetTransitionRest":{"type":"integer","minimum":0,"maximum":600},"supersetRoundRest":{"type":"integer","minimum":0,"maximum":600}},"required":["id","dayId","dayName","type","date","notes","exercises","createdAt"],"additionalProperties":false},"body":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"date":{"type":"string","format":"date"},"weight":{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}]},"waist":{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}]},"unit":{"type":"string","enum":["kg","lb"]},"createdAt":{"type":"integer","minimum":0}},"required":["id","date","weight","waist","unit","createdAt"],"additionalProperties":false},"customExercise":{"type":"object","properties":{"n":{"type":"string","minLength":1},"s":{"type":"integer","minimum":1,"maximum":30},"lo":{"type":"integer","minimum":1,"maximum":10000},"hi":{"type":"integer","minimum":1,"maximum":10000},"alt":{"type":"array","items":{"type":"string"}},"exerciseId":{"$ref":"#/$defs/id"},"supersetNext":{"type":"boolean"},"measure":{"type":"string","enum":["reps","time","distance"]}},"required":["n","s","lo","hi","alt"],"additionalProperties":false},"custom":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"name":{"type":"string","minLength":1},"type":{"type":"string","enum":["pull","push","legs","other"]},"unit":{"type":"string","enum":["kg","lb"]},"ex":{"type":"array","items":{"$ref":"#/$defs/customExercise"},"minItems":1}},"required":["id","name","type","unit","ex"],"additionalProperties":false},"draftValue":{"anyOf":[{"type":"string"},{"type":"number"}]},"draftSet":{"type":"object","properties":{"w":{"$ref":"#/$defs/draftValue"},"r":{"$ref":"#/$defs/draftValue"},"id":{"type":"string"},"type":{"type":"string","enum":["working","warmup","drop","reverse-drop"]},"completed":{"type":"boolean"},"completedAt":{"type":"string","format":"date-time"},"rir":{"anyOf":[{"type":"integer","minimum":0,"maximum":10},{"type":"null"}]},"restSeconds":{"type":"integer","minimum":0,"maximum":3600},"toFailure":{"type":"boolean"},"prAttempt":{"type":"boolean"}},"required":["w","r"],"additionalProperties":false},"draftExercise":{"type":"object","properties":{"name":{"type":"string"},"unit":{"type":"string","enum":["kg","lb"]},"sets":{"type":"array","items":{"$ref":"#/$defs/draftSet"},"minItems":1},"exerciseId":{"type":"string"},"restSeconds":{"type":"integer","minimum":15,"maximum":600},"loadIncrement":{"anyOf":[{"type":"number","exclusiveMinimum":0,"maximum":100},{"type":"string"},{"type":"null"}]},"incrementUnit":{"type":"string","enum":["kg","lb"]},"supersetNext":{"type":"boolean"},"measure":{"type":"string","enum":["reps","time","distance"]}},"required":["name","unit","sets"],"additionalProperties":false},"draft":{"type":"object","properties":{"sig":{"type":"string"},"date":{"type":"string","format":"date"},"notes":{"type":"string"},"ex":{"type":"array","items":{"$ref":"#/$defs/draftExercise"},"minItems":1},"extra":{"type":"array","items":{"$ref":"#/$defs/draftExercise"}},"startedAt":{"type":"number","minimum":0},"restSeconds":{"type":"integer","minimum":15,"maximum":600},"recoveryWarning":{"type":"boolean"},"restTimer":{"anyOf":[{"type":"null"},{"type":"object","properties":{"durationSeconds":{"type":"integer","minimum":0,"maximum":3600},"deadline":{"type":"number"},"pausedRemainingMs":{"anyOf":[{"type":"number","minimum":0},{"type":"null"}]}},"required":["durationSeconds","deadline","pausedRemainingMs"],"additionalProperties":false}]},"workoutTimer":{"type":"object","properties":{"state":{"type":"string","enum":["idle","running","paused","stopped"]},"elapsedMs":{"type":"number","minimum":0},"startedAt":{"anyOf":[{"type":"null"},{"type":"number","minimum":0}]}},"required":["state","elapsedMs","startedAt"],"additionalProperties":false},"betweenExercisesRest":{"type":"integer","minimum":0,"maximum":600},"supersetTransitionRest":{"type":"integer","minimum":0,"maximum":600},"supersetRoundRest":{"type":"integer","minimum":0,"maximum":600}},"required":["sig","date","notes","ex","extra"],"additionalProperties":false},"preferences":{"type":"object","properties":{"bodyUnit":{"type":"string","enum":["kg","lb"]},"selectedWorkoutId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"progressExercise":{"anyOf":[{"type":"string"},{"type":"null"}]},"activeScheduleId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"exerciseDefaults":{"type":"object","propertyNames":{"type":"string","minLength":1,"maxLength":300,"pattern":"^(?!(__proto__|constructor|prototype)$).+$"},"additionalProperties":{"type":"object","properties":{"restSeconds":{"type":"integer","minimum":15,"maximum":600},"loadIncrement":{"type":"number","exclusiveMinimum":0,"maximum":100},"incrementUnit":{"type":"string","enum":["kg","lb"]},"primaryMuscle":{"type":"string","enum":["chest","back","shoulders","biceps","triceps","forearms","quadriceps","hamstrings","glutes","calves","core","adductors"]},"secondaryMuscles":{"type":"array","items":{"type":"string","enum":["chest","back","shoulders","biceps","triceps","forearms","quadriceps","hamstrings","glutes","calves","core","adductors"]},"maxItems":6},"focus":{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z-]{1,40}$"},"maxItems":6},"equipment":{"type":"string","minLength":1,"maxLength":30},"dropPercent":{"type":"integer","minimum":5,"maximum":50},"dropCount":{"type":"integer","minimum":1,"maximum":3}},"additionalProperties":false}},"progressionEnabled":{"type":"boolean"},"globalRestSeconds":{"type":"integer","minimum":15,"maximum":600},"defaultUnit":{"$ref":"#/$defs/unit"}},"required":["bodyUnit","selectedWorkoutId","progressExercise","activeScheduleId"],"additionalProperties":false},"schedule":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"name":{"type":"string","minLength":1,"maxLength":80},"mode":{"type":"string","enum":["cycle","weekly"]},"days":{"type":"array","minItems":1,"maxItems":28,"items":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]}},"cursor":{"type":"integer","minimum":0}},"required":["id","name","mode","days","cursor"],"additionalProperties":false},"calendarEvent":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"date":{"$ref":"#/$defs/date"},"type":{"type":"string","enum":["planned","rest","skipped","completed"]},"workoutId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"sessionId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"}},"required":["id","date","type","updatedAt"],"additionalProperties":false}}};
 function validDataDate(date){
   return typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(Date.parse(date+"T12:00:00Z")) && new Date(date+"T12:00:00Z").toISOString().slice(0,10) === date;
 }
@@ -1755,14 +1988,14 @@ function validateAppData(value){
   return value;
 }
 function normalizeDrafts(drafts){
-  return Object.fromEntries(Object.entries(drafts || {}).map(([id,d])=>[id,{sig:d.sig,date:d.date,notes:d.notes || "",ex:(d.ex || []).map(e=>({name:e.name,unit:e.unit || DEFAULT_UNIT,sets:e.sets})),extra:(d.extra || []).map(e=>({name:e.name,unit:e.unit || DEFAULT_UNIT,sets:e.sets}))}]));
+  return Object.fromEntries(Object.entries(drafts || {}).map(([id,d])=>[id,{sig:d.sig,date:d.date,notes:d.notes || "",ex:(d.ex || []).map(e=>({name:e.name,...templateFields(e),unit:e.unit || DEFAULT_UNIT,sets:e.sets})),extra:(d.extra || []).map(e=>({name:e.name,...(measureOf(e)!=="reps"?{measure:e.measure}:{}),unit:e.unit || DEFAULT_UNIT,sets:e.sets}))}]));
 }
 function migrateLegacy(j){
   const normalizeUnit = u => u == null ? DEFAULT_UNIT : u;
   return {app:"ppl-tracker",version:4,exportedAt:j.exportedAt || null,
-    calendarEvents:j.calendarEvents||[],sessions:(j.sessions || []).map(s=>({id:s.id,...Object.fromEntries(["betweenExercisesRest","supersetTransitionRest","supersetRoundRest"].filter(k=>s[k]!=null).map(k=>[k,s[k]])),dayId:s.dayId || "legacy",dayName:s.dayName || "Workout",type:s.type || "other",date:s.date,notes:s.notes || "",createdAt:s.createdAt ?? 0,exercises:(s.exercises || []).map(e=>({name:e.name,...(e.supersetNext?{supersetNext:true}:{}),...(e.exerciseId ? {exerciseId:e.exerciseId} : {}),unit:normalizeUnit(e.unit || s.unit),sets:Array.isArray(e.sets) ? e.sets.map(x=>({...Object.fromEntries(["id","type","completed","completedAt","rir","restSeconds","toFailure"].filter(k=>x[k]!==undefined).map(k=>[k,x[k]])),w:x.w == null ? 0 : Number(x.w),r:Number(x.r)})) : e.sets}))})),
+    calendarEvents:j.calendarEvents||[],sessions:(j.sessions || []).map(s=>({id:s.id,...Object.fromEntries(["betweenExercisesRest","supersetTransitionRest","supersetRoundRest"].filter(k=>s[k]!=null).map(k=>[k,s[k]])),dayId:s.dayId || "legacy",dayName:s.dayName || "Workout",type:s.type || "other",date:s.date,notes:s.notes || "",createdAt:s.createdAt ?? 0,exercises:(s.exercises || []).map(e=>({name:e.name,...(e.supersetNext?{supersetNext:true}:{}),...(MEASURES.includes(e.measure)&&e.measure!=="reps"?{measure:e.measure}:{}),...(e.exerciseId ? {exerciseId:e.exerciseId} : {}),unit:normalizeUnit(e.unit || s.unit),sets:Array.isArray(e.sets) ? e.sets.map(x=>({...Object.fromEntries(["id","type","completed","completedAt","rir","restSeconds","toFailure","prAttempt"].filter(k=>x[k]!==undefined).map(k=>[k,x[k]])),w:x.w == null ? 0 : Number(x.w),r:Number(x.r)})) : e.sets}))})),
     body:(j.body || []).map(b=>({id:b.id,date:b.date,weight:b.weight == null ? null : Number(b.weight),waist:b.waist == null ? null : Number(b.waist),unit:normalizeUnit(b.unit),createdAt:b.createdAt ?? 0})),
-    custom:(j.custom || []).map(c=>({id:c.id,name:c.name,type:c.type || "other",unit:normalizeUnit(c.unit),ex:(c.ex || []).map(e=>({n:e.n,s:e.s,lo:e.lo,hi:e.hi,alt:e.alt || [],...(e.exerciseId ? {exerciseId:e.exerciseId} : {})}))})),
+    custom:(j.custom || []).map(c=>({id:c.id,name:c.name,type:c.type || "other",unit:normalizeUnit(c.unit),ex:(c.ex || []).map(e=>({n:e.n,s:e.s,lo:e.lo,hi:e.hi,alt:e.alt || [],...templateFields(e),...(e.exerciseId ? {exerciseId:e.exerciseId} : {})}))})),
     drafts:normalizeDrafts(j.drafts),schedules:j.schedules || [starterSchedule(j.sessions || [])],preferences:{...preferences(),...(j.preferences || {}),activeScheduleId:Object.hasOwn(j.preferences||{},"activeScheduleId")?j.preferences.activeScheduleId:(j.schedules?.[0]?.id || "starter-ppl")}};
 }
 // Repairs the draft fields that a half-typed workout can leave invalid, so they don't block a backup.

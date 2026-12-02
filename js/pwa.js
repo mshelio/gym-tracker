@@ -35,5 +35,35 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
   };
   offer();
   reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',offer));
+  registration=reg;offerUpdate=offer;
  }).catch(()=>{if(navigator.onLine)message('Offline installation unavailable; online logging still works.');});
 }
+
+// Settings: "Check for updates" asks the server for a newer app shell on demand.
+let registration=null,offerUpdate=()=>{};
+const updateStatus=text=>{const s=document.querySelector('[data-update-status]');if(s)s.textContent=text;};
+const showVersion=async()=>{
+ const v=document.querySelector('[data-app-version]');
+ if(!v||v.dataset.filled)return;v.dataset.filled='1';
+ try{const key=(await caches.keys()).find(k=>k.startsWith('gt-shell-'));v.textContent=key?'Installed version: '+key.slice(9):'';}catch{v.textContent='';}
+};
+new MutationObserver(showVersion).observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
+const waitForInstall=worker=>new Promise(resolve=>{
+ if(!worker||worker.state==='installed'||worker.state==='activated')return resolve();
+ const done=()=>{if(['installed','activated','redundant'].includes(worker.state)){worker.removeEventListener('statechange',done);resolve();}};
+ worker.addEventListener('statechange',done);setTimeout(resolve,20000);
+});
+document.addEventListener('click',async event=>{
+ const button=event.target.closest?.('[data-check-updates]');
+ if(!button)return;
+ if(!navigator.onLine){updateStatus('You are offline. Connect to the internet to check for updates.');return;}
+ if(!registration){updateStatus('Updates are not available in this browser. Reload the page to get the newest version.');return;}
+ button.disabled=true;updateStatus('Checking for updates…');
+ try{
+  await registration.update();
+  await waitForInstall(registration.installing);
+  if(registration.waiting&&navigator.serviceWorker.controller){updateStatus('A new version is ready. Tap Update now in the bar at the bottom to install it.');offerUpdate();}
+  else updateStatus('You have the latest version.');
+ }catch{updateStatus('Could not reach the server. Try again in a moment.');}
+ finally{if(button.isConnected)button.disabled=false;}
+});

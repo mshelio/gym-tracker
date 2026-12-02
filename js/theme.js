@@ -31,5 +31,11 @@ export function initTheme(){
  return ()=>query.removeEventListener?.('change',update);
 }
 initTheme();
+// Focus rings are for keyboard users. Browsers also draw them on fields and on elements the app
+// focuses itself after a tap, so the page remembers how the person last interacted and the
+// styles only draw the ring after a key press.
+const modality=value=>{if(document.documentElement.dataset.input!==value)document.documentElement.dataset.input=value;};
+document.addEventListener('pointerdown',()=>modality('pointer'),true);
+document.addEventListener('keydown',event=>{if(!event.metaKey&&!event.ctrlKey&&!event.altKey&&event.key!=='Shift')modality('keyboard');},true);
 // iOS Safari ignores user-scalable=no, so pinch-zoom is stopped here as well.
 for(const type of ['gesturestart','gesturechange'])document.addEventListener(type,event=>event.preventDefault());

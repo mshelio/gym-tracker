@@ -149,6 +149,9 @@
         },
         "toFailure": {
           "type": "boolean"
+        },
+        "prAttempt": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -183,6 +186,14 @@
         },
         "supersetNext": {
           "type": "boolean"
+        },
+        "measure": {
+          "type": "string",
+          "enum": [
+            "reps",
+            "time",
+            "distance"
+          ]
         }
       },
       "required": [
@@ -328,12 +339,12 @@
         "lo": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 100
+          "maximum": 10000
         },
         "hi": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 100
+          "maximum": 10000
         },
         "alt": {
           "type": "array",
@@ -343,6 +354,17 @@
         },
         "exerciseId": {
           "$ref": "#/$defs/id"
+        },
+        "supersetNext": {
+          "type": "boolean"
+        },
+        "measure": {
+          "type": "string",
+          "enum": [
+            "reps",
+            "time",
+            "distance"
+          ]
         }
       },
       "required": [
@@ -454,6 +476,9 @@
         },
         "toFailure": {
           "type": "boolean"
+        },
+        "prAttempt": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -514,6 +539,14 @@
         },
         "supersetNext": {
           "type": "boolean"
+        },
+        "measure": {
+          "type": "string",
+          "enum": [
+            "reps",
+            "time",
+            "distance"
+          ]
         }
       },
       "required": [
@@ -762,7 +795,30 @@
                     "adductors"
                   ]
                 },
-                "maxItems": 4
+                "maxItems": 6
+              },
+              "focus": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z-]{1,40}$"
+                },
+                "maxItems": 6
+              },
+              "equipment": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30
+              },
+              "dropPercent": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 50
+              },
+              "dropCount": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3
               }
             },
             "additionalProperties": false

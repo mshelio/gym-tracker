@@ -12,7 +12,7 @@ export function recommendProgression({sessions=[],exerciseName,exerciseId,minimu
  const same=e=>{const id=resolveExerciseIdentity(e.name,e.exerciseId);return target&&id?id===target:e.name===exerciseName;};
  for(const session of history){
   const exercise=(session.exercises||[]).find(same);
-  if(!exercise)continue;
+  if(!exercise||(exercise.measure&&exercise.measure!=="reps"))continue;
   const sets=(exercise.sets||[]).filter(eligible);
   if(!sets.length)continue;
   const from=exercise.unit||session.unit||"lb";

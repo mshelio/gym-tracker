@@ -134,6 +134,10 @@ export const exerciseImages = {
     "id": "Cable_Crunch",
     "name": "Cable Crunch"
   },
+  "45-degree back extension": {
+    "id": "Hyperextensions_Back_Extensions",
+    "name": "Hyperextensions (Back Extensions)"
+  },
   "45\u00b0 back extension": {
     "id": "Hyperextensions_Back_Extensions",
     "name": "Hyperextensions (Back Extensions)"

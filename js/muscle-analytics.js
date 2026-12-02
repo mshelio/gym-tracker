@@ -86,7 +86,7 @@ export function muscleVolumeSummary(sessions=[],{from="",to="",workout="",exerci
    for(const set of item.sets||[]){
     const weight=Number(set.w),reps=Number(set.r);
     if(set.completed===false||set.type==="warmup"||!Number.isFinite(weight)||weight<0||!Number.isInteger(reps)||reps<=0)continue;
-    const load=weight*(source===unit?1:source==="lb"?MUSCLE_KG:1/MUSCLE_KG)*reps;
+    const load=item.measure&&item.measure!=="reps"?0:weight*(source===unit?1:source==="lb"?MUSCLE_KG:1/MUSCLE_KG)*reps;
     const hard=["drop","reverse-drop"].includes(set.type)?0:1;
     hardSets+=hard;volume+=load;
     if(!meta){add(unknown,"unknown",hard,load);row.unknown.hardSets+=hard;row.unknown.volume+=load;continue;}

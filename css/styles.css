@@ -372,6 +372,37 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .set-more:hover{background:var(--surface-2);color:var(--ink)}
 .setrow.is-complete{background:var(--accent-soft);margin:-3px -6px;padding:3px 6px}
 .setrow.is-complete .setrow__label{color:var(--accent-text)}
+/* A drop set hangs off the set before it: smaller number, a hook, and a thinner field. */
+.setrow.is-drop .setrow__label{flex-direction:row;flex-wrap:wrap;align-items:center;gap:0 2px;font-size:15px;padding-left:4px}
+.drop-arrow{color:var(--accent-text);font-size:15px;line-height:1}
+.setrow.is-drop .setrow__label .set-badge{flex-basis:100%}
+.setrow.is-drop input{height:46px;font-size:22px}
+.setrow.is-drop .set-complete,.setrow.is-drop .set-more{height:46px}
+.setrow.is-drop{margin-top:-4px}
+/* The hold timer sits under the row it times. */
+.hold-btn{grid-column:2/-1;min-height:44px;border-radius:12px;border:1px dashed var(--line-strong);background:transparent;color:var(--ink);font:600 15px var(--body);display:flex;align-items:center;justify-content:center;gap:10px}
+.hold-btn.is-running{border:2px solid var(--accent);background:var(--accent-soft);color:var(--accent-text)}
+.hold-btn [data-timer=hold]{font:700 20px var(--display);font-variant-numeric:tabular-nums}
+/* Personal records: the target to beat, the attempt checklist, and the set that beat it. */
+.pr-target{display:flex;flex-direction:column;gap:2px;margin:0;padding:10px 12px;border-radius:var(--radius-sm);background:var(--sunk);font-size:14px}
+.pr-target b{font:700 17px var(--display);font-variant-numeric:tabular-nums}
+.pr-target small{color:var(--muted);font-size:13px}
+.pr-target.is-hit{flex-direction:row;align-items:flex-start;gap:10px;background:var(--push-soft)}
+.pr-target.is-hit>span:last-child{display:flex;flex-direction:column;gap:2px}
+.pr-goal{margin:4px 0 10px;font:700 17px var(--display)}
+.pr-safety{margin:12px 0 0;padding-left:20px;display:grid;gap:6px;font-size:14px;color:var(--muted)}
+.toggle-row small{display:block;font-size:13px;color:var(--muted);font-weight:400}
+.setrow.is-pr .setrow__label{color:var(--push-text)}
+.setrow.is-pr .set-complete[aria-pressed=true]{background:var(--push);border-color:var(--push)}
+.setrow.is-pr.pr-new{animation:pr-pop .5s var(--ease-spring)}
+@keyframes pr-pop{0%{transform:scale(1)}40%{transform:scale(1.03)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.setrow.is-pr{animation:none}}
+.swap-note{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:4px 0 0;font-size:14px;color:var(--muted)}
+.swap-note svg{width:16px;height:16px;color:var(--accent-text)}
+.swap-note .link-btn{min-height:44px}
+.schedule-swap{min-height:40px;max-width:170px;padding:6px 10px;font-size:13px}
+.drop-preview.is-empty{font:400 14px var(--body);color:var(--muted)}
+.drop-preview{margin:8px 0;font:700 17px var(--display);font-variant-numeric:tabular-nums}
 .setrow.is-complete input{background:transparent;border-color:transparent}
 .next-exercise{justify-content:space-between;width:100%;text-align:left}
 .add-exercise{width:100%;min-height:52px;border:1.5px dashed var(--line-strong);background:transparent;color:var(--muted)}
@@ -517,6 +548,22 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .edrow-muscles{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-4px 0 8px;font-size:13px;color:var(--muted);min-width:0}
 .edrow-muscles span{min-width:0;overflow-wrap:anywhere}
 .edrow-muscles .link-btn{min-height:44px;font-size:13px;flex-shrink:0;align-self:center}
+/* What a row counts, and whether it runs back to back with the next row. */
+.edrow-options{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:-6px 0 10px;font-size:13px;color:var(--muted)}
+.edrow-measure{display:flex;align-items:center;gap:8px}
+.edrow-measure select{min-height:40px;padding:6px 10px;font-size:13px}
+.edrow-link{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.edrow .edrow-link input{width:20px;height:20px;padding:0;accent-color:var(--accent)}
+/* Rows in one superset share a bar down the left edge. */
+.edrow-superset{position:relative;padding-left:12px}
+.edrow-superset::before{content:"";position:absolute;left:0;top:6px;bottom:-6px;width:3px;border-radius:3px;background:var(--accent)}
+.edrow-superset:not(.edrow-linked)::before{bottom:10px}
+.superset-block{display:flex;flex-direction:column;gap:10px;padding:12px 12px 12px 14px;border-left:3px solid var(--accent);border-radius:var(--radius-sm);background:var(--accent-soft)}
+.superset-block.is-done{border-left-color:var(--ok);background:transparent}
+.superset-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.superset-tag{font:700 15px var(--display);color:var(--accent-text)}
+.superset-round{font:700 15px var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
+.superset-head small{flex-basis:100%;color:var(--muted);font-size:13px}
 
 /* ---------- Progress ---------- */
 .filter-bar{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}
@@ -915,3 +962,47 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
 .pk-today:hover:not(:disabled){background:color-mix(in srgb,var(--accent-line) 12%,transparent)}
 .pk-today:disabled{opacity:.35}
 @media(prefers-reduced-motion:reduce){.pk-day{transition:none}}
+
+/* Exercise encyclopedia grouped by primary muscle. */
+.exercise-group-nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:4px -2px 6px;padding:2px 2px 8px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+.exercise-group-nav::-webkit-scrollbar{display:none}
+.exercise-group-nav .chip-btn{flex:none;min-height:40px;border-radius:999px;font-size:14px}
+.exercise-group-nav .chip-btn span{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.exercise-group{scroll-margin-top:24px}
+.exercise-group+.exercise-group{margin-top:10px}
+.exercise-group h3{display:flex;align-items:baseline;gap:8px;margin:14px 0 2px;padding-bottom:8px;border-bottom:1.5px solid var(--ink);font:700 condensed 24px/1.05 var(--display)}
+.exercise-group h3 span{font:500 14px var(--body)}
+.exercise-group h3:focus{outline:none}
+.exercise-group h3:focus-visible{outline:2px solid var(--accent-line);outline-offset:3px}
+.exercise-group ul{list-style:none;margin:0;padding:0}
+.exercise-group-nav{position:sticky;top:0;z-index:6;background:var(--surface);margin-left:-2px;margin-right:-2px}
+.exercise-group-nav .chip-btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.exercise-group-nav .chip-btn[aria-pressed=true] span{color:inherit;opacity:.7}
+.exercise-edit{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.exercise-edited{font-size:12px;font-weight:600;color:var(--accent-line);background:color-mix(in srgb,var(--accent-line) 12%,transparent);padding:3px 8px;border-radius:999px}
+.muscle-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:6px 0 4px}
+.group-label{margin:0 0 8px;font-weight:600;font-size:14px;color:var(--ink)}
+.sheet-group .muted.small{font-size:13px;margin:8px 0 0}
+
+/* Body form on phones: one field per row, so the weight box and its unit never squeeze each other. */
+@media(max-width:560px){.progress-body .form-row{grid-template-columns:minmax(0,1fr)}.progress-body .form-row>*{grid-column:1/-1}.field-pair{grid-template-columns:minmax(0,1fr) 104px}}
+
+/* After a tap or click, no focus ring or glow: the field's accent border is enough. Keyboard users still get the full ring (js/theme.js sets data-input). */
+html[data-input=pointer] :focus-visible{outline:none}
+html[data-input=pointer] input:focus,html[data-input=pointer] select:focus,html[data-input=pointer] textarea:focus,html[data-input=pointer] .search-field:focus-within{box-shadow:none}
+html[data-input=pointer] button:focus,html[data-input=pointer] a:focus,html[data-input=pointer] summary:focus{outline:none}
+html[data-input=pointer] .pk-option:focus-visible{box-shadow:none}
+
+/* Choose a workout: the active schedule first, the rest folded away. */
+.more-workouts{margin-top:12px;border-top:1px solid var(--line)}
+.more-workouts>summary{min-height:48px;display:flex;align-items:center;gap:8px;font-weight:600;list-style:none;cursor:pointer}
+.more-workouts>summary::-webkit-details-marker{display:none}
+.more-workouts>summary::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-3px);transition:transform .15s}
+.more-workouts[open]>summary::after{transform:rotate(-135deg)}
+.more-workouts .group-label{margin:10px 0 6px;color:var(--muted);font-size:13px}
+
+/* Exercise card: target, then main muscle with its emphasis, then helpers. */
+.target-block{flex:1;min-width:0;display:grid;gap:3px}
+.target-block .target{margin:0}
+.target-muscles{margin:0;display:flex;flex-wrap:wrap;column-gap:12px;row-gap:2px;font-size:13px;color:var(--muted)}
+.target-muscles b{color:var(--ink);font-weight:600}

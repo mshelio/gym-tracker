@@ -25,10 +25,10 @@ export function analyticsSummary(sessions=[],options={}){
     // Volume includes legitimate drop sets, but excludes warm-up.
     if(set.type==="warmup")continue;
     if(options.exercise&&ex.name!==options.exercise)continue;
-    const converted=display(w,from),volume=converted*r;
+    const counted=!ex.measure||ex.measure==="reps",converted=display(w,from),volume=counted?converted*r:0;
     row.volume+=volume;totalVolume+=volume;
     if(set.type!=="drop"&&set.type!=="reverse-drop"){row.hardSets++;hardSets++;}
-    if(collectPoints && (ex.name===options.exercise||!options.exercise)){
+    if(counted && collectPoints && (ex.name===options.exercise||!options.exercise)){
       exercisePoints.push({date,exercise:ex.name,weight:converted,estimated1RM:converted*(1+r/30),reps:r,createdAt:session.createdAt||0});
     }
    }

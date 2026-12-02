@@ -40,15 +40,22 @@ for(const name of ["Incline dumbbell curl","Preacher curl","Triceps pushdown","Y
  const meta=api.resolveExerciseMetadata(name);assert(meta,name+" should be classified");
  for(const head of meta.focus)assert(api.MUSCLE_HEADS[meta.primaryMuscle].includes(head),name+" names "+head);
 }
-// Muscles linked by hand apply to unknown names only, are cleaned up, and count toward recovery.
+// Muscles set by hand are cleaned up, count toward recovery, and override built-in values.
+
 const links=new Function(strip("exercise-catalog.js")+strip("muscle-map-data.js")+strip("muscle-analytics.js")+"\nreturn {muscleRecovery,resolveExerciseMetadata,setUserExerciseMuscles};")();
 links.setUserExerciseMuscles([["Zercher Carry",{primaryMuscle:"core",secondaryMuscles:["forearms","core","nonsense","forearms"]}],["Lat pulldown",{primaryMuscle:"calves"}],["Bad",{primaryMuscle:"wings"}]]);
 assert.deepEqual({...links.resolveExerciseMetadata("zercher  carry")},{exerciseId:null,primaryMuscle:"core",secondaryMuscles:["forearms"],equipment:"other",focus:[],linked:true});
-assert.equal(links.resolveExerciseMetadata("Lat pulldown").primaryMuscle,"back","the built-in list wins over a link");
+const lat=links.resolveExerciseMetadata("Lat pulldown");assert.equal(lat.primaryMuscle,"calves","an edit overrides the built-in value");assert.equal(lat.exerciseId,"catalog:lat-pulldown","an edited built-in keeps its identity");assert.equal(lat.edited,true);assert.deepEqual(lat.focus,[],"a new main muscle drops the old emphasis");
 assert.equal(links.resolveExerciseMetadata("Bad"),null);
 assert.equal(links.muscleRecovery([session(1,"Zercher carry",4)],{now}).muscles.core.hoursLeft,47);
-links.setUserExerciseMuscles([]);assert.equal(links.resolveExerciseMetadata("Zercher carry"),null);
+// Full edit of a built-in exercise: it applies through aliases, keeps an explicit empty emphasis, and validates equipment.
+links.setUserExerciseMuscles([["Overhead triceps extension",{primaryMuscle:"triceps",secondaryMuscles:["shoulders"],focus:[],equipment:"cable"}],["Preacher curl",{primaryMuscle:"biceps",equipment:"spaceship"}]]);
+let ed=links.resolveExerciseMetadata("Overhead triceps extension");assert.deepEqual(ed.focus,[]);assert.equal(ed.equipment,"cable");assert.deepEqual(ed.secondaryMuscles,["shoulders"]);
+ed=links.resolveExerciseMetadata("Preacher curl");assert.deepEqual(ed.focus,["biceps-short"],"an older link without emphasis keeps the built-in emphasis");assert.equal(ed.equipment,api.resolveExerciseMetadata("Preacher curl").equipment,"unknown equipment is ignored");
+links.setUserExerciseMuscles([]);assert.equal(links.resolveExerciseMetadata("Zercher carry"),null);assert.equal(links.resolveExerciseMetadata("Lat pulldown").edited,undefined);
 // Folded duplicates still resolve, under the entry that was kept.
 assert.equal(api.resolveExerciseMetadata("Bayesian cable biceps curl").exerciseId,"catalog:bayesian-curl");
 assert.equal(api.resolveExerciseMetadata("Standing machine calf raise").exerciseId,"catalog:calf-raise");
 console.log("PASS: recovery windows, head emphasis, session precedence, exclusions and catalog head names");
+assert.equal(api.resolveExerciseMetadata("45° back extension").exerciseId,"catalog:45-back-extension");assert.equal(api.resolveExerciseMetadata("45 degree back extension").exerciseId,"catalog:45-back-extension");
+links.setUserExerciseMuscles([["45° back extension",{primaryMuscle:"back"}]]);assert.deepEqual(links.resolveExerciseMetadata("Lower back extensions").secondaryMuscles,["glutes","hamstrings"],"an old link that matches the built-in main muscle is ignored");links.setUserExerciseMuscles([]);
