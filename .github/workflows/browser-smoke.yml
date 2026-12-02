@@ -6,8 +6,13 @@ on:
 jobs:
   browser:
     name: Playwright ${{ matrix.project }}
-    # Playwright 1.56 installs system packages only on Ubuntu releases it knows.
     runs-on: ubuntu-24.04
+    # Playwright's own image ships every browser with the exact system libraries
+    # it was built against: no slow apt install, and WebKit gets matching libraries.
+    # Keep the tag in step with @playwright/test in package.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+      options: --user 1001
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -15,11 +20,7 @@ jobs:
         project: [mobile-chromium, mobile-webkit, chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps ${{ contains(matrix.project, 'webkit') && 'webkit' || contains(matrix.project, 'firefox') && 'firefox' || 'chromium' }}
       - run: node tests/version-sw.cjs --check
       # Subsets are chosen by test tags, not titles, so renaming a test cannot silently drop coverage.
       - name: Check tagged subset size
