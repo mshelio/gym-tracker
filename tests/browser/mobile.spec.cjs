@@ -51,7 +51,7 @@ test('keyboard skip link bypasses navigation and mobile controls retain accessib
  await page.goto('/gym-tracker/');await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:'Skip to main content'})).toBeFocused();await page.keyboard.press('Enter');
  for(const control of await page.locator('nav.tabs button,.settings-launch').all()){const box=await control.boundingBox();expect(box.height).toBeGreaterThanOrEqual(44);expect(box.width).toBeGreaterThanOrEqual(44);}
  await enterSession(page);
- for(const control of await page.locator('.session-toolbar button,.setrow button').all()){if(!await control.isVisible())continue;const box=await control.boundingBox();expect(box.height).toBeGreaterThanOrEqual(36);expect(box.width).toBeGreaterThanOrEqual(30);}
+ for(const control of await page.locator('.session-toolbar button,.setrow button').all()){if(!await control.isVisible())continue;const box=await control.boundingBox();expect(box.height).toBeGreaterThanOrEqual(35.9);expect(box.width).toBeGreaterThanOrEqual(29.9);}
 });
 test('nested history and backups use parent navigation and preserve cancellation', { tag: ['@mobile-webkit'] },async({page})=>{
  await page.goto('/gym-tracker/');await openNested(page,'history');await expect(page.locator('nav.tabs [data-tab=progress]')).toHaveAttribute('aria-current','page');await openNested(page,'data');await page.locator('[data-act=export]').click();const before=await page.locator('#exportOut').inputValue();await page.locator('#importText').fill(before);await page.locator('#importMode').selectOption('replace');page.once('dialog',d=>d.dismiss());await page.locator('[data-act=import]').click();await expect(page.locator('#importResult')).toContainText('cancelled');

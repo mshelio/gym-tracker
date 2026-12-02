@@ -522,7 +522,16 @@ function todayMuscles(day){
 }
 // Copyright and contact at the end of every screen except the live workout.
 function siteFooter(){
- return `<footer class="site-footer"><p>© ${new Date().getFullYear()} Elio El Hajj</p><p><a href="mailto:elioelhajj4@gmail.com">elioelhajj4@gmail.com</a><span aria-hidden="true">·</span><a href="tel:81802418">81 802 418</a></p></footer>`;
+ return `<footer class="site-footer" aria-label="About this app">
+  <div class="footer-top">
+   <div class="footer-brand"><img src="./assets/icons/icon.svg" alt="" width="36" height="36"><div><strong>Gym Tracker</strong><span>Designed and built by Elio El Hajj</span></div></div>
+   <ul class="footer-contact" aria-label="Contact">
+    <li><a href="mailto:elioelhajj4@gmail.com">${icon('mail')}<span>elioelhajj4@gmail.com</span></a></li>
+    <li><a href="tel:81802418">${icon('phone')}<span>81 802 418</span></a></li>
+   </ul>
+  </div>
+  <div class="footer-legal"><p>© ${new Date().getFullYear()} Elio El Hajj. Released under the <a href="https://github.com/mshelio/gym-tracker/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>.</p><a href="https://github.com/mshelio/gym-tracker" target="_blank" rel="noopener">Source code</a></div>
+ </footer>`;
 }
 function viewHome(){
  const active=activeWorkoutId(),day=getDay(active||nextSlot()),last=sortSessions(S.sessions)[0],week=dashboardWeek();
