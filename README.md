@@ -207,3 +207,7 @@ Starting a workout opens a full-screen session without the tab bar. The top bar 
 Completing a set starts a rest countdown in a bar at the bottom of the session (−15s, +15s, Skip; tap it for the full-screen timer with pause). Minimizing the session keeps the workout running: Today shows it as in progress and every other screen shows a slim Resume bar above the tabs. Opening the app never starts the clock. Stopping preserves elapsed time and draft contents. Running/paused clocks survive reloads; saving a session clears its timer. Empty legacy drafts remain idle, and legacy automatic clocks with entered data reopen paused.
 
 Backups remain version 4 with optional workout-clock metadata and `preferences.defaultUnit`. Existing v1–v4 backups import as before; older builds may reject newly exported optional fields. See [the screen and flow audit](docs/ux-audit.md) for the final structure and compatibility details.
+
+## License
+
+MIT © 2026 Elio El Hajj. See [LICENSE](LICENSE). Bundled exercise photos and muscle artwork keep their own licenses, listed there.

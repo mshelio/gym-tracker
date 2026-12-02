@@ -520,6 +520,10 @@ function todayMuscles(day){
  },{prefix:"today",label:`${plan} ${rest}`.trim()});
  return `<section class="today-muscles" aria-label="Muscle recovery">${figure}<div class="today-muscles__text"><h2>${planned.size?"What today trains":"Recovery"}</h2>${plan?`<p>${plan}</p>`:""}${warn?`<p class="today-muscles__warn">${warn}</p>`:""}<p class="muted">${rest}</p><ul class="today-muscles__key" aria-hidden="true">${planned.size?'<li class="is-today">Today</li>':""}<li class="is-recovering">Recovering, fades as it recovers</li></ul><button class="link-btn" data-destination="progress">See muscle balance</button></div></section>`;
 }
+// Copyright and contact at the end of every screen except the live workout.
+function siteFooter(){
+ return `<footer class="site-footer"><p>© ${new Date().getFullYear()} Elio El Hajj</p><p><a href="mailto:elioelhajj4@gmail.com">elioelhajj4@gmail.com</a><span aria-hidden="true">·</span><a href="tel:81802418">81 802 418</a></p></footer>`;
+}
 function viewHome(){
  const active=activeWorkoutId(),day=getDay(active||nextSlot()),last=sortSessions(S.sessions)[0],week=dashboardWeek();
  const body=sortBody(S.body).filter(b=>num(b.weight)>0).at(-1);
@@ -665,7 +669,7 @@ function render(){
   const restDraft=restOverlayOpen?timerContext().draft:null;
   // Build the complete view before applying full-screen navigation styles. If
   // a render fails, the previous screen and its navigation remain available.
-  app.innerHTML=`<div class="view view-${S.tab}"${modal?' inert aria-hidden="true"':''}>${intro}${viewFor(S.tab)}${resumeBar()}</div>${sheetMarkup()}${restDraft?restOverlayMarkup(restDraft):""}`;
+  app.innerHTML=`<div class="view view-${S.tab}"${modal?' inert aria-hidden="true"':''}>${intro}${viewFor(S.tab)}${resumeBar()}${S.tab==="log"?"":siteFooter()}</div>${sheetMarkup()}${restDraft?restOverlayMarkup(restDraft):""}`;
   updateSessionMeter();
   applyExerciseFilter();
   if (key) { const el = app.querySelector(`[data-key="${CSS.escape(key)}"]`); if (el) { el.focus({preventScroll:true}); try { if (selStart != null) el.setSelectionRange(selStart, selStart); } catch {} } }

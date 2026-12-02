@@ -397,6 +397,10 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .setrow.is-pr.pr-new{animation:pr-pop .5s var(--ease-spring)}
 @keyframes pr-pop{0%{transform:scale(1)}40%{transform:scale(1.03)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.setrow.is-pr{animation:none}}
+.site-footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px}
+.site-footer p{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.site-footer a{color:inherit;text-underline-offset:3px}
+.site-footer a:hover{color:var(--ink)}
 .swap-note{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:4px 0 0;font-size:14px;color:var(--muted)}
 .swap-note svg{width:16px;height:16px;color:var(--accent-text)}
 .swap-note .link-btn{min-height:44px}
