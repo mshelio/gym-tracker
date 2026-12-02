@@ -15,6 +15,21 @@ export const MUSCLE_REGIONS = Object.freeze({
  adductors: ["front-adductors-left", "front-adductors-right"]
 });
 export const MUSCLE_IDS = Object.freeze(Object.keys(MUSCLE_REGIONS));
+// The heads drawn on the body figure, by the muscle group the analytics count them under.
+export const MUSCLE_HEADS = Object.freeze({
+ chest: ["chest-upper", "chest-lower"],
+ back: ["lats", "traps-upper", "traps-mid", "traps-lower", "lower-back"],
+ shoulders: ["deltoid-front", "deltoid-side", "deltoid-rear"],
+ biceps: ["biceps-long", "biceps-short"],
+ triceps: ["triceps-long", "triceps-lateral", "triceps-medial"],
+ forearms: ["forearm-flexors", "forearm-extensors"],
+ quadriceps: ["quads-rectus", "quads-outer", "quads-inner"],
+ hamstrings: ["hamstrings-lateral", "hamstrings-medial"],
+ glutes: ["gluteus-maximus", "gluteus-medius"],
+ calves: ["calves-gastroc-lateral", "calves-gastroc-medial", "calves-soleus"],
+ core: ["abs-upper", "abs-lower", "obliques"],
+ adductors: ["adductors"]
+});
 const isFiniteNonnegative = x => typeof x === "number" && Number.isFinite(x) && x >= 0;
 const round = x => Math.round(x * 100) / 100;
 const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
@@ -42,6 +57,18 @@ export function muscleMapData(summary, {metric="hardSets"}={}) {
   secondaryVolume:value(secondary,id,"volume")}));
  const unknown=summary.unknown||{hardSets:0,volume:0};
  if (!isFiniteNonnegative(unknown.hardSets)||!isFiniteNonnegative(unknown.volume)) throw Error("Invalid unknown muscle metric");
+ // Head levels: work that emphasises a head counts in full for it and at half for its
+ // sibling heads; work with no emphasis counts in full for every head of the muscle.
+ const emphasis = new Map((summary.focus || []).filter(x=>x && typeof x.muscle==="string").map(x=>[x.muscle,x]));
+ const emphasised = new Map((summary.focused || []).filter(x=>x && typeof x.muscle==="string").map(x=>[x.muscle,x]));
+ const heads={};
+ for(const id of MUSCLE_IDS){
+  const total=value(primary,id,metric), withEmphasis=Math.min(total,value(emphasised,id,metric));
+  for(const head of MUSCLE_HEADS[id]){
+   const own=Math.min(withEmphasis,value(emphasis,head,metric));
+   heads[head]=max===0?0:round(Math.max(0,total-(withEmphasis-own)/2)/max);
+  }
+ }
  return {metric,unit:summary.unit,secondaryCredit:summary.secondaryCredit,
-  scaleMax:round(max),muscles,unmapped,unknown:{hardSets:unknown.hardSets,volume:unknown.volume}};
+  scaleMax:round(max),muscles,heads,unmapped,unknown:{hardSets:unknown.hardSets,volume:unknown.volume}};
 }

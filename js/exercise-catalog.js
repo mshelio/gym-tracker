@@ -3,74 +3,74 @@
 // Aliases are true synonyms only (same implement and movement). A different
 // implement or movement is its own entry, so its history and suggestions stay apart.
 const known=[
- ["lat-pulldown","Lat pulldown","back",["biceps"],"cable",["Neutral-grip pulldown"]],
- ["close-grip-pulldown","Close-grip pulldown","back",["biceps"],"cable",[]],
- ["straight-arm-pulldown","Straight-arm cable pulldown","back",["biceps"],"cable",[]],
- ["barbell-row","Barbell row","back",["biceps"],"barbell",[]],
- ["t-bar-row","T-bar row","back",["biceps"],"barbell",[]],
- ["cable-row","Seated cable row","back",["biceps"],"cable",[]],
- ["machine-row","Machine row","back",["biceps"],"machine",["Seated machine row"]],
- ["rear-delt-fly","Rear delt fly","shoulders",["back"],"dumbbell",[]],
- ["reverse-pec-deck","Reverse pec deck","shoulders",["back"],"machine",[]],
+ ["lat-pulldown","Lat pulldown","back",["biceps"],"cable",["Neutral-grip pulldown"],["lats"]],
+ ["close-grip-pulldown","Close-grip pulldown","back",["biceps"],"cable",[],["lats"]],
+ ["straight-arm-pulldown","Straight-arm cable pulldown","back",["biceps"],"cable",[],["lats"]],
+ ["barbell-row","Barbell row","back",["biceps","shoulders"],"barbell",[],["lats","traps-mid"]],
+ ["t-bar-row","T-bar row","back",["biceps","shoulders"],"barbell",[],["lats","traps-mid"]],
+ ["cable-row","Seated cable row","back",["biceps","shoulders"],"cable",[],["lats","traps-mid"]],
+ ["machine-row","Machine row","back",["biceps","shoulders"],"machine",["Seated machine row"],["lats","traps-mid"]],
+ ["rear-delt-fly","Rear delt fly","shoulders",["back"],"dumbbell",[],["deltoid-rear"]],
+ ["reverse-pec-deck","Reverse pec deck","shoulders",["back"],"machine",[],["deltoid-rear"]],
  ["ez-curl","EZ-bar curl","biceps",[],"barbell",[]],
  ["dumbbell-curl","Dumbbell curl","biceps",[],"dumbbell",[]],
  ["cable-curl","Cable curl","biceps",[],"cable",[]],
- ["bench-press","Barbell bench press","chest",["triceps","shoulders"],"barbell",["Bench press"]],
- ["dumbbell-bench-press","Dumbbell bench press","chest",["triceps","shoulders"],"dumbbell",[]],
- ["machine-chest-press","Machine chest press","chest",["triceps","shoulders"],"machine",[]],
- ["shoulder-press","Seated dumbbell shoulder press","shoulders",["triceps"],"dumbbell",[]],
- ["machine-shoulder-press","Machine shoulder press","shoulders",["triceps"],"machine",[]],
- ["overhead-press","Standing overhead press","shoulders",["triceps"],"barbell",["Overhead press","Barbell overhead press","Military press"]],
- ["incline-press","Incline dumbbell press","chest",["triceps","shoulders"],"dumbbell",[]],
- ["incline-barbell-press","Incline barbell press","chest",["triceps","shoulders"],"barbell",[]],
- ["incline-machine-press","Incline machine press","chest",["triceps","shoulders"],"machine",[]],
- ["lateral-raise","Lateral raise","shoulders",[],"dumbbell",[]],
- ["cable-lateral-raise","Cable lateral raise","shoulders",[],"cable",[]],
- ["machine-lateral-raise","Machine lateral raise","shoulders",[],"machine",[]],
- ["triceps-pushdown","Triceps pushdown","triceps",[],"cable",["Rope pushdown"]],
- ["back-squat","Back squat","quadriceps",["glutes"],"barbell",[]],
- ["goblet-squat","Goblet squat","quadriceps",["glutes"],"dumbbell",[]],
- ["smith-machine-squat","Smith machine squat","quadriceps",["glutes"],"machine",[]],
- ["leg-press","Leg press","quadriceps",["glutes"],"machine",[]],
- ["hack-squat","Hack squat","quadriceps",["glutes"],"machine",[]],
- ["leg-extension","Leg extension","quadriceps",[],"machine",[]],
- ["single-leg-extension","Single-leg extension","quadriceps",[],"machine",[]],
+ ["bench-press","Barbell bench press","chest",["triceps","shoulders"],"barbell",["Bench press"],["chest-lower"]],
+ ["dumbbell-bench-press","Dumbbell bench press","chest",["triceps","shoulders"],"dumbbell",[],["chest-lower"]],
+ ["machine-chest-press","Machine chest press","chest",["triceps","shoulders"],"machine",[],["chest-lower"]],
+ ["shoulder-press","Seated dumbbell shoulder press","shoulders",["triceps"],"dumbbell",[],["deltoid-front"]],
+ ["machine-shoulder-press","Machine shoulder press","shoulders",["triceps"],"machine",[],["deltoid-front"]],
+ ["overhead-press","Standing overhead press","shoulders",["triceps"],"barbell",["Overhead press","Barbell overhead press","Military press"],["deltoid-front","deltoid-side"]],
+ ["incline-press","Incline dumbbell press","chest",["triceps","shoulders"],"dumbbell",[],["chest-upper"]],
+ ["incline-barbell-press","Incline barbell press","chest",["triceps","shoulders"],"barbell",[],["chest-upper"]],
+ ["incline-machine-press","Incline machine press","chest",["triceps","shoulders"],"machine",["Incline chest press machine"],["chest-upper"]],
+ ["lateral-raise","Lateral raise","shoulders",[],"dumbbell",["Dumbbell lateral raise"],["deltoid-side"]],
+ ["cable-lateral-raise","Cable lateral raise","shoulders",[],"cable",[],["deltoid-side"]],
+ ["machine-lateral-raise","Machine lateral raise","shoulders",[],"machine",[],["deltoid-side"]],
+ ["triceps-pushdown","Triceps pushdown","triceps",[],"cable",["Rope pushdown"],["triceps-lateral","triceps-medial"]],
+ ["back-squat","Back squat","quadriceps",["glutes"],"barbell",[],["quads-outer","quads-inner"]],
+ ["goblet-squat","Goblet squat","quadriceps",["glutes"],"dumbbell",[],["quads-outer","quads-inner"]],
+ ["smith-machine-squat","Smith machine squat","quadriceps",["glutes"],"machine",[],["quads-outer","quads-inner"]],
+ ["leg-press","Leg press","quadriceps",["glutes"],"machine",[],["quads-outer","quads-inner"]],
+ ["hack-squat","Hack squat","quadriceps",["glutes"],"machine",[],["quads-outer","quads-inner"]],
+ ["leg-extension","Leg extension","quadriceps",[],"machine",[],["quads-rectus"]],
+ ["single-leg-extension","Single-leg extension","quadriceps",[],"machine",["Single-leg machine leg extension"],["quads-rectus"]],
  ["leg-curl","Lying leg curl","hamstrings",[],"machine",[]],
  ["seated-leg-curl","Seated leg curl","hamstrings",[],"machine",[]],
  ["ball-leg-curl","Stability ball leg curl","hamstrings",[],"bodyweight",[]],
- ["calf-raise","Standing calf raise","calves",[],"machine",[]],
- ["leg-press-calf-raise","Leg press calf raise","calves",[],"machine",[]],
- ["smith-calf-raise","Smith machine calf raise","calves",[],"machine",[]],
- ["knee-raise","Hanging knee raise","core",[],"bodyweight",["Captain's chair knee raise"]],
- ["reverse-crunch","Reverse crunch","core",[],"bodyweight",[]],
+ ["calf-raise","Standing calf raise","calves",[],"machine",["Standing machine calf raise"],["calves-gastroc-lateral","calves-gastroc-medial"]],
+ ["leg-press-calf-raise","Leg press calf raise","calves",[],"machine",[],["calves-gastroc-lateral","calves-gastroc-medial"]],
+ ["smith-calf-raise","Smith machine calf raise","calves",[],"machine",[],["calves-gastroc-lateral","calves-gastroc-medial"]],
+ ["knee-raise","Hanging knee raise","core",[],"bodyweight",["Captain's chair knee raise"],["abs-lower"]],
+ ["reverse-crunch","Reverse crunch","core",[],"bodyweight",[],["abs-lower"]],
  ["hammer-curl","Hammer curl","biceps",["forearms"],"dumbbell",[]],
  ["rope-hammer-curl","Rope cable hammer curl","biceps",["forearms"],"cable",[]],
  ["cross-body-curl","Cross-body curl","biceps",["forearms"],"dumbbell",[]],
- ["pull-up","Pull-ups","back",["biceps"],"bodyweight",["Pull-up"]],
- ["chin-up","Chin-ups","back",["biceps"],"bodyweight",[]],
+ ["pull-up","Pull-ups","back",["biceps"],"bodyweight",["Pull-up"],["lats"]],
+ ["chin-up","Chin-ups","back",["biceps"],"bodyweight",[],["lats"]],
  // Assisted equipment logs the counterweight: less weight means a stronger lift.
- ["assisted-pull-up","Assisted pull-up machine","back",["biceps"],"assisted",["Assisted pull-up","Assisted pull-ups","Assisted chin-up"]],
- ["band-assisted-pull-up","Band-assisted pull-up","back",["biceps"],"bodyweight",[]],
- ["incline-curl","Incline dumbbell curl","biceps",[],"dumbbell",[]],
- ["bayesian-curl","Bayesian cable curl","biceps",[],"cable",[]],
- ["preacher-curl","Preacher curl","biceps",[],"barbell",[]],
- ["chest-supported-row","Chest-supported dumbbell row","back",["biceps"],"dumbbell",["Chest-supported row"]],
- ["single-arm-dumbbell-row","Single-arm dumbbell row","back",["biceps"],"dumbbell",[]],
- ["face-pull","Face pull","shoulders",["back"],"cable",[]],
- ["band-pull-apart","Band pull-apart","shoulders",["back"],"bodyweight",[]],
- ["chest-fly","Cable chest fly","chest",[],"cable",[]],
- ["pec-deck","Pec deck","chest",[],"machine",[]],
- ["dumbbell-fly","Dumbbell chest fly","chest",[],"dumbbell",["Dumbbell fly"]],
- ["overhead-triceps","Overhead triceps extension","triceps",[],"dumbbell",[]],
- ["cable-overhead-extension","Cable overhead extension","triceps",[],"cable",[]],
- ["rdl","Romanian deadlift","hamstrings",["glutes"],"barbell",[]],
- ["dumbbell-rdl","Dumbbell Romanian deadlift","hamstrings",["glutes"],"dumbbell",["Dumbbell RDL"]],
- ["split-squat","Bulgarian split squat","quadriceps",["glutes"],"dumbbell",[]],
- ["split-squat-regular","Split squat","quadriceps",["glutes"],"dumbbell",[]],
- ["hip-thrust","Hip thrust","glutes",["hamstrings"],"barbell",[]],
- ["machine-hip-thrust","Machine hip thrust","glutes",["hamstrings"],"machine",[]],
- ["seated-calf","Seated calf raise","calves",[],"machine",["Seated machine calf raise"]],
- ["cable-crunch","Cable crunch","core",[],"cable",["Kneeling cable crunch"]],
+ ["assisted-pull-up","Assisted pull-up machine","back",["biceps"],"assisted",["Assisted pull-up","Assisted pull-ups","Assisted chin-up"],["lats"]],
+ ["band-assisted-pull-up","Band-assisted pull-up","back",["biceps"],"bodyweight",[],["lats"]],
+ ["incline-curl","Incline dumbbell curl","biceps",[],"dumbbell",[],["biceps-long"]],
+ ["bayesian-curl","Bayesian cable curl","biceps",[],"cable",["Bayesian cable biceps curl"],["biceps-long"]],
+ ["preacher-curl","Preacher curl","biceps",[],"barbell",[],["biceps-short"]],
+ ["chest-supported-row","Chest-supported dumbbell row","back",["biceps","shoulders"],"dumbbell",["Chest-supported row"],["lats","traps-mid"]],
+ ["single-arm-dumbbell-row","Single-arm dumbbell row","back",["biceps","shoulders"],"dumbbell",[],["lats"]],
+ ["face-pull","Face pull","shoulders",["back"],"cable",[],["deltoid-rear"]],
+ ["band-pull-apart","Band pull-apart","shoulders",["back"],"bodyweight",[],["deltoid-rear"]],
+ ["chest-fly","Cable chest fly","chest",[],"cable",[],["chest-lower"]],
+ ["pec-deck","Pec deck","chest",[],"machine",[],["chest-lower"]],
+ ["dumbbell-fly","Dumbbell chest fly","chest",[],"dumbbell",["Dumbbell fly"],["chest-lower"]],
+ ["overhead-triceps","Overhead triceps extension","triceps",[],"dumbbell",[],["triceps-long"]],
+ ["cable-overhead-extension","Cable overhead extension","triceps",[],"cable",[],["triceps-long"]],
+ ["rdl","Romanian deadlift","hamstrings",["glutes","back"],"barbell",[]],
+ ["dumbbell-rdl","Dumbbell Romanian deadlift","hamstrings",["glutes","back"],"dumbbell",["Dumbbell RDL"]],
+ ["split-squat","Bulgarian split squat","quadriceps",["glutes"],"dumbbell",[],["quads-outer","quads-inner"]],
+ ["split-squat-regular","Split squat","quadriceps",["glutes"],"dumbbell",[],["quads-outer","quads-inner"]],
+ ["hip-thrust","Hip thrust","glutes",["hamstrings"],"barbell",[],["gluteus-maximus"]],
+ ["machine-hip-thrust","Machine hip thrust","glutes",["hamstrings"],"machine",[],["gluteus-maximus"]],
+ ["seated-calf","Seated calf raise","calves",[],"machine",["Seated machine calf raise"],["calves-soleus"]],
+ ["cable-crunch","Cable crunch","core",[],"cable",["Kneeling cable crunch"],["abs-upper"]],
  ["decline-bench-press","Decline barbell bench press","chest",["triceps","shoulders"],"barbell",[]],
  ["decline-dumbbell-press","Decline dumbbell press","chest",["triceps","shoulders"],"dumbbell",[]],
  ["close-grip-bench","Close-grip bench press","triceps",["chest","shoulders"],"barbell",[]],
@@ -85,7 +85,6 @@ const known=[
  ["cable-low-to-high-fly","Low-to-high cable fly","chest",[],"cable",[]],
  ["cable-high-to-low-fly","High-to-low cable fly","chest",[],"cable",[]],
  ["single-arm-cable-fly","Single-arm cable fly","chest",[],"cable",[]],
- ["machine-incline-press","Incline chest press machine","chest",["triceps","shoulders"],"machine",[]],
  ["landmine-press","Landmine chest press","chest",["shoulders","triceps"],"barbell",[]],
  ["pullover-machine","Machine pullover","back",["chest"],"machine",[]],
  ["dumbbell-pullover","Dumbbell pullover","back",["chest"],"dumbbell",[]],
@@ -110,7 +109,7 @@ const known=[
  ["dumbbell-shrug","Dumbbell shrug","back",["forearms"],"dumbbell",[]],
  ["cable-shrug","Cable shrug","back",["forearms"],"cable",[]],
  ["reverse-grip-row","Reverse-grip cable row","back",["biceps"],"cable",[]],
- ["prone-y-raise","Prone Y raise","shoulders",["back"],"dumbbell",[]],
+ ["prone-y-raise","Prone Y raise","shoulders",["back"],"dumbbell",["Y-raise","Y-raises","Y raise","Y raises"]],
  ["front-raise","Dumbbell front raise","shoulders",[],"dumbbell",[]],
  ["cable-front-raise","Cable front raise","shoulders",[],"cable",[]],
  ["plate-front-raise","Plate front raise","shoulders",[],"plate",[]],
@@ -125,15 +124,14 @@ const known=[
  ["lu-raise","Lu raise","shoulders",[],"dumbbell",[]],
  ["spider-curl","Spider curl","biceps",[],"dumbbell",[]],
  ["zottman-curl","Zottman curl","biceps",["forearms"],"dumbbell",[]],
- ["reverse-curl","Reverse curl","forearms",["biceps"],"barbell",[]],
+ ["reverse-curl","Reverse curl","forearms",["biceps"],"barbell",["Reverse-grip EZ-bar curl","Reverse EZ-bar curl","Reverse-grip curl"],["forearm-extensors"]],
  ["concentration-curl","Concentration curl","biceps",[],"dumbbell",[]],
  ["drag-curl","Drag curl","biceps",[],"barbell",[]],
- ["cable-bayesian-curl","Bayesian cable biceps curl","biceps",[],"cable",[]],
  ["machine-preacher-curl","Machine preacher curl","biceps",[],"machine",[]],
- ["wrist-curl","Wrist curl","forearms",[],"barbell",[]],
- ["reverse-wrist-curl","Reverse wrist curl","forearms",[],"barbell",[]],
+ ["wrist-curl","Wrist curl","forearms",[],"barbell",["Wrist curl (palms up)","Palms-up wrist curl"],["forearm-flexors"]],
+ ["reverse-wrist-curl","Reverse wrist curl","forearms",[],"barbell",["Wrist curl (palms down)","Wrist extension"],["forearm-extensors"]],
  ["wrist-roller","Wrist roller","forearms",[],"other",[]],
- ["farmer-carry","Farmer's carry","forearms",["back","core"],"dumbbell",[]],
+ ["farmer-carry","Farmer's carry","forearms",["back","core"],"dumbbell",["Farmers carry","Farmer's walk","Farmers walk"],["forearm-flexors"]],
  ["dead-hang","Dead hang","forearms",["back"],"bodyweight",[]],
  ["triceps-dip","Triceps dip","triceps",["chest","shoulders"],"bodyweight",[]],
  ["bench-dip","Bench dip","triceps",["chest","shoulders"],"bodyweight",[]],
@@ -161,13 +159,12 @@ const known=[
  ["step-up","Step-up","quadriceps",["glutes"],"bodyweight",[]],
  ["pistol-squat","Pistol squat","quadriceps",["glutes"],"bodyweight",[]],
  ["curtsy-lunge","Curtsy lunge","glutes",["quadriceps"],"bodyweight",[]],
- ["leg-extension-single","Single-leg machine leg extension","quadriceps",[],"machine",[]],
  ["nordic-curl","Nordic hamstring curl","hamstrings",[],"bodyweight",[]],
  ["glute-ham-raise","Glute-ham raise","hamstrings",["glutes"],"machine",[]],
  ["good-morning","Barbell good morning","hamstrings",["glutes","back"],"barbell",[]],
  ["seated-good-morning","Seated good morning","hamstrings",["back"],"barbell",[]],
  ["single-leg-rdl","Single-leg Romanian deadlift","hamstrings",["glutes"],"dumbbell",[]],
- ["45-back-extension","45-degree back extension","hamstrings",["glutes","back"],"bodyweight",[]],
+ ["45-back-extension","45-degree back extension","hamstrings",["glutes","back"],"bodyweight",["Back extension","Back extensions","Lower back extension","Lower back extensions","Hyperextension","Hyperextensions"]],
  ["reverse-hyper","Reverse hyperextension","glutes",["hamstrings","back"],"machine",[]],
  ["cable-pull-through","Cable pull-through","glutes",["hamstrings"],"cable",[]],
  ["glute-kickback","Cable glute kickback","glutes",[],"cable",[]],
@@ -180,7 +177,6 @@ const known=[
  ["single-leg-glute-bridge","Single-leg glute bridge","glutes",["hamstrings"],"bodyweight",[]],
  ["donkey-kick","Donkey kick","glutes",[],"bodyweight",[]],
  ["fire-hydrant","Fire hydrant","glutes",[],"bodyweight",[]],
- ["standing-calf-raise","Standing machine calf raise","calves",[],"machine",[]],
  ["donkey-calf-raise","Donkey calf raise","calves",[],"machine",[]],
  ["single-leg-calf-raise","Single-leg calf raise","calves",[],"bodyweight",[]],
  ["tibialis-raise","Tibialis raise","calves",[],"bodyweight",[]],
@@ -215,22 +211,58 @@ const known=[
  ["kettlebell-clean","Kettlebell clean","shoulders",["glutes","hamstrings"],"kettlebell",[]],
  ["kettlebell-snatch","Kettlebell snatch","shoulders",["glutes","hamstrings"],"kettlebell",[]]
 ];
-const normalize=name=>String(name||"").trim().toLowerCase().replace(/\s+/g," ");
+// Typed apostrophes should match the catalog's plain ones.
+const normalize=name=>String(name||"").trim().toLowerCase().replace(/[‘’]/g,"'").replace(/\s+/g," ");
+// Head emphasis. The optional seventh field of an entry lists the heads of its primary muscle that
+// the exercise emphasises (for example the long head of the triceps for overhead work). Entries
+// without one fall back to these naming rules, and to "the whole muscle" when none applies.
+// It is an emphasis, never an exclusive target: the rest of the muscle still works.
+const FOCUS_RULES={
+ chest:[[/incline|low-to-high/,["chest-upper"]],[/decline|high-to-low|dip/,["chest-lower"]]],
+ shoulders:[[/lateral raise|upright row/,["deltoid-side"]],[/rear|reverse fly|reverse pec|face pull|pull-apart/,["deltoid-rear"]],[/front raise|press|arnold/,["deltoid-front"]]],
+ biceps:[[/preacher|spider|concentration/,["biceps-short"]],[/incline|bayesian|drag/,["biceps-long"]]],
+ triceps:[[/overhead|skull|french|lying/,["triceps-long"]],[/pushdown|kickback/,["triceps-lateral","triceps-medial"]]],
+ back:[[/pulldown|pull-up|pullup|chin-up|pullover|straight-arm/,["lats"]],[/shrug/,["traps-upper"]],[/row/,["lats","traps-mid"]],[/deadlift|rack pull|good morning|extension/,["lower-back"]]],
+ quadriceps:[[/extension/,["quads-rectus"]],[/squat|press|lunge|step/,["quads-outer","quads-inner"]]],
+ calves:[[/seated/,["calves-soleus"]],[/raise/,["calves-gastroc-lateral","calves-gastroc-medial"]]],
+ core:[[/knee raise|leg raise|reverse crunch/,["abs-lower"]],[/twist|woodchop|side|pallof|oblique/,["obliques"]],[/crunch|sit-up/,["abs-upper"]]],
+ glutes:[[/abduction|clam|side/,["gluteus-medius"]],[/thrust|bridge|kickback/,["gluteus-maximus"]]],
+ forearms:[[/reverse|extension/,["forearm-extensors"]],[/wrist curl|carry|grip|hang/,["forearm-flexors"]]]
+};
+const focusFor=(name,primaryMuscle,explicit)=>explicit?.length?explicit:(FOCUS_RULES[primaryMuscle]||[]).find(([pattern])=>pattern.test(name.toLowerCase()))?.[1]||[];
 const lookup=new Map();
-for(const [id,name,primaryMuscle,secondaryMuscles,equipment,aliases] of known){
- const value={id:"catalog:"+id,primaryMuscle,secondaryMuscles,equipment};
+for(const [id,name,primaryMuscle,secondaryMuscles,equipment,aliases,focus] of known){
+ const value={id:"catalog:"+id,primaryMuscle,secondaryMuscles,equipment,focus:focusFor(name,primaryMuscle,focus)};
  lookup.set(normalize(name),value);
 }
-for(const [id,name,primaryMuscle,secondaryMuscles,equipment,aliases] of known){
- const value={id:"catalog:"+id,primaryMuscle,secondaryMuscles,equipment};
+for(const [id,name,primaryMuscle,secondaryMuscles,equipment,aliases,focus] of known){
+ const value={id:"catalog:"+id,primaryMuscle,secondaryMuscles,equipment,focus:focusFor(name,primaryMuscle,focus)};
  for(const alias of aliases){const k=normalize(alias);if(!lookup.has(k))lookup.set(k,value);}
 }
 export function getExerciseCatalog(){
- return known.map(([id,name,primaryMuscle,secondaryMuscles,equipment])=>({exerciseId:"catalog:"+id,name,primaryMuscle,secondaryMuscles:[...secondaryMuscles],equipment}));
+ return known.map(([id,name,primaryMuscle,secondaryMuscles,equipment,aliases,focus])=>({exerciseId:"catalog:"+id,name,primaryMuscle,secondaryMuscles:[...secondaryMuscles],equipment,focus:[...focusFor(name,primaryMuscle,focus)]}));
+}
+// Muscles the user linked to their own exercises, by name. The curated list always wins, so a
+// link only applies to a name the catalog does not know. Links carry no exercise ID.
+const MUSCLE_GROUPS=["chest","back","shoulders","biceps","triceps","forearms","quadriceps","hamstrings","glutes","calves","core","adductors"];
+const userLinks=new Map();
+export function normalizeMuscleLink(raw){
+ if(!raw||typeof raw!=="object"||!MUSCLE_GROUPS.includes(raw.primaryMuscle))return null;
+ const secondary=[...new Set((Array.isArray(raw.secondaryMuscles)?raw.secondaryMuscles:[]).filter(m=>MUSCLE_GROUPS.includes(m)&&m!==raw.primaryMuscle))].slice(0,4);
+ return secondary.length?{primaryMuscle:raw.primaryMuscle,secondaryMuscles:secondary}:{primaryMuscle:raw.primaryMuscle};
+}
+export function setUserExerciseMuscles(entries=[]){
+ userLinks.clear();
+ for(const [name,raw] of entries){
+  const key=normalize(name),link=normalizeMuscleLink(raw);
+  if(key&&link&&!lookup.has(key))userLinks.set(key,link);
+ }
 }
 export function resolveExerciseMetadata(name){
- const item=lookup.get(normalize(name));
- return item?{exerciseId:item.id,primaryMuscle:item.primaryMuscle,secondaryMuscles:[...item.secondaryMuscles],equipment:item.equipment}:null;
+ const key=normalize(name),item=lookup.get(key);
+ if(item)return {exerciseId:item.id,primaryMuscle:item.primaryMuscle,secondaryMuscles:[...item.secondaryMuscles],equipment:item.equipment,focus:[...item.focus]};
+ const link=userLinks.get(key);
+ return link?{exerciseId:null,primaryMuscle:link.primaryMuscle,secondaryMuscles:[...(link.secondaryMuscles||[])],equipment:"other",focus:[],linked:true}:null;
 }
 export function resolveExerciseIdentity(name,existingId){
  // Explicit custom IDs remain stable, even when the user renames an exercise.

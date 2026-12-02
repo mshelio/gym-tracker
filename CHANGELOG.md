@@ -22,7 +22,20 @@
 - The app asks the browser to keep its storage, at startup and after the first saved workout. Settings and Data & Backups show whether the log is protected from automatic clearing; when it isn't, the backup reminder appears after 14 days instead of 30. No new stored fields.
 - Interactive detailed front/back anatomical SVG muscle maps and relative heatmaps, selectable with mouse, touch or keyboard (#81, PRs #83–#90).
 - Exercise-specific primary/secondary anatomical previews, selected-muscle contributing-exercise drilldowns, and exact muscle-value table fallback; unknown exercises remain explicitly unclassified.
-- Anatomical path geometry adapted from `vulovix/body-muscles` under Apache-2.0 with bundled license and attribution.
+- The muscle figure shows individual muscle heads (biceps long and short, triceps long, lateral and medial, three deltoid heads, upper and lower chest, and the quad, hamstring, glute and calf heads). 49 built-in exercises name the heads they emphasise, shown under **Muscles worked** and in the Progress map. Work that emphasises a head counts in full for it and at half for its sibling heads; totals per muscle are unchanged.
+- Today shows the figure with recovering muscles in red, fading as they recover, and the next workout's muscles outlined. Recovery is an estimate: 24 hours plus 6 per hard set, up to 72, with secondary work at half. It warns when the workout trains a muscle that is less than about two thirds recovered.
+- Muscle targets corrected: rows now credit the shoulders (rear delts) and Romanian deadlifts the back as secondary, which raises those secondary totals for existing history; squat and leg-press patterns emphasise the outer and inner quads. Added back extension, farmer's carry, reverse curl, wrist curls and Y-raise, and "Dumbbell lateral raise" as a name for lateral raise. Typed apostrophes in exercise names now match.
+- Body artwork adapted from `lilbuda/muscle-graph` under MIT with bundled licence and notices (`assets/vendor/muscle-graph/`); it replaces the earlier `vulovix/body-muscles` geometry. `tools/build-anatomy.cjs` regenerates `js/anatomy-paths.js`.
+- Progress opens with a summary in words: sessions a week against the plan, the training streak or gap, volume against the four weeks before, the lift that grew most, one that has levelled off, and the muscles getting the least work. The weekly chart shows the average and marks the week in progress; muscle balance shows a shaded body figure and hard sets a week.
+- Your own exercises can be linked to muscles from the workout editor, the session's exercise options and the exercise list, so they count in muscle balance, recovery and the body map. Links are saved in preferences as optional `primaryMuscle` and `secondaryMuscles` fields under `muscles:<name>` keys; backups stay version 4, but a build older than this one will refuse a backup that contains a link. The editor shows what each typed exercise is connected to, and its name suggestions now cover the whole exercise list.
+- Four duplicate entries in the exercise list were folded into their originals and kept as names for them: Bayesian cable biceps curl, Single-leg machine leg extension, Incline chest press machine and Standing machine calf raise.
+- **Switch workout** on Today and in session options, and **Discard workout** (asks twice) for a workout started by mistake.
+- A starter chosen from Today is saved and opened for review instead of opening the editor.
+
+### Changed (look and motion)
+- New visual system: chalk-white page, ink text, one cobalt action colour, Instrument Sans, sentence-case labels and fewer boxed sections; the dark theme uses the same system. All dropdowns share one shape.
+- First run shows one recommended start, with other starters under **More ways to start**. The empty load-suggestion box is hidden until an exercise has history.
+- Motion responds to what changed on screen (new screen, sheet, ticked set, finished workout) through `js/motion.js`, and is skipped when reduced motion is requested. Sheets can be dragged down to close.
 
 - Five-tab mobile-first navigation: Home, Train, Progress, Plan and More, with History under Progress and Data & Backups under More (PR #112).
 - Focused training layout, redesigned Home/Progress summaries, and clearer schedule/data entry points (PRs #113, #117–#119).

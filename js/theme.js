@@ -12,7 +12,7 @@ export function applyTheme(mode=themePreference()){
  document.documentElement.dataset.themePreference=choice;
  document.documentElement.style.colorScheme=dark?'dark':'light';
  const meta=document.querySelector('meta[name="theme-color"]');
- meta?.setAttribute('content',dark?'#0b0c0e':'#f4f5f1');
+ meta?.setAttribute('content',dark?'#101316':'#eef0ec');
  return choice;
 }
 export function setTheme(mode){

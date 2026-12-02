@@ -9,12 +9,12 @@ import { createLocalStorage } from "./storage.js";
 import { recommendProgression } from "./progression.js";
 import { calculateRecords, strengthHighlights } from "./records.js";
 import { analyticsRange,analyticsSummary } from "./analytics.js";
-import { muscleVolumeSummary } from "./muscle-analytics.js";
-import { muscleMapData } from "./muscle-map-data.js";
-import { renderMuscleMap,renderExerciseMusclePreview } from "./muscle-map-view.js";
+import { muscleVolumeSummary,muscleRecovery } from "./muscle-analytics.js";
+import { muscleMapData,MUSCLE_HEADS } from "./muscle-map-data.js";
+import { renderMuscleMap,renderExerciseMusclePreview,renderMuscleFigure,headLabel } from "./muscle-map-view.js";
 import { exerciseKey,hardSetCount,normalizeExerciseSetting,convertIncrement,resolveRestSeconds } from "./exercise-settings.js";
 import { createTimers } from "./timers.js";
-import { resolveExerciseMetadata,resolveExerciseIdentity,getExerciseCatalog } from "./exercise-catalog.js";
+import { resolveExerciseMetadata,resolveExerciseIdentity,getExerciseCatalog,setUserExerciseMuscles } from "./exercise-catalog.js";
 import { validateCalendarEvents,upsertCalendarEvent,removeCalendarEvent,shiftCalendarMonth,calendarPeriod,calendarDays,calendarAdherence } from "./calendar.js";
 
 (() => {
@@ -356,14 +356,14 @@ function nextSetLabel(d){
 }
 function planStepLabel(){
  const s=activeSchedule();if(!s)return "";
- return s.mode==="cycle"?`${esc(s.name)} · step ${scheduleIndex(s)+1}/${s.days.length}`:`${esc(s.name)} · ${WEEKDAYS[scheduleIndex(s)]}`;
+ return s.mode==="cycle"?`${esc(s.name)}, step ${scheduleIndex(s)+1} of ${s.days.length}`:`${esc(s.name)}, ${WEEKDAYS[scheduleIndex(s)]}`;
 }
 function lastDoneLabel(id){const s=sortSessions(S.sessions).find(x=>x.dayId===id);return s?" · last "+fmtDate(s.date):"";}
 function activityOverview(){
  const end=today(),start=dateOffset(end,-83),counts=new Map();
  for(const session of S.sessions)if(session.date>=start&&session.date<=end)counts.set(session.date,(counts.get(session.date)||0)+1);
  const total=[...counts.values()].reduce((a,b)=>a+b,0);
- return `<section class="section activity-overview"><div class="section-heading"><h2>Consistency</h2><span class="muted">${total} sessions · last 12 weeks</span></div><div class="activity-grid" role="img" aria-label="${total} sessions across ${counts.size} training days in the last 12 weeks">${Array.from({length:84},(_,i)=>{const date=dateOffset(start,i),count=counts.get(date)||0;return `<span class="activity-cell ${count?'trained':''}" title="${date}: ${count} sessions" aria-hidden="true"></span>`;}).join("")}</div><div class="axis-row"><span>${esc(fmtDate(start))}</span><span>Today</span></div></section>`;
+ return `<section class="section activity-overview"><div class="section-heading"><h2>Consistency</h2><span class="muted">${total} sessions in the last 12 weeks</span></div><div class="activity-grid" role="img" aria-label="${total} sessions across ${counts.size} training days in the last 12 weeks">${Array.from({length:84},(_,i)=>{const date=dateOffset(start,i),count=counts.get(date)||0;return `<span class="activity-cell ${count?'trained':''}" title="${date}: ${count} sessions" aria-hidden="true"></span>`;}).join("")}</div><div class="axis-row"><span>${esc(fmtDate(start))}</span><span>Today</span></div></section>`;
 }
 // Whether the browser promised not to clear this site's data: true, false, or null when it has no Storage API or hasn't answered yet.
 let storagePersisted=null,persistAskedAfterSave=false;
@@ -398,36 +398,64 @@ function backupReminder(){
  return `<aside class="backup-reminder" aria-label="Backup reminder">${icon('download')}<div><h2>Keep a copy of your training</h2><p class="muted">${info.exported?`It has been at least ${info.days} days since your last export.`:'Your log lives only on this device and has never been exported.'}</p></div><div class="row-actions"><button class="btn small" data-destination="data">Back up my data</button><button class="btn small ghost" data-act="snoozebackup">Remind me in a week</button></div></aside>`;
 }
 function weekOverview(week,count){
- return `<section class="section week-overview" aria-label="Weekly training overview"><div class="week-heading"><button class="icon-btn" data-act="homeweek" data-delta="-1" aria-label="Previous week">${icon('back')}</button><div><h2>${homeWeekOffset===0?'This week':esc(fmtDate(week[0].date))+' – '+esc(fmtDate(week[6].date))}</h2>${homeWeekOffset===0?`<p class="muted"><b>${count}</b> session${count===1?'':'s'} · Mon–Sun</p>`:'<button class="week-reset" data-act="homeweekreset">Back to this week</button>'}</div><button class="icon-btn" data-act="homeweek" data-delta="1" aria-label="Next week">${icon('next')}</button></div>
+ return `<section class="section week-overview" aria-label="Weekly training overview"><div class="week-heading"><button class="icon-btn" data-act="homeweek" data-delta="-1" aria-label="Previous week">${icon('back')}</button><div><h2>${homeWeekOffset===0?'This week':esc(fmtDate(week[0].date))+' – '+esc(fmtDate(week[6].date))}</h2>${homeWeekOffset===0?`<p class="muted"><b>${count}</b> session${count===1?'':'s'}, Monday to Sunday</p>`:'<button class="week-reset" data-act="homeweekreset">Back to this week</button>'}</div><button class="icon-btn" data-act="homeweek" data-delta="1" aria-label="Next week">${icon('next')}</button></div>
  <div class="week-strip">${week.map((d,i)=>`<div class="week-day ${d.type}" ${d.date===today()?'aria-current="date"':''} aria-label="${esc(fmtDate(d.date))}: ${d.type==='none'?'No scheduled workout':d.type}"><span>${['M','T','W','T','F','S','S'][i]}</span><strong>${Number(d.date.slice(-2))}</strong><small aria-hidden="true">${d.type==='completed'?icon('check'):d.type==='planned'?'•':d.type==='rest'?'Rest':d.type==='skipped'?'×':''}</small></div>`).join('')}</div></section>`;
 }
 function todayHero(active,day){
  if(active&&day){
   const d=getDraft(day.id),{done,total}=draftProgress(d),clock=d.workoutTimer;
-  return `<section class="today-workout hero is-active" aria-label="Workout in progress"><div class="hero-row"><p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>In progress · <span data-clock-state>${clockState(clock)}</span></p><strong class="hero-clock" data-timer="workout" role="timer" aria-label="Workout elapsed time">${timerLabel(timerTools.workoutElapsed(clock))}</strong></div><h2>${esc(day.name)}</h2><div class="hero-progress"><div><span>Next: ${esc(nextSetLabel(d))}</span><span>${done} / ${total}</span></div><span class="bar" aria-hidden="true"><span style="width:${total?Math.round(done/total*100):0}%"></span></span></div><button class="btn primary" data-act="homecontinue" data-id="${esc(day.id)}">Resume workout ${icon('arrow')}</button></section>`;
+  return `<section class="today-workout hero is-active" aria-label="Workout in progress"><div class="hero-row"><p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>In progress: <span data-clock-state>${clockState(clock)}</span></p><strong class="hero-clock" data-timer="workout" role="timer" aria-label="Workout elapsed time">${timerLabel(timerTools.workoutElapsed(clock))}</strong></div><h2>${esc(day.name)}</h2><div class="hero-progress"><div><span>Next: ${esc(nextSetLabel(d))}</span><span>${done} / ${total}</span></div><span class="bar" aria-hidden="true"><span style="width:${total?Math.round(done/total*100):0}%"></span></span></div><button class="btn primary" data-act="homecontinue" data-id="${esc(day.id)}">Resume workout ${icon('arrow')}</button><button class="btn ghost" data-act="opensheet" data-sheet="swap">${icon('swap')} Switch workout</button></section>`;
  }
  if(day){
   const sets=day.ex.reduce((n,e)=>n+e.s,0);
-  return `<section class="today-workout hero type-${esc(day.type)}" aria-label="Up next"><div class="hero-row"><p class="eyebrow">${activeSchedule()?'Up next · '+planStepLabel():'Up next'}</p>${typeTag(day.type)}</div><h2>${esc(day.name)}</h2><div class="hero-stats"><span><b>${day.ex.length}</b>exercises</span><span><b>${sets}</b>sets</span><span><b>~${Math.round(sets*2.5/5)*5}</b>minutes</span></div><ul class="hero-thumbs" aria-label="Exercises in ${esc(day.name)}">${day.ex.slice(0,5).map(e=>`<li>${exerciseThumbnail(e.n)}</li>`).join('')}${day.ex.length>5?`<li class="more">+${day.ex.length-5}</li>`:''}</ul><button class="btn primary" data-act="homestart" data-id="${esc(day.id)}">Start workout ${icon('arrow')}</button><button class="btn ghost" data-act="opensheet" data-sheet="swap">${icon('swap')} Swap workout</button></section>`;
+  return `<section class="today-workout hero type-${esc(day.type)}" aria-label="Up next"><div class="hero-row"><p class="eyebrow">${activeSchedule()?'Up next in '+planStepLabel():'Up next'}</p>${typeTag(day.type)}</div><h2>${esc(day.name)}</h2><div class="hero-stats"><span><b>${day.ex.length}</b>exercises</span><span><b>${sets}</b>sets</span><span><b>~${Math.round(sets*2.5/5)*5}</b>minutes</span></div><ul class="hero-thumbs" aria-label="Exercises in ${esc(day.name)}">${day.ex.slice(0,5).map(e=>`<li>${exerciseThumbnail(e.n)}</li>`).join('')}${day.ex.length>5?`<li class="more">+${day.ex.length-5}</li>`:''}</ul><button class="btn primary" data-act="homestart" data-id="${esc(day.id)}">Start workout ${icon('arrow')}</button><button class="btn ghost" data-act="opensheet" data-sheet="swap">${icon('swap')} Swap workout</button></section>`;
  }
- if(activeSchedule())return `<section class="today-workout hero is-rest" aria-label="Recovery day"><p class="eyebrow">Recovery day · ${planStepLabel()}</p><h2>Time to recover</h2><p class="muted">Rest is part of your plan. You can still train whenever you are ready.</p><button class="btn primary" data-act="opensheet" data-sheet="swap">Choose a workout</button>${activeSchedule().mode==='cycle'?'<button class="btn ghost" data-act="skipscheduled">Mark rest complete</button>':''}</section>`;
+ if(activeSchedule())return `<section class="today-workout hero is-rest" aria-label="Recovery day"><p class="eyebrow">Recovery day in ${planStepLabel()}</p><h2>Time to recover</h2><p class="muted">Rest is part of your plan. You can still train whenever you are ready.</p><button class="btn primary" data-act="opensheet" data-sheet="swap">Choose a workout</button>${activeSchedule().mode==='cycle'?'<button class="btn ghost" data-act="skipscheduled">Mark rest complete</button>':''}</section>`;
  const ppl=S.schedules.some(s=>s.id==="starter-ppl");
- return `<section class="today-workout hero is-choose" aria-label="Choose how you train"><p class="eyebrow">${S.sessions.length?'No active plan':'Welcome'}</p><h2>Choose how you train</h2><p class="muted">Pick a starting point. You can change exercises, sets and the schedule any time.</p><div class="starter-list">
- <button class="pick" data-act="reviewstarter" data-preset="full"><span class="badge badge-accent">FB</span><span><strong>Full body</strong><small>1 workout · 5 exercises · ~40 min</small></span></button>
- <button class="pick" data-act="reviewstarter" data-preset="upper"><span class="badge badge-pull">UP</span><span><strong>Upper body</strong><small>Upper/lower split · 6 exercises</small></span></button>
- <button class="pick" data-act="reviewstarter" data-preset="lower"><span class="badge badge-legs">LO</span><span><strong>Lower body</strong><small>Upper/lower split · 6 exercises</small></span></button>
- ${ppl?`<button class="pick" data-act="activateschedule" data-id="starter-ppl"><span class="badge badge-push">PPL</span><span><strong>Push / Pull / Legs</strong><small>6 workouts · repeating plan</small></span></button>`:''}
- <button class="pick dashed" data-act="homecreate"><span class="badge">${icon('plus')}</span><span><strong>Create my own workout</strong><small>Pick exercises and targets</small></span></button></div>
- <button class="btn ghost" data-act="opensheet" data-sheet="swap">Choose a workout</button>${S.sessions.length?'':'<button class="link-btn" data-destination="data">Have a backup? Restore it →</button>'}</section>`;
+ // One clear start for a newcomer; everything else is a tap away but out of the way.
+ return `<section class="today-workout hero is-choose" aria-label="Choose how you train"><h2>Choose how you train</h2><p class="muted">${S.sessions.length?'Pick a workout for today, or set up a plan to follow.':'New to the gym? Start with one full-body workout. You can change anything later.'}</p>
+ <button class="pick is-recommended" data-act="quickstarter" data-preset="full"><span class="badge badge-accent">FB</span><span><strong>Full body</strong><small>A good first workout: 5 basic exercises, about 40 minutes</small></span></button>
+ <div class="stack"><button class="btn ghost" data-act="opensheet" data-sheet="swap">Choose a workout</button><button class="btn ghost" data-act="homecreate">${icon('plus')} Create my own workout</button></div>
+ <details class="more-starts" data-disclosure="starts" ${openDisclosures.has("starts")?"open":""}><summary>More ways to start</summary><div class="starter-list">
+ <button class="pick" data-act="quickstarter" data-preset="upper"><span class="badge badge-pull">UP</span><span><strong>Upper body</strong><small>Chest, back, shoulders and arms, 6 exercises</small></span></button>
+ <button class="pick" data-act="quickstarter" data-preset="lower"><span class="badge badge-legs">LO</span><span><strong>Lower body</strong><small>Legs, hips and core, 6 exercises</small></span></button>
+ ${ppl?`<button class="pick" data-act="activateschedule" data-id="starter-ppl"><span class="badge badge-push">PPL</span><span><strong>Push / Pull / Legs</strong><small>A repeating plan of 6 workouts, for 3 or more days a week</small></span></button>`:''}</div>
+ ${S.sessions.length?'':'<button class="link-btn" data-destination="data">Restore a backup</button>'}</details></section>`;
+}
+const listWords=items=>items.length<2?items.join(""):items.slice(0,-1).join(", ")+" and "+items.at(-1);
+// Today's body figure: which muscles are still recovering (red, fading as they recover) and which
+// ones this workout trains (outlined). It is shown once there is a workout to preview or recent
+// training to recover from, never on first run.
+const hoursLabel=h=>h>=36?`about ${Math.round(h/24)} days`:h>1?`about ${h} hours`:"under an hour";
+function todayMuscles(day){
+ const recovery=muscleRecovery(S.sessions);
+ const planned=new Set(),plannedGroups=new Set();
+ for(const e of day?.ex||[]){
+  const meta=resolveExerciseMetadata(e.n);if(!meta)continue;
+  plannedGroups.add(meta.primaryMuscle);
+  for(const head of meta.focus.length?meta.focus:MUSCLE_HEADS[meta.primaryMuscle]||[])planned.add(head);
+ }
+ const recovering=Object.entries(recovery.muscles).sort((a,b)=>b[1].hoursLeft-a[1].hoursLeft);
+ if(!planned.size&&!recovering.length)return "";
+ const plan=planned.size?`${esc(day.name)} trains your ${listWords([...plannedGroups])}.`:"";
+ const rest=recovering.length?`Still recovering: ${listWords(recovering.slice(0,3).map(([muscle,r])=>`${muscle} (${hoursLabel(r.hoursLeft)})`))}${recovering.length>3?`, plus ${recovering.length-3} more`:""}.`:"Everything is recovered.";
+ // Worth a warning only while a muscle is less than about two thirds recovered.
+ const clash=recovering.filter(([muscle,r])=>plannedGroups.has(muscle)&&r.level>.34).map(([muscle])=>muscle);
+ const warn=clash.length?`Your ${listWords(clash)} ${clash.length===1&&!/s$/.test(clash[0])?"is":"are"} still recovering. Go lighter there, or switch workout.`:"";
+ const figure=renderMuscleFigure(head=>{
+  const r=recovery.heads[head];
+  return r?{kind:"recovering",level:r.level,target:planned.has(head)}:{kind:"inactive",target:planned.has(head)};
+ },{prefix:"today",label:`${plan} ${rest}`.trim()});
+ return `<section class="today-muscles" aria-label="Muscle recovery">${figure}<div class="today-muscles__text"><h2>${planned.size?"What today trains":"Recovery"}</h2>${plan?`<p>${plan}</p>`:""}${warn?`<p class="today-muscles__warn">${warn}</p>`:""}<p class="muted">${rest}</p><ul class="today-muscles__key" aria-hidden="true">${planned.size?'<li class="is-today">Today</li>':""}<li class="is-recovering">Recovering, fades as it recovers</li></ul><button class="link-btn" data-destination="progress">See muscle balance</button></div></section>`;
 }
 function viewHome(){
  const active=activeWorkoutId(),day=getDay(active||nextSlot()),last=sortSessions(S.sessions)[0],week=dashboardWeek();
  const body=sortBody(S.body).filter(b=>num(b.weight)>0).at(-1);
  const thisWeekStart=dateOffset(today(),-((new Date(today()+"T12:00:00Z").getUTCDay()+6)%7));
  const weeklyCount=S.sessions.filter(x=>x.date>=thisWeekStart&&x.date<=today()).length;
- const lastTile=last?`<button class="tile today-last" data-act="opensession" data-id="${esc(last.id)}"><span class="eyebrow">Last session</span><strong class="tile-title">${esc(last.dayName)}</strong><span class="muted">${esc(fmtDate(last.date))} · ${last.exercises.reduce((n,e)=>n+e.sets.length,0)} sets</span><span class="tile-action">View session →</span></button>`
+ const lastTile=last?`<button class="tile today-last" data-act="opensession" data-id="${esc(last.id)}"><span class="eyebrow">Last session</span><strong class="tile-title">${esc(last.dayName)}</strong><span class="muted">${esc(fmtDate(last.date))}, ${last.exercises.reduce((n,e)=>n+e.sets.length,0)} sets</span><span class="tile-action">View session</span></button>`
   :`<div class="tile today-last"><span class="eyebrow">Last session</span><p class="muted">Your first completed workout will appear here.</p></div>`;
- return `<section class="today-dashboard" aria-label="Today dashboard">${weekOverview(week,weeklyCount)}${todayHero(active,day)}
+ return `<section class="today-dashboard" aria-label="Today dashboard">${weekOverview(week,weeklyCount)}${todayHero(active,day)}${day||S.sessions.length?todayMuscles(day):""}
  <div class="home-metrics"><button class="tile" data-act="homebody"><span class="eyebrow">Body weight</span><strong class="metric-value">${body?esc(body.weight)+' <small>'+esc(body.unit||DEFAULT_UNIT)+'</small>':'—'}</strong><span class="muted">${body?esc(fmtDate(body.date)):'No entries yet'}</span><span class="tile-action">+ Log weight</span></button>${lastTile}</div>${backupReminder()}</section>`;
 }
 const STARTER_WORKOUTS={
@@ -442,21 +470,22 @@ function viewLibrary(){
  if(S.editing)return viewEditor();
  if(templateId&&getDay(templateId)){
   const day=getDay(templateId);
-  return `<button class="btn small ghost back-btn" data-act="closetemplate">${icon('back')} Workouts</button><section class="section template-detail type-${esc(day.type)}"><div class="hero-row"><p class="eyebrow">Workout template</p>${typeTag(day.type)}</div><h2 class="display-title">${esc(day.name)}</h2><p class="muted">${day.ex.length} exercises · ${day.ex.reduce((n,e)=>n+e.s,0)} sets · starting a session keeps this template unchanged.</p><ol class="template-exercises">${day.ex.map(e=>`<li class="exercise-photo-row">${exerciseThumbnail(e.n)}<div><strong>${esc(e.n)}</strong><span class="muted">${e.s} sets · ${e.lo}–${e.hi} reps</span>${exercisePhotoDetail(e.n)}</div></li>`).join("")}</ol><div class="row-actions two"><button class="btn primary" data-act="starttemplate" data-id="${esc(day.id)}">Start this workout</button><button class="btn" data-act="${BASE_DAY[day.id]?'copytemplate':'editday'}" data-id="${esc(day.id)}">${BASE_DAY[day.id]?'Customize a copy':'Edit template'}</button></div></section>`;
+  return `<button class="btn small ghost back-btn" data-act="closetemplate">${icon('back')} Workouts</button><section class="section template-detail type-${esc(day.type)}"><div class="hero-row"><p class="eyebrow">Workout template</p>${typeTag(day.type)}</div><h2 class="display-title">${esc(day.name)}</h2><p class="muted">${day.ex.length} exercises, ${day.ex.reduce((n,e)=>n+e.s,0)} sets. Starting a session keeps this template unchanged.</p><ol class="template-exercises">${day.ex.map(e=>`<li class="exercise-photo-row">${exerciseThumbnail(e.n)}<div><strong>${esc(e.n)}</strong><span class="muted">${e.s} sets of ${e.lo}–${e.hi} reps</span>${exercisePhotoDetail(e.n)}</div></li>`).join("")}</ol><div class="row-actions two"><button class="btn primary" data-act="starttemplate" data-id="${esc(day.id)}">Start this workout</button><button class="btn" data-act="${BASE_DAY[day.id]?'copytemplate':'editday'}" data-id="${esc(day.id)}">${BASE_DAY[day.id]?'Customize a copy':'Edit template'}</button></div></section>`;
  }
- return `<section aria-label="Workout templates"><div class="section-heading"><h2>Your workouts</h2><button class="btn small accent" data-act="newworkout">${icon('plus')} New workout</button></div><div class="template-grid">${allDays().map(day=>`<button class="template-card type-${esc(day.type)}" data-act="opentemplate" data-id="${esc(day.id)}"><span class="eyebrow">${esc(TYPE_LABEL[day.type]||"Other")}</span><strong>${esc(day.name)}</strong><span class="muted">${day.ex.length} exercises · ${day.ex.reduce((n,e)=>n+e.s,0)} sets${BASE_DAY[day.id]?'':' · custom'}</span></button>`).join("")}</div></section>${starterChoices()}`;
+ return `<section aria-label="Workout templates"><div class="section-heading"><h2>Your workouts</h2><button class="btn small accent" data-act="newworkout">${icon('plus')} New workout</button></div><div class="template-grid">${allDays().map(day=>`<button class="template-card type-${esc(day.type)}" data-act="opentemplate" data-id="${esc(day.id)}"><span class="eyebrow">${esc(TYPE_LABEL[day.type]||"Other")}</span><strong>${esc(day.name)}</strong><span class="muted">${day.ex.length} exercises, ${day.ex.reduce((n,e)=>n+e.s,0)} sets${BASE_DAY[day.id]?'':' · custom'}</span></button>`).join("")}</div></section>${starterChoices()}`;
 }
 function viewExercises(){
  const catalog=getExerciseCatalog().sort((a,b)=>a.name.localeCompare(b.name));
- const extras=[...new Set(allDays().flatMap(d=>d.ex.flatMap(e=>[e.n,...(e.alt||[])])))].filter(name=>!catalog.some(e=>e.name.toLowerCase()===name.toLowerCase())).map(name=>({name,primaryMuscle:resolveExerciseMetadata(name)?.primaryMuscle||null,secondaryMuscles:resolveExerciseMetadata(name)?.secondaryMuscles||[],equipment:resolveExerciseMetadata(name)?.equipment||'other'}));
+ const extras=[...new Set(allDays().flatMap(d=>d.ex.flatMap(e=>[e.n,...(e.alt||[])])))].filter(name=>!catalog.some(e=>e.name.toLowerCase()===name.toLowerCase())).map(name=>({name,custom:true,primaryMuscle:resolveExerciseMetadata(name)?.primaryMuscle||null,secondaryMuscles:resolveExerciseMetadata(name)?.secondaryMuscles||[],equipment:resolveExerciseMetadata(name)?.equipment||'other'}));
  const entries=[...catalog,...extras].sort((a,b)=>a.name.localeCompare(b.name));
  const rows=entries.map(e=>{
   const muscles=[e.primaryMuscle,...e.secondaryMuscles].filter(Boolean);
   const search=[e.name,...muscles,e.equipment].join(' ').toLowerCase();
-  const targets=muscles.length?`<span class="exercise-target-primary">Primary: ${esc(capitalize(e.primaryMuscle))}</span>${e.secondaryMuscles.length?`<span>Secondary: ${esc(e.secondaryMuscles.map(capitalize).join(', '))}</span>`:''}`:'<span class="muted">Muscle targets not classified yet</span>';
-  return `<li class="exercise-photo-row" data-exercise-search-item="${esc(search)}">${exerciseThumbnail(e.name)}<div><strong>${esc(e.name)}</strong><span class="exercise-targets">${targets}<span class="exercise-equipment">Equipment: ${esc(capitalize(e.equipment||'other'))}</span></span>${exercisePhotoDetail(e.name)}</div></li>`;
+  const targets=muscles.length?`<span class="exercise-target-primary">Primary: ${esc(capitalize(e.primaryMuscle))}</span>${e.focus?.length?`<span>Emphasis: ${esc(e.focus.map(headLabel).join(" and ").toLowerCase())}</span>`:''}${e.secondaryMuscles.length?`<span>Secondary: ${esc(e.secondaryMuscles.map(capitalize).join(', '))}</span>`:''}`:'<span class="muted">Muscle targets not classified yet</span>';
+  const link=e.custom&&!resolveExerciseMetadata(e.name)?.exerciseId?`<button type="button" class="link-btn" data-act="opensheet" data-sheet="muscles" data-name="${esc(e.name)}">${muscles.length?'Change muscles':'Link muscles'}</button>`:'';
+  return `<li class="exercise-photo-row" data-exercise-search-item="${esc(search)}">${exerciseThumbnail(e.name)}<div><strong>${esc(e.name)}</strong><span class="exercise-targets">${targets}<span class="exercise-equipment">Equipment: ${esc(capitalize(e.equipment||'other'))}</span></span>${link}${exercisePhotoDetail(e.name)}</div></li>`;
  }).join('');
- return `${exerciseSearchBox()}<p class="muted exercise-library-intro">Browse ${entries.length} curated exercises. Search by exercise, muscle group, or equipment. Primary muscles are the main targets; secondary muscles assist the movement.</p><details class="section exercise-library" open><summary>Exercise encyclopedia · ${entries.length}</summary><ul>${rows}</ul></details>`;
+ return `${exerciseSearchBox()}<p class="muted exercise-library-intro">Browse ${entries.length} curated exercises. Search by exercise, muscle group, or equipment. Primary muscles are the main targets; secondary muscles assist the movement.</p><details class="section exercise-library" open><summary>Exercise encyclopedia, ${entries.length}</summary><ul>${rows}</ul></details>`;
 }
 function viewPlan(){
  if(S.scheduleEditing)return viewScheduleEditor();
@@ -468,14 +497,14 @@ function viewPlan(){
   const w=id?getDay(id):null,state=i===idx?"current":s.mode==="cycle"&&i<idx?"done":"";
   return `<li class="plan-step ${state} type-${esc(w?.type||'rest')}" ${i===idx?'aria-current="step"':''}><span class="plan-step__num">${s.mode==="weekly"?WEEKDAYS[i].slice(0,3):i+1}</span><span class="dot" aria-hidden="true"></span><span class="plan-step__name">${esc(id?w?.name||"Missing workout":"Rest")}</span>${i===idx?`<span class="eyebrow accent">${s.mode==="weekly"?"Today":"Next"}</span>`:state==="done"?icon('check'):""}</li>`;
  }).join("");
- return `<section class="section plan-overview" aria-label="Active schedule"><div class="plan-overview-head"><div><p class="eyebrow">Active schedule</p><h2 class="display-title">${esc(s.name)}</h2><p class="muted">${s.mode==="weekly"?"Weekly plan · follows your calendar":"Repeating sequence · "+s.days.length+" steps · not tied to weekdays"}</p></div><button class="btn small" data-act="manageschedules">Manage schedules</button></div><ol class="plan-steps">${steps}</ol>
+ return `<section class="section plan-overview" aria-label="Active schedule"><div class="plan-overview-head"><div><p class="eyebrow">Active schedule</p><h2 class="display-title">${esc(s.name)}</h2><p class="muted">${s.mode==="weekly"?"Weekly plan that follows your calendar":"Repeating sequence of "+s.days.length+" steps, not tied to weekdays"}</p></div><button class="btn small" data-act="manageschedules">Manage schedules</button></div><ol class="plan-steps">${steps}</ol>
  ${nextSlot()==null?`<p class="notice">${s.mode==="weekly"?"Today is a rest day.":"Rest is next in your sequence."} You can still log any workout from Today.</p>`:""}
  <div class="row-actions two">${s.mode==="cycle"?`<button class="btn ghost" data-act="skipscheduled">${nextSlot()==null?"Mark rest complete":"Skip "+esc(getDay(nextSlot())?.name||"step")}</button>`:""}<button class="btn" data-act="editschedule" data-id="${esc(s.id)}">Edit ${s.mode==="weekly"?"week":"sequence"}</button></div></section>`;
 }
 function viewSettings(){
  const theme=document.documentElement?.dataset?.themePreference||"system";
  return `<section class="section settings-form" aria-label="Training settings"><h2 class="eyebrow">Preferences</h2><label class="setting-row"><span>Appearance</span><select id="theme-preference" aria-label="Color theme">${['system','light','dark'].map(t=>`<option value="${t}" ${theme===t?'selected':''}>${t==='system'?'Auto':t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></label><label class="setting-row"><span>Default weight unit</span><select data-setting="unit">${['kg','lb'].map(u=>`<option ${(S.defaultUnit||DEFAULT_UNIT)===u?'selected':''}>${u}</option>`).join('')}</select></label><p class="muted setting-help">Used for new sessions. Existing sets keep their units.</p><label class="setting-row"><span>Default rest time</span><select data-setting="rest">${[...new Set([30,60,90,120,180,240,300,S.globalRestSeconds])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${S.globalRestSeconds===n?'selected':''}>${n} seconds</option>`).join('')}</select></label><label class="setting-row check-setting"><span>Show progression suggestions</span><input type="checkbox" data-act="progressiontoggle" ${S.progressionEnabled===false?'':'checked'}></label></section>
- <section class="section settings-data"><h2 class="eyebrow">Your data</h2>${backupStatus()}<p class="muted">Workouts are stored only in this browser. ${S.sessions.length} sessions · ${S.custom.length} custom workouts · ${S.body.length} body entries.</p><button class="btn" data-destination="data">${icon('download')} Data &amp; Backups →</button></section>`;
+ <section class="section settings-data"><h2 class="eyebrow">Your data</h2>${backupStatus()}<p class="muted">Workouts are stored only in this browser. ${S.sessions.length} sessions · ${S.custom.length} custom workouts · ${S.body.length} body entries.</p><button class="btn" data-destination="data">${icon('download')} Data &amp; Backups</button></section>`;
 }
 function sessionOverview(session){
  return `<ul class="session-review-list">${session.exercises.map(e=>`<li><strong>${esc(e.name)}</strong><span>${e.sets.map(x=>`${x.w} × ${x.r}`).join(' · ')} ${esc(e.unit)}</span></li>`).join('')}</ul>`;
@@ -484,7 +513,7 @@ function scheduleAdvanceHint(dayId){
  const s=activeSchedule();
  if(!s||s.mode!=="cycle"||nextSlot()!==dayId)return "Saved on this device";
  const next=s.days[(s.cursor+1)%s.days.length];
- return `Saved on this device · advances ${esc(s.name)} to ${esc(next?getDay(next)?.name||"the next step":"a rest day")}`;
+ return `Saved on this device. Advances ${esc(s.name)} to ${esc(next?getDay(next)?.name||"the next step":"a rest day")}`;
 }
 function viewSessionReview(){
  if(!sessionReview)return viewLog();
@@ -504,7 +533,7 @@ function viewSessionReview(){
 function viewSessionSummary(){
  if(!savedSummary)return viewHome();
  const meta=savedSummaryMeta||{},sets=savedSummary.exercises.reduce((n,e)=>n+e.sets.length,0);
- return `<section class="session-summary" aria-labelledby="summary-heading"><span class="summary-mark" aria-hidden="true">${icon('check')}</span><p class="eyebrow">${esc(savedSummary.dayName)} · ${esc(fmtDate(savedSummary.date))} · saved</p><h1 id="summary-heading" class="display-title">Workout complete</h1>
+ return `<section class="session-summary" aria-labelledby="summary-heading"><span class="summary-mark" aria-hidden="true">${icon('check')}</span><p class="eyebrow">${esc(savedSummary.dayName)}, ${esc(fmtDate(savedSummary.date))}, saved</p><h1 id="summary-heading" class="display-title">Workout complete</h1>
  <div class="summary-stats">${meta.elapsed?`<div><b>${timerLabel(meta.elapsed)}</b><small>duration</small></div>`:''}<div><b>${sets}</b><small>sets</small></div><div><b>${savedSummary.exercises.length}</b><small>exercises</small></div></div>
  ${meta.records?.length?`<section class="section pr-list" aria-label="New personal records"><p><span class="tag tag-pr">${meta.records.length} PR${meta.records.length===1?'':'s'}</span> New personal records</p>${meta.records.map(r=>`<div class="pr-row"><span>${esc(r.name)}</span><span><b>${r.value} ${esc(r.unit)}</b> <small class="muted">${esc(r.label)}</small></span></div>`).join('')}</section>`:''}
  ${sessionOverview(savedSummary)}${meta.next?`<p class="muted next-up">${icon('calendar')} Up next in ${esc(meta.next.schedule)}: <b>${esc(meta.next.label)}</b></p>`:''}
@@ -535,13 +564,16 @@ function viewFor(tab){
   default:return `<nav class="subnav" aria-label="Settings views"><button data-destination="more">${icon('back')} Settings</button></nav>${viewData()}`;
  }
 }
+// Muscles the user linked to their own exercises live in preferences under "muscles:<name>" keys.
+const muscleLinkKey=name=>"muscles:"+String(name||"").trim().toLowerCase().replace(/[‘’]/g,"'").replace(/\s+/g," ");
+const syncMuscleLinks=()=>setUserExerciseMuscles(Object.entries(S.exerciseDefaults||{}).filter(([key])=>key.startsWith("muscles:")).map(([key,link])=>[key.slice(8),link]));
 function render(){
-  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === (TAB_FOR[S.tab] || S.tab) ? "page" : "false"));
+  syncMuscleLinks();  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === (TAB_FOR[S.tab] || S.tab) ? "page" : "false"));
   const active = document.activeElement, key = active && active.dataset ? active.dataset.key : null;
   const mapFocus = S.tab==="progress" && active?.matches?.(".muscle-map [data-muscle]") ? {muscle:active.dataset.muscle,id:active.id} : null;
   const selStart = key && "selectionStart" in active ? active.selectionStart : null;
   // Re-rendering replaces dialog content; return focus to the same control afterwards.
-  const dialogControl = active?.closest?.(".sheet,[data-rest-overlay]") && active.dataset?.act ? `[data-act="${CSS.escape(active.dataset.act)}"]`+["type","g","i","j","kind","direction","u","seconds"].filter(k=>active.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(active.dataset[k])}"]`).join("") : null;
+  const dialogControl = active?.closest?.(".sheet,[data-rest-overlay]") && active.dataset?.act ? `[data-act="${CSS.escape(active.dataset.act)}"]`+["type","g","i","j","kind","direction","u","seconds","muscle"].filter(k=>active.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(active.dataset[k])}"]`).join("") : null;
   const app = $("#app");
   if (!S.ready) { app.innerHTML = `<div class="empty">Loading your log…</div>`; return; }
   const modal=!!(sheet||restOverlayOpen),root=document.documentElement;
@@ -580,7 +612,7 @@ document.addEventListener("keydown",e=>{
  else if(!e.shiftKey&&(document.activeElement===last||!dialog.contains(document.activeElement))){e.preventDefault();first.focus();}
 },true);
 function openSheet(next,opener){
- sheet=next;restOverlayOpen=false;
+ sheet=next;restOverlayOpen=false;S.armedDelete=null;
  sheetReturn=opener?.dataset?`[data-act="${CSS.escape(opener.dataset.act)}"]`+["sheet","g","i","j","id"].filter(k=>opener.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(opener.dataset[k])}"]`).join(""):null;
  render();
  const panel=document.querySelector(".sheet");
@@ -634,7 +666,7 @@ function resumeBar(){
  if(["home","log","review","summary"].includes(S.tab))return "";
  const id=activeWorkoutId();if(!id)return "";
  const d=getDraft(id),day=getDay(id),{done,total}=draftProgress(d);
- return `<button type="button" class="resume-bar" data-act="homecontinue" data-id="${esc(id)}" aria-label="Resume ${esc(day.name)}"><span class="live-dot" aria-hidden="true"></span><span class="resume-bar__name"><b>${esc(day.name)}</b> · ${done}/${total} sets</span><strong data-timer="workout">${timerLabel(timerTools.workoutElapsed(d.workoutTimer))}</strong><span class="resume-bar__cta">Resume</span></button>`;
+ return `<button type="button" class="resume-bar" data-act="homecontinue" data-id="${esc(id)}" aria-label="Resume ${esc(day.name)}"><span class="live-dot" aria-hidden="true"></span><span class="resume-bar__name"><b>${esc(day.name)}</b> ${done}/${total} sets</span><strong data-timer="workout">${timerLabel(timerTools.workoutElapsed(d.workoutTimer))}</strong><span class="resume-bar__cta">Resume</span></button>`;
 }
 function restBar(d){
  const rest=d.restTimer;if(!rest||restOverlayOpen)return "";
@@ -674,7 +706,7 @@ function setRows(i, prefix, name, sets, last, lo, hi, unit){
 function lastBlock(name, e, unit){
   const last = lastFor(name);
   if (!last || !name) return { last:null, html:`<p class="last workout-previous">No history yet. Start light and focus on form.</p>` };
-  return { last, html:`<p class="last workout-previous" aria-label="Previous performance"><span class="eyebrow">Last time · ${esc(fmtDate(last.date))}</span> <span>${last.sets.map(s => `${esc(s.w ?? 0)}&thinsp;×&thinsp;${esc(s.r)}`).join(" · ")} ${esc(last.unit)}</span>${last.unit !== unit ? ` <small>(placeholders converted to ${unit})</small>` : ""}</p>` };
+  return { last, html:`<p class="last workout-previous" aria-label="Previous performance"><span class="eyebrow">Last time, ${esc(fmtDate(last.date))}</span> <span>${last.sets.map(s => `${esc(s.w ?? 0)}&thinsp;×&thinsp;${esc(s.r)}`).join(" · ")} ${esc(last.unit)}</span>${last.unit !== unit ? ` <small>(placeholders converted to ${unit})</small>` : ""}</p>` };
 }
 
 function exerciseDefaultControls(e,i,group,d){
@@ -698,7 +730,7 @@ function progressionHint(e,definition,group="",i=0){
 }
 let exerciseQuery="";
 function exerciseNameSuggestions(){
- const names=[...new Set(allDays().flatMap(day=>(day.ex||[]).flatMap(e=>[e.n,...(e.alt||[])]).filter(Boolean)))].sort((a,b)=>a.localeCompare(b));
+ const names=[...new Set([...getExerciseCatalog().map(e=>e.name),...allDays().flatMap(day=>(day.ex||[]).flatMap(e=>[e.n,...(e.alt||[])]).filter(Boolean))])].sort((a,b)=>a.localeCompare(b));
  return `<datalist id="exercise-name-suggestions">${names.map(n=>`<option value="${esc(n)}"></option>`).join("")}</datalist>`;
 }
 function exerciseSearchBox(){
@@ -727,7 +759,28 @@ function applyExerciseFilter(){
 }
 function exerciseActivationInfo(name){
  const metadata=resolveExerciseMetadata(name);
- return `<details class="exercise-activation"><summary>Muscles worked</summary>${renderExerciseMusclePreview(metadata)}</details>`;
+ // An exercise the built-in list does not know can be linked to muscles by hand.
+ const link=!metadata||metadata.linked?`<button type="button" class="btn" data-act="opensheet" data-sheet="muscles" data-name="${esc(name)}">${metadata?"Change muscles":"Link muscles"}</button>`:"";
+ return `<details class="exercise-activation" ${metadata?"":"open"}><summary>Muscles worked</summary>${renderExerciseMusclePreview(metadata)}${link}</details>`;
+}
+const LINKABLE_MUSCLES=Object.keys(MUSCLE_HEADS);
+const muscleName=m=>m==="adductors"?"Inner thigh":capitalize(m);
+// One line under each editor row: what the typed name is connected to.
+function editorMuscles(name){
+ const clean=String(name||"").trim();if(!clean)return "";
+ const m=resolveExerciseMetadata(clean);
+ if(!m)return "No muscles linked yet";
+ return [muscleName(m.primaryMuscle)+(m.focus.length?" ("+m.focus.map(h=>headLabel(h).toLowerCase()).join(", ")+")":""),...m.secondaryMuscles.map(x=>muscleName(x).toLowerCase())].join(", ");
+}
+function muscleSheet(name){
+ const clean=String(name||"").trim();if(!clean)return "";
+ const meta=resolveExerciseMetadata(clean),link=S.exerciseDefaults?.[muscleLinkKey(clean)]||{};
+ if(meta&&!meta.linked)return `${sheetHead("Muscles",esc(clean))}<p class="notice">This exercise is in the built-in list, so its muscles are already connected.</p>${renderExerciseMusclePreview(meta)}<div class="sheet-actions"><button type="button" class="btn primary" data-act="closesheet">Done</button></div>`;
+ return `${sheetHead("Link muscles",esc(clean))}<p class="muted">Choose what this exercise trains, so it counts in your muscle balance, recovery and body map.</p>
+ <label class="field-label">Main muscle<select data-act="linkprimary" data-name="${esc(clean)}" data-autofocus><option value="">Not linked</option>${LINKABLE_MUSCLES.map(m=>`<option value="${m}" ${link.primaryMuscle===m?"selected":""}>${muscleName(m)}</option>`).join("")}</select></label>
+ <div class="sheet-group"><p class="eyebrow" id="link-secondary-label">Also works (up to 4)</p><div class="colors" role="group" aria-labelledby="link-secondary-label">${LINKABLE_MUSCLES.filter(m=>m!==link.primaryMuscle).map(m=>`<label class="choice"><input type="checkbox" data-act="linksecondary" data-name="${esc(clean)}" data-muscle="${m}" ${(link.secondaryMuscles||[]).includes(m)?"checked":""} ${link.primaryMuscle?"":"disabled"}>${muscleName(m)}</label>`).join("")}</div>${link.primaryMuscle?"":'<p class="muted">Pick the main muscle first.</p>'}</div>
+ ${meta?renderExerciseMusclePreview(meta):""}
+ <div class="sheet-actions"><button type="button" class="btn primary" data-act="closesheet">Done</button></div>`;
 }
 function muscleSummary(name){
  const m=resolveExerciseMetadata(name);
@@ -737,18 +790,19 @@ const workoutExpanded = new Set();
 
 /* ---------- bottom sheets ---------- */
 function sheetHead(eyebrow,title,meta=""){
- return `<header class="sheet-head"><div><p class="eyebrow">${eyebrow}</p><h2 id="sheet-title" class="display-title">${title}</h2></div>${meta?`<p class="sheet-meta">${meta}</p>`:""}</header>`;
+ return `<header class="sheet-head"><div>${eyebrow?`<p class="eyebrow">${eyebrow}</p>`:""}<h2 id="sheet-title" class="display-title">${title}</h2></div>${meta?`<p class="sheet-meta">${meta}</p>`:""}</header>`;
 }
 function swapSheet(){
  const next=nextSlot(),active=activeWorkoutId();
- return `${sheetHead("Choose a workout","Train instead")}<ul class="pick-list">${allDays().map(w=>`<li><button class="pick type-${esc(w.type)} ${w.id===next?"is-next":""}" data-act="homestart" data-id="${esc(w.id)}"><span class="stripe" aria-hidden="true"></span><span><strong>${esc(w.name)}</strong><small>${w.ex.length} exercises · ${w.ex.reduce((n,e)=>n+e.s,0)} sets${esc(lastDoneLabel(w.id))}</small></span>${w.id===active?'<span class="eyebrow accent">In progress</span>':w.id===next?'<span class="eyebrow accent">Up next</span>':""}</button></li>`).join("")}</ul>
- <p class="muted">Logging a different workout keeps your schedule where it is.</p><div class="row-actions two"><button class="btn ghost" data-act="homecreate">${icon('plus')} New workout</button><button class="btn ghost" data-destination="library">Manage workouts</button></div>`;
+ const current=active?getDay(active):null;
+ return `${sheetHead("",current?"Switch workout":"Choose a workout")}${current?`<p class="notice">${esc(current.name)} stays saved as it is. Pick it again any time to carry on.</p>`:""}<ul class="pick-list">${allDays().map(w=>`<li><button class="pick type-${esc(w.type)} ${w.id===next?"is-next":""}" data-act="homestart" data-id="${esc(w.id)}"><span class="stripe" aria-hidden="true"></span><span><strong>${esc(w.name)}</strong><small>${w.ex.length} exercises, ${w.ex.reduce((n,e)=>n+e.s,0)} sets${esc(lastDoneLabel(w.id))}</small></span>${w.id===active?'<span class="eyebrow accent">In progress</span>':w.id===next?'<span class="eyebrow accent">Up next</span>':""}</button></li>`).join("")}</ul>
+ ${activeSchedule()?'<p class="muted">Training a different workout keeps your schedule where it is.</p>':''}<div class="row-actions two"><button class="btn ghost" data-act="homecreate">${icon('plus')} New workout</button><button class="btn ghost" data-destination="library">Manage workouts</button></div>`;
 }
 function weightSheet(){
  const last=sortBody(S.body).filter(b=>num(b.weight)>0).at(-1),unit=S.bodyUnit||last?.unit||"kg";
  return `${sheetHead("Quick log","Body weight",last?`Last ${esc(last.weight)} ${esc(last.unit||DEFAULT_UNIT)} · ${esc(fmtDate(last.date))}`:"")}<div class="weight-entry"><label class="sr-only" for="bWeight">Weight</label><input type="text" inputmode="decimal" autocomplete="off" id="bWeight" data-autofocus placeholder="${unit==="kg"?"80":"175"}"><select id="bUnit" aria-label="Body weight unit">${["kg","lb"].map(u=>`<option ${u===unit?"selected":""}>${u}</option>`).join("")}</select></div>
  <div class="sheet-grid"><label class="field-label">Date<input type="date" id="bDate" value="${today()}"></label><label class="field-label">Waist cm (optional)<input type="text" inputmode="decimal" autocomplete="off" id="bWaist" placeholder="—"></label></div>
- <div class="sheet-actions"><button class="btn primary" data-act="addbody">Add entry</button></div><button class="link-btn" data-destination="body">See your trend in Progress →</button>`;
+ <div class="sheet-actions"><button class="btn primary" data-act="addbody">Add entry</button></div><button class="link-btn" data-destination="body">See your trend in Progress</button>`;
 }
 function sessionSheet(){
  const day=getDay(S.dayId),d=getDraft(S.dayId),clock=d.workoutTimer;
@@ -759,6 +813,7 @@ function sessionSheet(){
  <div class="sheet-group"><p class="eyebrow">Rest</p><div class="sheet-grid"><label class="field-label">Rest duration<select data-act="restpreset" aria-label="Rest duration">${[...new Set([30,60,90,120,180,240,300,d.restSeconds])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${d.restSeconds===n?"selected":""}>${n} seconds</option>`).join("")}</select></label><button type="button" class="btn" data-act="reststart">Start rest</button></div>
  <details class="training-rest"><summary>Rest between exercises &amp; supersets</summary>${[["betweenExercisesRest","Between exercises",120],["supersetTransitionRest","Between superset exercises",0],["supersetRoundRest","After a superset round",90]].map(([key,label,fallback])=>`<label class="field-label">${label} (seconds)<input type="number" min="0" max="600" data-f="${key}" data-key="${key}" value="${d[key]??fallback}"></label>`).join("")}<p class="muted">Pair adjacent exercises in their options. A set-specific rest overrides these defaults. Zero means no timer.</p></details></div>
  <div class="sheet-group"><label class="field-label session-date">Session date<input type="date" data-f="date" data-key="date" value="${esc(d.date)}"></label><label class="field-label" for="notes">Notes</label><textarea id="notes" data-f="notes" data-key="notes" rows="2" placeholder="Energy, sleep, a new personal best…">${esc(d.notes)}</textarea></div>
+ <div class="sheet-group"><p class="eyebrow">This workout</p><div class="row-actions two"><button type="button" class="btn" data-act="opensheet" data-sheet="swap">${icon('swap')} Switch workout</button><button type="button" class="btn danger" data-act="discardworkout">${S.armedDelete==="draft:"+day.id?"Tap again to discard":"Discard workout"}</button></div><p class="muted">Switching keeps what you logged here. Discarding removes it and cannot be undone.</p></div>
  <div class="sheet-actions"><button type="button" class="btn primary" data-act="closesheet">Done</button></div>`;
 }
 function exerciseSheet(g,i){
@@ -789,7 +844,7 @@ function setSheet(g,i,j){
 }
 function sheetMarkup(s=sheet){
  if(!s||!S.ready)return "";
- const body=s.kind==="swap"?swapSheet():s.kind==="weight"?weightSheet():s.kind==="session"&&getDay(S.dayId)?sessionSheet():s.kind==="exercise"?exerciseSheet(s.g||"",+s.i):s.kind==="set"?setSheet(s.g||"",+s.i,+s.j):"";
+ const body=s.kind==="swap"?swapSheet():s.kind==="weight"?weightSheet():s.kind==="session"&&getDay(S.dayId)?sessionSheet():s.kind==="exercise"?exerciseSheet(s.g||"",+s.i):s.kind==="set"?setSheet(s.g||"",+s.i,+s.j):s.kind==="muscles"?muscleSheet(s.name):"";
  if(!body)return "";
  return `<div class="sheet-layer" data-sheet-layer><button type="button" class="sheet-backdrop" data-act="closesheet" tabindex="-1" aria-label="Close"></button><section class="sheet sheet-${esc(s.kind)}" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><span class="sheet-grabber" aria-hidden="true"></span>${body}</section></div>`;
 }
@@ -801,7 +856,7 @@ function exerciseCard(d,e,i,isOpen,group="base"){
   const muscles=name.trim()?muscleSummary(name):"";
   const next=!isExtra&&i<d.ex.length-1?d.ex[i+1]:null;
   return `<details class="ex active-exercise focused-exercise ${allDone?"is-done":""}" data-exercise-id="${id}" ${isOpen?"open":""} data-exercise-search-item="${esc([name,...(e?[e.n,...(e.alt||[])]:[])].join(" "))}">
-   <summary class="focused-exercise-summary">${exerciseThumbnail(name)}<span class="focused-exercise-summary-title">${esc(name||"Extra exercise")}<small>${done}/${de.sets.length} sets${e?` · ${e.lo}–${e.hi} reps`:""}${superset}</small></span>${allDone?`<span class="done-badge" role="img" aria-label="All sets done">${icon('check')}</span>`:`<span class="set-count" aria-hidden="true">${done}/${de.sets.length}</span>`}</summary>
+   <summary class="focused-exercise-summary">${exerciseThumbnail(name)}<span class="focused-exercise-summary-title">${esc(name||"Extra exercise")}<small>${done}/${de.sets.length} sets${e?`, ${e.lo}–${e.hi} reps`:""}${superset}</small></span>${allDone?`<span class="done-badge" role="img" aria-label="All sets done">${icon('check')}</span>`:`<span class="set-count" aria-hidden="true">${done}/${de.sets.length}</span>`}</summary>
    <div class="focused-exercise-body">
     <div class="exercise-head">${e?`<p class="target">Target <b>${e.s} × ${e.lo}–${e.hi}</b>${muscles?` · ${esc(muscles)}`:""}</p>`:isExtra?`<input type="text" class="ex-name" list="exercise-name-suggestions" aria-label="Extra exercise name" placeholder="Exercise name" data-f="xname" data-i="${i}" data-key="xname-${i}" value="${esc(name)}">`:`<p class="target">Saved exercise · not in the current template</p>`}<button type="button" class="icon-btn" data-act="opensheet" data-sheet="exercise" data-g="${g}" data-i="${i}" aria-label="Exercise options for ${esc(name||"extra exercise")}">${icon('more')}</button></div>
     ${name.trim()?lb.html+progressionHint(de,e,g,i):""}
@@ -850,6 +905,7 @@ function viewEditor(){
       <input type="number" inputmode="numeric" min="1" max="50" aria-label="Minimum reps" data-ef="lo" data-i="${i}" data-key="ed-lo-${i}" value="${esc(e.lo)}">
       <input type="number" inputmode="numeric" min="1" max="50" aria-label="Maximum reps" data-ef="hi" data-i="${i}" data-key="ed-hi-${i}" value="${esc(e.hi)}">
       <button class="icon-btn" data-act="edrmex" data-i="${i}" aria-label="Remove exercise ${i+1}">${icon('close')}</button>
+      <p class="edrow-muscles"><span data-row-muscles>${esc(editorMuscles(e.n))}</span><button type="button" class="link-btn" data-act="opensheet" data-sheet="muscles" data-row="${i}" aria-label="Muscles for exercise ${i+1}">Muscles</button></p>
     </div>`).join("");
   return `<div class="section workout-editor">
     <h2 class="display-title">${isNew ? "New workout" : "Edit workout"}</h2>
@@ -996,6 +1052,62 @@ function progressHighlights(sessions){
  const rows=strengthHighlights(sessions,S.bodyUnit||"kg");
  return `<section class="section strength-highlights" aria-label="Recent strength highlights"><div class="section-heading"><h2>Recent strength</h2><span class="muted">est. 1RM vs previous</span></div>${rows.length?`<ul class="lift-list">${rows.map(r=>{const delta=r.previous===null?"First recorded session":Math.abs(r.latest-r.previous)<0.01?"= unchanged":(r.latest>r.previous?"▲ +":"▼ ")+(Math.round((r.latest-r.previous)*100)/100)+" "+r.unit;return `<li><button class="strength-highlight" data-act="progresslift" data-name="${esc(r.name)}"><span><strong>${esc(r.name)}</strong><small>${esc(fmtDate(r.date))} · best in range ${r.best} ${r.unit}</small></span><span class="lift-change"><b>${r.latest} ${r.unit}</b><small class="${r.previous!==null&&r.latest>r.previous+0.01?"up":r.previous!==null&&r.latest<r.previous-0.01?"down":""}">${delta}</small></span></button></li>`;}).join("")}</ul>`:'<p class="empty">Log working sets to see strength changes here.</p>'}<p class="muted">An estimate, not a tested maximum. Warm-ups and incomplete sets are excluded.</p></section>`;
 }
+// The top of Progress: what the numbers mean right now, in plain words. It looks at the last four
+// full weeks against the four before, whatever date filter is set below it.
+const tidyNumber=n=>String(Math.round(n*10)/10).replace(/\.0$/,"");
+function progressInsights(){
+ if(!S.sessions.length)return "";
+ const unit=S.bodyUnit||"kg",now=today();
+ const monday=dateOffset(now,-((new Date(now+"T12:00:00Z").getUTCDay()+6)%7));
+ const recentFrom=dateOffset(monday,-28),recentTo=dateOffset(monday,-1),beforeFrom=dateOffset(monday,-56),beforeTo=dateOffset(monday,-29);
+ const recent=analyticsSummary(S.sessions,{from:recentFrom,to:recentTo,unit,includeExercisePoints:false});
+ const before=analyticsSummary(S.sessions,{from:beforeFrom,to:beforeTo,unit,includeExercisePoints:false});
+ const schedule=activeSchedule(),planned=schedule?.mode==="weekly"?schedule.days.filter(Boolean).length:null;
+ const perWeek=recent.sessions/4,items=[];
+ // Consistency: weeks in a row with at least one session, counting this week if it already has one.
+ const weeks=new Set(S.sessions.map(s=>dateOffset(s.date,-((new Date(s.date+"T12:00:00Z").getUTCDay()+6)%7))));
+ let streak=0,cursor=weeks.has(monday)?monday:dateOffset(monday,-7);
+ while(weeks.has(cursor)){streak++;cursor=dateOffset(cursor,-7);}
+ const lastDate=S.sessions.reduce((latest,s)=>s.date>latest?s.date:latest,""),idle=Math.round((Date.parse(now+"T12:00:00Z")-Date.parse(lastDate+"T12:00:00Z"))/86400000);
+ if(idle>=5)items.push({tone:"watch",title:`Your last session was ${idle} days ago`,detail:streak?`You had trained ${streak} week${streak===1?"":"s"} in a row before that.`:"Pick a workout on Today to get going again."});
+ else if(streak>=2)items.push({tone:"good",title:`${streak} weeks in a row`,detail:planned?`You plan ${planned} sessions a week and averaged ${tidyNumber(perWeek)} lately.`:"At least one session in each of them."});
+ if(before.volume>0&&recent.volume>0){
+  const change=Math.round((recent.volume-before.volume)/before.volume*100);
+  items.push(Math.abs(change)<5?{tone:"info",title:"Training volume is steady",detail:`About ${compactNumber(recent.volume/4)} ${unit}·reps a week, the same as the four weeks before.`}
+   :{tone:change>0?"good":change<-10?"watch":"info",title:`Volume is ${change>0?"up":"down"} ${Math.abs(change)}%`,detail:`${compactNumber(recent.volume/4)} ${unit}·reps a week, against ${compactNumber(before.volume/4)} in the four weeks before.`});
+ }
+ // Strength over the last eight weeks: the lift that grew most, and one that has stopped growing.
+ const windowStart=dateOffset(monday,-56),byLift=new Map();
+ for(const s of S.sessions)if(s.date>=windowStart)for(const name of new Set((s.exercises||[]).map(e=>e.name))){
+  const best=calculateRecords([s],name,unit).estimated1RM;
+  if(best){if(!byLift.has(name))byLift.set(name,[]);byLift.get(name).push({date:s.date,createdAt:s.createdAt||0,value:best.value});}
+ }
+ let riser=null,stalled=null;
+ for(const [name,points] of byLift){
+  if(points.length<3)continue;
+  points.sort((a,b)=>a.date.localeCompare(b.date)||a.createdAt-b.createdAt);
+  // Start from the average of the first two sessions, and ignore jumps so large they mean a
+  // warm-up week or a different machine setting, not strength.
+  const first=(points[0].value+points[1].value)/2,last=points.at(-1).value,gain=first>0?(last-first)/first*100:0;
+  if(gain>=3&&first>=last*.5&&(!riser||gain>riser.gain))riser={name,gain,first,last};
+  if(points.length>=5){
+   const earlier=Math.max(...points.slice(0,-3).map(p=>p.value)),latest=Math.max(...points.slice(-3).map(p=>p.value));
+   if(latest<=earlier&&(!stalled||points.length>stalled.count))stalled={name,count:points.length,best:earlier};
+  }
+ }
+ if(riser)items.push({tone:"good",title:`${riser.name} is up ${Math.round(riser.gain)}%`,detail:`Estimated one-rep max went from ${tidyNumber(riser.first)} to ${tidyNumber(riser.last)} ${unit} in eight weeks.`,lift:riser.name});
+ const levelled=stalled&&stalled.name!==riser?.name?{tone:"watch",title:`${stalled.name} has levelled off`,detail:`No new best in your last three sessions (best ${tidyNumber(stalled.best)} ${unit}). A small change in reps or load can restart it.`,lift:stalled.name}:null;
+ // Balance: the muscles that get the least direct work each week.
+ const muscles=muscleVolumeSummary(S.sessions,{from:recentFrom,to:recentTo,unit,secondaryCredit:0.5});
+ const sets=new Map(muscles.primary.map(m=>[m.muscle,m.hardSets/4]));
+ const ranked=Object.keys(MUSCLE_HEADS).filter(m=>m!=="forearms"&&m!=="adductors").map(m=>[m,sets.get(m)||0]).sort((a,b)=>a[1]-b[1]);
+ const low=ranked.filter(([,n])=>n<4).slice(0,2),top=ranked.at(-1);
+ if(recent.sessions&&low.length&&top[1]>0)items.push({tone:"watch",title:`${capitalize(listWords(low.map(([m])=>m)))} get${low.length===1?"s":""} the least work`,detail:`${listWords(low.map(([,n])=>tidyNumber(n)))} hard set${low.length===1&&low[0][1]===1?"":"s"} a week, against ${tidyNumber(top[1])} for ${top[0]}.`,section:"progress-muscles"});
+ if(levelled)items.push(levelled);
+ const lead=recent.sessions?`${tidyNumber(perWeek)} session${perWeek===1?"":"s"} a week`:"No sessions in the last four weeks";
+ const sub=recent.sessions?`Your average over the last four full weeks${planned?`, with ${planned} planned`:""}.`:"The summary below fills in as you log workouts.";
+ return `<section class="progress-summary" aria-label="Summary of your training"><h2 class="progress-summary__lead">${lead}</h2><p class="muted">${sub}</p>${items.length?`<ul class="insights">${items.slice(0,5).map(x=>`<li class="insight is-${x.tone}"><div><strong>${esc(x.title)}</strong><span>${esc(x.detail)}</span></div>${x.lift?`<button type="button" class="btn small ghost" data-act="progresslift" data-name="${esc(x.lift)}">See lift</button>`:""}</li>`).join("")}</ul>`:""}</section>`;
+}
 function viewProgress(){
   const filter=S.analyticsFilter||{from:"",to:"",workout:"",exercise:""};
   const {filtered,summary}=cachedAnalytics(S.sessions,{...filter,unit:S.bodyUnit||"kg"});
@@ -1003,7 +1115,9 @@ function viewProgress(){
   const hardPts=summary.weekly.map(w=>({x:Date.parse(w.week+"T12:00:00Z"),y:w.hardSets}));
   const recent=summary.weekly.slice(-12);
   let peak=1;for(const w of recent)if(w.volume>peak)peak=w.volume;
-  const volumeBars=recent.length?`<div class="bar-chart" role="img" aria-label="Weekly volume for ${recent.length} week${recent.length===1?"":"s"}; latest week ${Math.round(recent.at(-1).volume)} ${esc(summary.unit)}·reps">${recent.map((w,i)=>`<span class="bar ${i===recent.length-1?"is-latest":""}" style="height:${Math.max(2,Math.round(w.volume/peak*100))}%" title="Week of ${esc(w.week)}: ${Math.round(w.volume)} ${esc(summary.unit)}·reps"></span>`).join("")}</div><div class="axis-row"><span>${esc(fmtDate(recent[0].week))}</span><span>${esc(fmtDate(recent.at(-1).week))} · <b>${compactNumber(recent.at(-1).volume)}</b></span></div>`:'<p class="empty">No training sessions match these filters.</p>';
+  const thisMonday=dateOffset(today(),-((new Date(today()+"T12:00:00Z").getUTCDay()+6)%7)),inProgress=recent.length>0&&recent.at(-1).week===thisMonday;
+  const complete=inProgress?recent.slice(0,-1):recent,average=complete.length>1?complete.reduce((sum,w)=>sum+w.volume,0)/complete.length:0;
+  const volumeBars=recent.length?`<div class="bar-chart" role="img" aria-label="Weekly volume for ${recent.length} week${recent.length===1?"":"s"}; latest week ${Math.round(recent.at(-1).volume)} ${esc(summary.unit)}·reps">${recent.map((w,i)=>`<span class="bar ${i===recent.length-1?"is-latest":""}" style="height:${Math.max(2,Math.round(w.volume/peak*100))}%" title="Week of ${esc(w.week)}: ${Math.round(w.volume)} ${esc(summary.unit)}·reps"></span>`).join("")}${average?`<span class="bar-average" style="bottom:${Math.round(average/peak*100)}%" aria-hidden="true"><i>average ${compactNumber(average)}</i></span>`:""}</div><div class="axis-row"><span>${esc(fmtDate(recent[0].week))}</span><span>${inProgress?"This week so far":esc(fmtDate(recent.at(-1).week))}, <b>${compactNumber(recent.at(-1).volume)}</b></span></div>`:'<p class="empty">No training sessions match these filters.</p>';
   const table=summary.weekly.length?`<details class="analytics-table-details"><summary>Weekly data table (exact values)</summary><div class="responsive-table" tabindex="0" role="region" aria-label="Exact weekly training analytics"><table><thead><tr><th>Week of</th><th>Volume (${summary.unit}·reps)</th><th>Hard sets</th></tr></thead><tbody>${summary.weekly.map(w=>`<tr><td>${esc(w.week)}</td><td>${w.volume}</td><td>${w.hardSets}</td></tr>`).join("")}</tbody></table></div></details>`:"";
   const analyticsHTML=`<section id="progress-training" class="section analytics-dashboard" aria-labelledby="training-analytics-heading"><div class="section-heading"><h2 id="training-analytics-heading">Training analytics</h2><span class="muted">${filter.exercise?esc(filter.exercise):"All exercises"}</span></div><div class="stats"><div class="stat"><b>${summary.sessions}</b><small>Sessions</small></div><div class="stat"><b>${summary.hardSets}</b><small>Hard sets</small></div><div class="stat"><b>${Math.round(summary.volume)}</b><small>${filter.exercise?"Exercise volume":"Volume"} (${summary.unit}·reps)</small></div></div><h3 class="eyebrow">Weekly volume</h3>${volumeBars}
    <details class="analytics-detail" data-disclosure="analytics" ${openDisclosures.has("analytics")?"open":""}><summary>Hard sets &amp; volume trends</summary>${hardPts.length?`<h4>Weekly hard sets</h4>${chartSVG(hardPts,"var(--accent-line)","hard sets")}`:""}${weekPts.length?`<h4>Weekly volume trend</h4>${chartSVG(weekPts,"var(--push)",summary.unit+"·reps")}`:""}${table}</details></section>`;
@@ -1026,21 +1140,23 @@ function viewProgress(){
       for(const row of values)contributors.push({muscle:row.muscle,name,kind,hardSets:row.hardSets,volume:row.volume});
     }
   }
-  const top=[...muscle.primary].filter(m=>m.hardSets>0).sort((a,b)=>b.hardSets-a.hardSets).slice(0,6);
+  const top=[...muscle.primary].filter(m=>m.hardSets>0).sort((a,b)=>b.hardSets-a.hardSets);
+  const weeksTrained=Math.max(1,summary.weekly.length);
+  const balanceFigure=top.length?renderMuscleFigure(head=>({kind:"heat",level:mapData.heads[head]||0}),{prefix:"balance",label:"Body figure shaded by how much each muscle was trained: most for "+top[0].muscle+(top.length>1?", least for "+top.at(-1).muscle:"")}):"";
   let most=1;for(const m of top)if(m.hardSets>most)most=m.hardSets;
   const muscleMapHTML=`<div class="muscle-map-controls"><label class="field-label">Muscle map metric <select data-muscle-map-metric><option value="hardSets" ${muscleMapMetric==="hardSets"?"selected":""}>Primary hard sets</option><option value="volume" ${muscleMapMetric==="volume"?"selected":""}>Primary volume</option></select></label></div>${renderMuscleMap(mapData,{selected:muscleMapSelected,contributors})}`;
   const muscleRows=(entries,kind)=>entries.map(entry=>`<tr><td>${esc(entry.muscle)}</td><td>${entry.hardSets}</td><td>${entry.volume}</td><td>${kind}</td></tr>`).join("");
-  const muscleHTML=`<section id="progress-muscles" class="section muscle-analytics" aria-label="Muscle balance"><div class="section-heading"><h2>Muscle balance</h2><span class="muted">primary hard sets</span></div>
-    ${top.length?`<ul class="meter-list">${top.map(m=>`<li><span>${esc(capitalize(m.muscle))}</span><span class="meter" aria-hidden="true"><span style="width:${Math.round(m.hardSets/most*100)}%"></span></span><b>${m.hardSets}</b></li>`).join("")}</ul>`:'<p class="empty">Log working sets to see which muscles you train.</p>'}
+  const muscleHTML=`<section id="progress-muscles" class="section muscle-analytics" aria-label="Muscle balance"><div class="section-heading"><h2>Muscle balance</h2><span class="muted">hard sets a week</span></div>
+    ${top.length?`<div class="balance">${balanceFigure}<ul class="meter-list">${top.map(m=>`<li><span>${esc(muscleName(m.muscle))}</span><span class="meter" aria-hidden="true"><span style="width:${Math.round(m.hardSets/most*100)}%"></span></span><b title="${m.hardSets} hard sets in this range">${tidyNumber(m.hardSets/weeksTrained)}</b></li>`).join("")}</ul></div>`:'<p class="empty">Log working sets to see which muscles you train.</p>'}
     <details class="analytics-detail" data-disclosure="muscles" ${openDisclosures.has("muscles")?"open":""}><summary>Body map &amp; details</summary>
-    <details class="analytics-explanation"><summary>How muscle estimates work</summary><p class="muted">Primary sets count once; secondary credit is shown separately at 0.5 per hard set. Warm-ups are excluded; drop sets add volume but not hard sets. Unclassified exercises appear under Unknown.</p></details>
+    <details class="analytics-explanation"><summary>How muscle estimates work</summary><p class="muted">Primary sets count once; secondary credit is shown separately at 0.5 per hard set. Warm-ups are excluded; drop sets add volume but not hard sets. Unclassified exercises appear under Unknown. The figure shades each muscle head: an exercise that emphasises a head (overhead triceps work for the long head, for example) counts in full for that head and at half for the other heads of the same muscle. That split is this app&#39;s own estimate, not a measurement. Recovery on Today is also an estimate: a muscle is given 24 hours plus 6 hours for each hard set it did, up to 72 hours, with secondary work counted at half.</p></details>
     ${muscleMapHTML}
     <div class="stats"><div class="stat"><b>${muscle.hardSets}</b><small>Total hard sets</small></div><div class="stat"><b>${muscle.unknown.hardSets}</b><small>Unclassified hard sets</small></div></div>
     <details class="analytics-breakdown"><summary>Detailed totals &amp; weekly trends</summary><div class="responsive-table"><table><caption>Muscle totals (${muscle.unit}·reps)</caption><thead><tr><th>Muscle</th><th>Hard sets</th><th>Volume</th><th>Credit</th></tr></thead><tbody>${muscleRows(muscle.primary,"Primary")}${muscleRows(muscle.secondary,"Secondary (0.5)")}${muscleRows([{...muscle.unknown,muscle:"Unknown"}],"Unclassified")}</tbody></table></div>
     <h4>Primary hard-set trend</h4>${muscle.weekly.length?chartSVG(muscle.weekly.map(w=>({x:Date.parse(w.week+"T12:00:00Z"),y:w.primary.reduce((sum,m)=>sum+m.hardSets,0)})),"var(--accent-line)","primary hard sets"):""}
     <h4>Weekly muscle training</h4>${muscle.weekly.length?muscle.weekly.map(w=>`<details><summary>Week of ${esc(w.week)}</summary><table><tbody>${muscleRows(w.primary,"Primary")}${muscleRows(w.secondary,"Secondary")}${muscleRows([{...w.unknown,muscle:"Unknown"}],"Unclassified")}</tbody></table></details>`).join(""):'<p class="empty">No muscle-volume data in this range.</p>'}</details></details>
   </section>`;
-  return `${analyticsFilterBar(filter)}${analyticsHTML}${activityOverview()}${progressHighlights(filtered)}${muscleHTML}`;
+  return `${progressInsights()}${analyticsFilterBar(filter)}${analyticsHTML}${progressHighlights(filtered)}${muscleHTML}${activityOverview()}`;
 }
 function viewLifts(){
   const filter=S.analyticsFilter||{from:"",to:"",workout:"",exercise:""};
@@ -1172,7 +1288,7 @@ $("#app").addEventListener("click",e=>{
 $("#app").addEventListener("input", e => {
   const t = e.target;
   if(t.matches("[data-exercise-search]")){exerciseQuery=t.value;applyExerciseFilter();return;}
-  if(t.dataset.ef==="n" && S.editing){S.editing.ex[+t.dataset.i].n=t.value;const row=t.closest("[data-exercise-search-item]");if(row)row.dataset.exerciseSearchItem=t.value;return;}
+  if(t.dataset.ef==="n" && S.editing){S.editing.ex[+t.dataset.i].n=t.value;const row=t.closest("[data-exercise-search-item]");if(row){row.dataset.exerciseSearchItem=t.value;const note=row.querySelector("[data-row-muscles]");if(note)note.textContent=editorMuscles(t.value);}return;}
   if(savedSessionEdit && t.dataset.historyField){savedSessionEdit[t.dataset.historyField]=t.value;return;}
   if(savedSessionEdit && t.dataset.historySet){savedSessionEdit.exercises[+t.dataset.i].sets[+t.dataset.j][t.dataset.historySet]=t.value;return;}
   if(t.hasAttribute?.("data-schedule-name") && S.scheduleEditing){S.scheduleEditing.name=t.value;return;}
@@ -1234,6 +1350,21 @@ $("#app").addEventListener("change", async e => {
   if(e.target.dataset.analytics){S.analyticsFilter={...(S.analyticsFilter||{}),[e.target.dataset.analytics]:e.target.value};render();return;}
   if(e.target.dataset.act==="progressiontoggle"){S.progressionEnabled=e.target.checked;saveDrafts();render();return;}
   if(e.target.dataset.act==="incrementunit"){const t=e.target;(t.dataset.g==="x"?getDraft(S.dayId).extra:getDraft(S.dayId).ex)[+t.dataset.i].incrementUnit=t.value;saveDrafts();return;}
+  if(e.target.dataset.act==="linkprimary"||e.target.dataset.act==="linksecondary"){
+   const t=e.target,key=muscleLinkKey(t.dataset.name),prior=S.exerciseDefaults||{},current=prior[key]||{};
+   let next=null;
+   if(t.dataset.act==="linkprimary"){if(t.value)next={primaryMuscle:t.value,secondaryMuscles:(current.secondaryMuscles||[]).filter(m=>m!==t.value)};}
+   else{
+    const chosen=new Set(current.secondaryMuscles||[]);
+    if(t.checked){if(chosen.size>=4){t.checked=false;toast("Pick up to 4 muscles.");return;}chosen.add(t.dataset.muscle);}else chosen.delete(t.dataset.muscle);
+    next={...current,secondaryMuscles:[...chosen]};
+   }
+   const all={...prior};
+   if(next){if(!next.secondaryMuscles?.length)delete next.secondaryMuscles;all[key]=next;}else delete all[key];
+   S.exerciseDefaults=all;
+   if(!await writeLocal()){S.exerciseDefaults=prior;toast("Could not save. Try again.");}
+   render();return;
+  }
   if(e.target.dataset.act==="setfailure"){const t=e.target,d=getDraft(S.dayId);(t.dataset.g==='x'?d.extra:d.ex)[+t.dataset.i].sets[+t.dataset.j].toFailure=t.checked;saveDrafts();return;}
   if(e.target.dataset.act==="supersetpair"){const t=e.target,d=getDraft(S.dayId),i=+t.dataset.i;if(t.checked&&(d.ex[i-1]?.supersetNext||d.ex[i+1]?.supersetNext)){t.checked=false;toast("An exercise can belong to one superset pair.");return;}d.ex[i].supersetNext=t.checked;saveDrafts();return;}
   if(e.target.dataset.act==="settype"){const t=e.target;const d=getDraft(S.dayId);(t.dataset.g==="x"?d.extra:d.ex)[+t.dataset.i].sets[+t.dataset.j].type=t.value;saveDrafts();return;}
@@ -1256,7 +1387,10 @@ $("#app").addEventListener("click", async e => {
   if(muscleRegion&&S.tab==="progress"){muscleMapSelected=muscleRegion.dataset.muscle;render();return;}
   const b = e.target.closest("[data-act]"); if (!b || b.tagName === "SELECT") return;
   const act = b.dataset.act;
-  if(act==="opensheet"){openSheet({kind:b.dataset.sheet,g:b.dataset.g||"",i:b.dataset.i,j:b.dataset.j},b);return;}
+  if(act==="opensheet"){
+   const name=b.dataset.name??S.editing?.ex?.[+b.dataset.row]?.n;
+   if(b.dataset.sheet==="muscles"&&!String(name||"").trim()){toast("Name the exercise first.");return;}
+   openSheet({kind:b.dataset.sheet,g:b.dataset.g||"",i:b.dataset.i,j:b.dataset.j,name},b);return;}
   if(act==="closesheet"){closeSheet();return;}
   if(act==="minimize"){if(saveStatus==="pending")void flushDrafts();navigateView("home");return;}
   if(act==="historymode"){historyMode=b.dataset.mode==="calendar"?"calendar":"list";render();return;}
@@ -1268,6 +1402,25 @@ $("#app").addEventListener("click", async e => {
    if(ex.some(e=>!e)){toast("Some starter exercises are unavailable in this program. Create your own workout instead.");return;}
    S.editing={id:uid("c"),name:preset.name,type:"other",unit:S.defaultUnit||DEFAULT_UNIT,ex:ex.map(e=>({...structuredClone(e),s:3}))};templateId=null;
    if(S.tab!=="library")navigateView("library");else{render();window.scrollTo({top:0});}return;
+  }
+  // A starter chosen from Today is saved as it is and shown for review, so a newcomer never lands in the editor.
+  if(act==="quickstarter"){
+   const preset=STARTER_WORKOUTS[b.dataset.preset];if(!preset)return;
+   let saved=S.custom.find(c=>c.name===preset.name);
+   if(!saved){
+    const definitions=allDays().flatMap(d=>d.ex),ex=preset.names.map(name=>definitions.find(e=>e.n===name));
+    if(ex.some(e=>!e)){toast("Some starter exercises are unavailable in this program. Create your own workout instead.");return;}
+    saved={id:uid("c"),name:preset.name,type:"other",unit:(S.defaultUnit||DEFAULT_UNIT)==="kg"?"kg":"lb",ex:ex.map(e=>({n:e.n,s:3,lo:e.lo,hi:e.hi,alt:[],...(e.exerciseId?{exerciseId:e.exerciseId}:{})}))};
+    try{await putCustom([...S.custom,saved]);}catch{toast("Couldn't save. Try again.");return;}
+   }
+   S.editing=null;templateId=saved.id;if(S.tab!=="library")navigateView("library");else{render();window.scrollTo({top:0});}return;
+  }
+  // Discarding is the only way out of a workout started by mistake, so it asks twice.
+  if(act==="discardworkout"){
+   const id=S.dayId,key="draft:"+id;
+   if(S.armedDelete!==key){S.armedDelete=key;render();return;}
+   delete S.drafts[id];if(timerWorkoutId===id)timerWorkoutId=null;
+   saveDrafts();S.dayId=nextDayId();navigateView("home");toast("Workout discarded");return;
   }
   if(act==="snoozebackup"){try{localStorage.setItem("gt-backup-snooze",String(Date.now()+7*86400000));render();}catch{toast("Could not save reminder preference.");}return;}
   if(act==="progresslift"){S.progressEx=b.dataset.name;if(S.tab==="lifts")render();else navigateView("lifts");return;}
@@ -1538,7 +1691,7 @@ async function addBody(){
   catch { toast("Couldn't save. Try again."); }
 }
 
-const DATA_SCHEMA = {"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Gym Tracker app data","description":"Version 4 backup with flexible schedules. Default workouts remain in ppl-default-workouts.json. IDs are unique per collection; schedules must reference available workouts, include a training day, and weekly plans have seven days.","type":"object","properties":{"app":{"const":"ppl-tracker"},"version":{"const":4},"exportedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"sessions":{"type":"array","items":{"$ref":"#/$defs/session"}},"body":{"type":"array","items":{"$ref":"#/$defs/body"}},"custom":{"type":"array","items":{"$ref":"#/$defs/custom"}},"drafts":{"type":"object","propertyNames":{"$ref":"#/$defs/id"},"additionalProperties":{"$ref":"#/$defs/draft"}},"preferences":{"$ref":"#/$defs/preferences"},"schedules":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/schedule"}},"calendarEvents":{"type":"array","items":{"$ref":"#/$defs/calendarEvent"}}},"required":["app","version","exportedAt","sessions","body","custom","drafts","preferences","schedules"],"additionalProperties":false,"$defs":{"id":{"type":"string","pattern":"^(?!(?:__proto__|constructor|prototype)$)[A-Za-z0-9_\\-.~:@+]{1,190}$"},"unit":{"type":"string","enum":["kg","lb"]},"date":{"type":"string","format":"date"},"set":{"type":"object","properties":{"w":{"type":"number","minimum":0},"r":{"type":"integer","minimum":1},"id":{"$ref":"#/$defs/id"},"type":{"type":"string","enum":["working","warmup","drop","reverse-drop"]},"completed":{"type":"boolean"},"completedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"rir":{"anyOf":[{"type":"integer","minimum":0,"maximum":10},{"type":"null"}]},"restSeconds":{"type":"integer","minimum":0,"maximum":3600},"toFailure":{"type":"boolean"}},"required":["w","r"],"additionalProperties":false},"exercise":{"type":"object","properties":{"name":{"type":"string","minLength":1},"unit":{"type":"string","enum":["kg","lb"]},"sets":{"type":"array","items":{"$ref":"#/$defs/set"},"minItems":1},"exerciseId":{"$ref":"#/$defs/id"},"supersetNext":{"type":"boolean"}},"required":["name","unit","sets"],"additionalProperties":false},"session":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"dayId":{"$ref":"#/$defs/id"},"dayName":{"type":"string"},"type":{"type":"string","enum":["pull","push","legs","other"]},"date":{"type":"string","format":"date"},"notes":{"type":"string"},"exercises":{"type":"array","items":{"$ref":"#/$defs/exercise"},"minItems":1},"createdAt":{"type":"integer","minimum":0},"betweenExercisesRest":{"type":"integer","minimum":0,"maximum":600},"supersetTransitionRest":{"type":"integer","minimum":0,"maximum":600},"supersetRoundRest":{"type":"integer","minimum":0,"maximum":600}},"required":["id","dayId","dayName","type","date","notes","exercises","createdAt"],"additionalProperties":false},"body":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"date":{"type":"string","format":"date"},"weight":{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}]},"waist":{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}]},"unit":{"type":"string","enum":["kg","lb"]},"createdAt":{"type":"integer","minimum":0}},"required":["id","date","weight","waist","unit","createdAt"],"additionalProperties":false},"customExercise":{"type":"object","properties":{"n":{"type":"string","minLength":1},"s":{"type":"integer","minimum":1,"maximum":30},"lo":{"type":"integer","minimum":1,"maximum":100},"hi":{"type":"integer","minimum":1,"maximum":100},"alt":{"type":"array","items":{"type":"string"}},"exerciseId":{"$ref":"#/$defs/id"}},"required":["n","s","lo","hi","alt"],"additionalProperties":false},"custom":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"name":{"type":"string","minLength":1},"type":{"type":"string","enum":["pull","push","legs","other"]},"unit":{"type":"string","enum":["kg","lb"]},"ex":{"type":"array","items":{"$ref":"#/$defs/customExercise"},"minItems":1}},"required":["id","name","type","unit","ex"],"additionalProperties":false},"draftValue":{"anyOf":[{"type":"string"},{"type":"number"}]},"draftSet":{"type":"object","properties":{"w":{"$ref":"#/$defs/draftValue"},"r":{"$ref":"#/$defs/draftValue"},"id":{"type":"string"},"type":{"type":"string","enum":["working","warmup","drop","reverse-drop"]},"completed":{"type":"boolean"},"completedAt":{"type":"string","format":"date-time"},"rir":{"anyOf":[{"type":"integer","minimum":0,"maximum":10},{"type":"null"}]},"restSeconds":{"type":"integer","minimum":0,"maximum":3600},"toFailure":{"type":"boolean"}},"required":["w","r"],"additionalProperties":false},"draftExercise":{"type":"object","properties":{"name":{"type":"string"},"unit":{"type":"string","enum":["kg","lb"]},"sets":{"type":"array","items":{"$ref":"#/$defs/draftSet"},"minItems":1},"exerciseId":{"type":"string"},"restSeconds":{"type":"integer","minimum":15,"maximum":600},"loadIncrement":{"anyOf":[{"type":"number","exclusiveMinimum":0,"maximum":100},{"type":"string"},{"type":"null"}]},"incrementUnit":{"type":"string","enum":["kg","lb"]},"supersetNext":{"type":"boolean"}},"required":["name","unit","sets"],"additionalProperties":false},"draft":{"type":"object","properties":{"sig":{"type":"string"},"date":{"type":"string","format":"date"},"notes":{"type":"string"},"ex":{"type":"array","items":{"$ref":"#/$defs/draftExercise"},"minItems":1},"extra":{"type":"array","items":{"$ref":"#/$defs/draftExercise"}},"startedAt":{"type":"number","minimum":0},"restSeconds":{"type":"integer","minimum":15,"maximum":600},"recoveryWarning":{"type":"boolean"},"restTimer":{"anyOf":[{"type":"null"},{"type":"object","properties":{"durationSeconds":{"type":"integer","minimum":0,"maximum":3600},"deadline":{"type":"number"},"pausedRemainingMs":{"anyOf":[{"type":"number","minimum":0},{"type":"null"}]}},"required":["durationSeconds","deadline","pausedRemainingMs"],"additionalProperties":false}]},"workoutTimer":{"type":"object","properties":{"state":{"type":"string","enum":["idle","running","paused","stopped"]},"elapsedMs":{"type":"number","minimum":0},"startedAt":{"anyOf":[{"type":"null"},{"type":"number","minimum":0}]}},"required":["state","elapsedMs","startedAt"],"additionalProperties":false},"betweenExercisesRest":{"type":"integer","minimum":0,"maximum":600},"supersetTransitionRest":{"type":"integer","minimum":0,"maximum":600},"supersetRoundRest":{"type":"integer","minimum":0,"maximum":600}},"required":["sig","date","notes","ex","extra"],"additionalProperties":false},"preferences":{"type":"object","properties":{"bodyUnit":{"type":"string","enum":["kg","lb"]},"selectedWorkoutId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"progressExercise":{"anyOf":[{"type":"string"},{"type":"null"}]},"activeScheduleId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"exerciseDefaults":{"type":"object","propertyNames":{"type":"string","minLength":1,"maxLength":300,"pattern":"^(?!(__proto__|constructor|prototype)$).+$"},"additionalProperties":{"type":"object","properties":{"restSeconds":{"type":"integer","minimum":15,"maximum":600},"loadIncrement":{"type":"number","exclusiveMinimum":0,"maximum":100},"incrementUnit":{"type":"string","enum":["kg","lb"]}},"additionalProperties":false}},"progressionEnabled":{"type":"boolean"},"globalRestSeconds":{"type":"integer","minimum":15,"maximum":600},"defaultUnit":{"$ref":"#/$defs/unit"}},"required":["bodyUnit","selectedWorkoutId","progressExercise","activeScheduleId"],"additionalProperties":false},"schedule":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"name":{"type":"string","minLength":1,"maxLength":80},"mode":{"type":"string","enum":["cycle","weekly"]},"days":{"type":"array","minItems":1,"maxItems":28,"items":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]}},"cursor":{"type":"integer","minimum":0}},"required":["id","name","mode","days","cursor"],"additionalProperties":false},"calendarEvent":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"date":{"$ref":"#/$defs/date"},"type":{"type":"string","enum":["planned","rest","skipped","completed"]},"workoutId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"sessionId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"}},"required":["id","date","type","updatedAt"],"additionalProperties":false}}};
+const DATA_SCHEMA = {"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Gym Tracker app data","description":"Version 4 backup with flexible schedules. Default workouts remain in ppl-default-workouts.json. IDs are unique per collection; schedules must reference available workouts, include a training day, and weekly plans have seven days.","type":"object","properties":{"app":{"const":"ppl-tracker"},"version":{"const":4},"exportedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"sessions":{"type":"array","items":{"$ref":"#/$defs/session"}},"body":{"type":"array","items":{"$ref":"#/$defs/body"}},"custom":{"type":"array","items":{"$ref":"#/$defs/custom"}},"drafts":{"type":"object","propertyNames":{"$ref":"#/$defs/id"},"additionalProperties":{"$ref":"#/$defs/draft"}},"preferences":{"$ref":"#/$defs/preferences"},"schedules":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/schedule"}},"calendarEvents":{"type":"array","items":{"$ref":"#/$defs/calendarEvent"}}},"required":["app","version","exportedAt","sessions","body","custom","drafts","preferences","schedules"],"additionalProperties":false,"$defs":{"id":{"type":"string","pattern":"^(?!(?:__proto__|constructor|prototype)$)[A-Za-z0-9_\\-.~:@+]{1,190}$"},"unit":{"type":"string","enum":["kg","lb"]},"date":{"type":"string","format":"date"},"set":{"type":"object","properties":{"w":{"type":"number","minimum":0},"r":{"type":"integer","minimum":1},"id":{"$ref":"#/$defs/id"},"type":{"type":"string","enum":["working","warmup","drop","reverse-drop"]},"completed":{"type":"boolean"},"completedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"rir":{"anyOf":[{"type":"integer","minimum":0,"maximum":10},{"type":"null"}]},"restSeconds":{"type":"integer","minimum":0,"maximum":3600},"toFailure":{"type":"boolean"}},"required":["w","r"],"additionalProperties":false},"exercise":{"type":"object","properties":{"name":{"type":"string","minLength":1},"unit":{"type":"string","enum":["kg","lb"]},"sets":{"type":"array","items":{"$ref":"#/$defs/set"},"minItems":1},"exerciseId":{"$ref":"#/$defs/id"},"supersetNext":{"type":"boolean"}},"required":["name","unit","sets"],"additionalProperties":false},"session":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"dayId":{"$ref":"#/$defs/id"},"dayName":{"type":"string"},"type":{"type":"string","enum":["pull","push","legs","other"]},"date":{"type":"string","format":"date"},"notes":{"type":"string"},"exercises":{"type":"array","items":{"$ref":"#/$defs/exercise"},"minItems":1},"createdAt":{"type":"integer","minimum":0},"betweenExercisesRest":{"type":"integer","minimum":0,"maximum":600},"supersetTransitionRest":{"type":"integer","minimum":0,"maximum":600},"supersetRoundRest":{"type":"integer","minimum":0,"maximum":600}},"required":["id","dayId","dayName","type","date","notes","exercises","createdAt"],"additionalProperties":false},"body":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"date":{"type":"string","format":"date"},"weight":{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}]},"waist":{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}]},"unit":{"type":"string","enum":["kg","lb"]},"createdAt":{"type":"integer","minimum":0}},"required":["id","date","weight","waist","unit","createdAt"],"additionalProperties":false},"customExercise":{"type":"object","properties":{"n":{"type":"string","minLength":1},"s":{"type":"integer","minimum":1,"maximum":30},"lo":{"type":"integer","minimum":1,"maximum":100},"hi":{"type":"integer","minimum":1,"maximum":100},"alt":{"type":"array","items":{"type":"string"}},"exerciseId":{"$ref":"#/$defs/id"}},"required":["n","s","lo","hi","alt"],"additionalProperties":false},"custom":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"name":{"type":"string","minLength":1},"type":{"type":"string","enum":["pull","push","legs","other"]},"unit":{"type":"string","enum":["kg","lb"]},"ex":{"type":"array","items":{"$ref":"#/$defs/customExercise"},"minItems":1}},"required":["id","name","type","unit","ex"],"additionalProperties":false},"draftValue":{"anyOf":[{"type":"string"},{"type":"number"}]},"draftSet":{"type":"object","properties":{"w":{"$ref":"#/$defs/draftValue"},"r":{"$ref":"#/$defs/draftValue"},"id":{"type":"string"},"type":{"type":"string","enum":["working","warmup","drop","reverse-drop"]},"completed":{"type":"boolean"},"completedAt":{"type":"string","format":"date-time"},"rir":{"anyOf":[{"type":"integer","minimum":0,"maximum":10},{"type":"null"}]},"restSeconds":{"type":"integer","minimum":0,"maximum":3600},"toFailure":{"type":"boolean"}},"required":["w","r"],"additionalProperties":false},"draftExercise":{"type":"object","properties":{"name":{"type":"string"},"unit":{"type":"string","enum":["kg","lb"]},"sets":{"type":"array","items":{"$ref":"#/$defs/draftSet"},"minItems":1},"exerciseId":{"type":"string"},"restSeconds":{"type":"integer","minimum":15,"maximum":600},"loadIncrement":{"anyOf":[{"type":"number","exclusiveMinimum":0,"maximum":100},{"type":"string"},{"type":"null"}]},"incrementUnit":{"type":"string","enum":["kg","lb"]},"supersetNext":{"type":"boolean"}},"required":["name","unit","sets"],"additionalProperties":false},"draft":{"type":"object","properties":{"sig":{"type":"string"},"date":{"type":"string","format":"date"},"notes":{"type":"string"},"ex":{"type":"array","items":{"$ref":"#/$defs/draftExercise"},"minItems":1},"extra":{"type":"array","items":{"$ref":"#/$defs/draftExercise"}},"startedAt":{"type":"number","minimum":0},"restSeconds":{"type":"integer","minimum":15,"maximum":600},"recoveryWarning":{"type":"boolean"},"restTimer":{"anyOf":[{"type":"null"},{"type":"object","properties":{"durationSeconds":{"type":"integer","minimum":0,"maximum":3600},"deadline":{"type":"number"},"pausedRemainingMs":{"anyOf":[{"type":"number","minimum":0},{"type":"null"}]}},"required":["durationSeconds","deadline","pausedRemainingMs"],"additionalProperties":false}]},"workoutTimer":{"type":"object","properties":{"state":{"type":"string","enum":["idle","running","paused","stopped"]},"elapsedMs":{"type":"number","minimum":0},"startedAt":{"anyOf":[{"type":"null"},{"type":"number","minimum":0}]}},"required":["state","elapsedMs","startedAt"],"additionalProperties":false},"betweenExercisesRest":{"type":"integer","minimum":0,"maximum":600},"supersetTransitionRest":{"type":"integer","minimum":0,"maximum":600},"supersetRoundRest":{"type":"integer","minimum":0,"maximum":600}},"required":["sig","date","notes","ex","extra"],"additionalProperties":false},"preferences":{"type":"object","properties":{"bodyUnit":{"type":"string","enum":["kg","lb"]},"selectedWorkoutId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"progressExercise":{"anyOf":[{"type":"string"},{"type":"null"}]},"activeScheduleId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"exerciseDefaults":{"type":"object","propertyNames":{"type":"string","minLength":1,"maxLength":300,"pattern":"^(?!(__proto__|constructor|prototype)$).+$"},"additionalProperties":{"type":"object","properties":{"restSeconds":{"type":"integer","minimum":15,"maximum":600},"loadIncrement":{"type":"number","exclusiveMinimum":0,"maximum":100},"incrementUnit":{"type":"string","enum":["kg","lb"]},"primaryMuscle":{"type":"string","enum":["chest","back","shoulders","biceps","triceps","forearms","quadriceps","hamstrings","glutes","calves","core","adductors"]},"secondaryMuscles":{"type":"array","items":{"type":"string","enum":["chest","back","shoulders","biceps","triceps","forearms","quadriceps","hamstrings","glutes","calves","core","adductors"]},"maxItems":4}},"additionalProperties":false}},"progressionEnabled":{"type":"boolean"},"globalRestSeconds":{"type":"integer","minimum":15,"maximum":600},"defaultUnit":{"$ref":"#/$defs/unit"}},"required":["bodyUnit","selectedWorkoutId","progressExercise","activeScheduleId"],"additionalProperties":false},"schedule":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"name":{"type":"string","minLength":1,"maxLength":80},"mode":{"type":"string","enum":["cycle","weekly"]},"days":{"type":"array","minItems":1,"maxItems":28,"items":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]}},"cursor":{"type":"integer","minimum":0}},"required":["id","name","mode","days","cursor"],"additionalProperties":false},"calendarEvent":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"date":{"$ref":"#/$defs/date"},"type":{"type":"string","enum":["planned","rest","skipped","completed"]},"workoutId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"sessionId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"}},"required":["id","date","type","updatedAt"],"additionalProperties":false}}};
 function validDataDate(date){
   return typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(Date.parse(date+"T12:00:00Z")) && new Date(date+"T12:00:00Z").toISOString().slice(0,10) === date;
 }

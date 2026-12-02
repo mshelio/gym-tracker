@@ -1,0 +1,12 @@
+﻿Body muscle artwork in js/anatomy-paths.js
+
+Source: https://github.com/lilbuda/muscle-graph (MIT), commit 7d8e246de2bff33b3e4fff050d3d7692427d18c6
+Files used: src/anatomy/bodyFront.ts, src/anatomy/bodyBack.ts, src/anatomy/outlines.ts (male model),
+and the head-splitting geometry from src/advanced-geometry.ts.
+
+muscle-graph adapted the path data from https://github.com/soroojshehryar/react-muscle-highlighter (MIT);
+see THIRD_PARTY_NOTICES.md. That artwork also appears in
+https://github.com/HichamELBSI/react-native-body-highlighter (MIT, Copyright (c) 2022 ELABBASSI Hicham).
+
+Changes made for Gym Tracker: path coordinates are unchanged. Regions were renamed to this app's
+muscle-head ids, and the clip shapes that split one drawn muscle into heads were precomputed.

@@ -75,3 +75,53 @@
 .muscle-map__activation--primary,:root[data-theme="dark"] .muscle-map__activation--primary{fill:var(--heat)}
 .muscle-map__activation--secondary,:root[data-theme="dark"] .muscle-map__activation--secondary{fill:color-mix(in srgb,var(--heat) 45%,var(--surface-2))}
 .muscle-map__activation--inactive,:root[data-theme="dark"] .muscle-map__activation--inactive{fill:var(--surface-2)}
+
+/* ---------- head-level figure (muscle-graph artwork, 724 x 1448 units per view) ----------
+   Strokes are in artwork units, so they are about twenty times the old values. */
+.muscle-map__view svg{max-width:300px}
+.muscle-map__outline{fill:var(--surface);stroke:var(--line-strong);stroke-width:3;pointer-events:none}
+.muscle-map__anatomy-base,:root[data-theme="dark"] .muscle-map__anatomy-base{fill:color-mix(in srgb,var(--muted) 26%,var(--surface));stroke:var(--surface);stroke-width:2;pointer-events:none}
+.muscle-map__region,:root[data-theme="dark"] .muscle-map__region{fill:color-mix(in srgb,var(--heat) calc(var(--muscle-intensity)*100%),var(--surface-2));stroke:var(--surface);stroke-width:3;stroke-linejoin:round;transition:fill .25s,stroke .12s}
+.muscle-map__head{pointer-events:none}
+.muscle-map__region:hover,.muscle-map__region.is-selected{stroke:var(--ink);stroke-width:5;filter:none}
+.muscle-map__region:focus-visible,:root[data-theme="dark"] .muscle-map__region:focus-visible{stroke:var(--focus);stroke-width:9;filter:none;outline:none}
+:root[data-theme="dark"] .muscle-map__region.is-selected{stroke:var(--ink);filter:none}
+.muscle-map__head.is-selected,.muscle-map__head:hover{stroke:var(--surface);stroke-width:3}
+.muscle-map__activation,:root[data-theme="dark"] .muscle-map__activation{stroke:var(--surface);stroke-width:3;stroke-linejoin:round}
+.muscle-map__activation--secondary,:root[data-theme="dark"] .muscle-map__activation--secondary{fill:color-mix(in srgb,var(--heat) 45%,var(--surface-2))}
+.muscle-map__view{background:none;padding:0}
+.muscle-map__exercise-figures svg{width:46%;max-width:150px}
+.muscle-map__details{border:0;border-top:2px solid var(--ink);border-radius:0;padding:12px 0 0}
+.muscle-map__heads-title{margin:14px 0 6px;font-size:13px;color:var(--muted)}
+.muscle-map__heads{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.muscle-map__heads li{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px}
+.muscle-map__heads b{text-align:right;font-variant-numeric:tabular-nums}
+.muscle-map__meter{height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.muscle-map__meter span{display:block;height:100%;border-radius:4px;background:var(--heat)}
+@media(forced-colors:active){
+ .muscle-map__outline{fill:Canvas;stroke:CanvasText}
+ .muscle-map__region,.muscle-map__activation{stroke-width:3}
+ .muscle-map__region.is-selected,.muscle-map__region:focus-visible{stroke-width:9}
+}
+
+/* Today: the figure sits straight on the page beside one sentence about it. */
+.today-muscles{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:18px;align-items:center;padding:4px 2px}
+.today-muscles .muscle-map__exercise-figures{gap:2px;justify-content:flex-start}
+.today-muscles .muscle-map__exercise-figures svg{width:50%;max-width:none}
+.today-muscles__text{display:flex;flex-direction:column;gap:6px;min-width:0}
+.today-muscles__text h2{font-size:18px;font-weight:700}
+.today-muscles__text p{font-size:15px}
+.today-muscles__key{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}
+.today-muscles__key li{display:inline-flex;align-items:center;gap:6px}
+.today-muscles__key li::before{content:"";width:12px;height:12px;border-radius:4px;background:var(--heat)}
+.today-muscles__key .is-today::before{background:none;border:2px solid var(--heat)}
+.today-muscles__key .is-recovering::before{background:linear-gradient(90deg,var(--recover),color-mix(in srgb,var(--recover) 15%,var(--surface-2)));width:28px}
+.today-muscles__warn{color:var(--push-text);font-weight:600}
+/* Recovering muscles are red and fade toward the resting grey as --level falls from 1 to 0. */
+.muscle-map{--recover:var(--push)}
+.today-muscles{--recover:var(--push)}
+.muscle-map__activation--recovering,:root[data-theme="dark"] .muscle-map__activation--recovering{fill:color-mix(in srgb,var(--recover) calc(15% + var(--level,1)*85%),var(--surface-2))}
+.muscle-map__activation--heat,:root[data-theme="dark"] .muscle-map__activation--heat{fill:color-mix(in srgb,var(--heat) calc(var(--level,0)*100%),var(--surface-2))}
+.muscle-map__activation.is-target,:root[data-theme="dark"] .muscle-map__activation.is-target{stroke:var(--heat);stroke-width:9}
+@media(forced-colors:active){.muscle-map__activation--recovering{fill:Mark}.muscle-map__activation.is-target{stroke:Highlight}}
+@media(max-width:340px){.today-muscles{grid-template-columns:minmax(0,112px) minmax(0,1fr);gap:12px}}

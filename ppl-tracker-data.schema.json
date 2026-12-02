@@ -725,6 +725,44 @@
                   "kg",
                   "lb"
                 ]
+              },
+              "primaryMuscle": {
+                "type": "string",
+                "enum": [
+                  "chest",
+                  "back",
+                  "shoulders",
+                  "biceps",
+                  "triceps",
+                  "forearms",
+                  "quadriceps",
+                  "hamstrings",
+                  "glutes",
+                  "calves",
+                  "core",
+                  "adductors"
+                ]
+              },
+              "secondaryMuscles": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "chest",
+                    "back",
+                    "shoulders",
+                    "biceps",
+                    "triceps",
+                    "forearms",
+                    "quadriceps",
+                    "hamstrings",
+                    "glutes",
+                    "calves",
+                    "core",
+                    "adductors"
+                  ]
+                },
+                "maxItems": 4
               }
             },
             "additionalProperties": false
