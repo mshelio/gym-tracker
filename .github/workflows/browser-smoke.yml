@@ -6,7 +6,8 @@ on:
 jobs:
   browser:
     name: Playwright ${{ matrix.project }}
-    runs-on: ubuntu-latest
+    # Playwright 1.56 installs system packages only on Ubuntu releases it knows.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -60,7 +61,8 @@ jobs:
     name: Production GitHub Pages smoke
     needs: browser
     if: ${{ always() && needs.browser.result == 'success' }}
-    runs-on: ubuntu-latest
+    # Playwright 1.56 installs system packages only on Ubuntu releases it knows.
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4

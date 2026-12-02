@@ -15,7 +15,8 @@ permissions:
 jobs:
   pages:
     if: github.event_name != 'deployment_status' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'github-pages')
-    runs-on: ubuntu-latest
+    # Playwright 1.56 installs system packages only on Ubuntu releases it knows.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
