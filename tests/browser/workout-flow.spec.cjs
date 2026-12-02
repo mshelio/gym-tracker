@@ -24,11 +24,13 @@ test('resuming a draft after its workout template changes preserves the original
  await expect(page.locator('.session-toolbar')).toBeVisible();
  await expect(page.locator('.focused-exercise')).toHaveCount(5);
  await expect(page.getByRole('spinbutton',{name:'Incline barbell press set 1 reps',exact:true})).toHaveValue('8');
- await expect(page.locator('.workout-layout')).toContainText('Your saved draft may be from an earlier program. Export a backup before editing.');
+ await expect(page.locator('.workout-layout')).toContainText('Your saved draft is from an earlier version of this workout.');
  await expect(page.locator('[data-save-status]')).toHaveAttribute('data-state','saved');
  await page.getByRole('button',{name:'Update to current template',exact:true}).click();
  await expect(page.locator('.focused-exercise')).toHaveCount(6);
  await expect(page.locator('.workout-layout')).not.toContainText('earlier version of this workout');
+ // The template's new first exercise opens first; move on to the kept one.
+ await page.getByRole('button',{name:'Next · Incline barbell press',exact:true}).click();
  await expect(page.getByRole('spinbutton',{name:'Incline barbell press set 1 reps',exact:true})).toHaveValue('8');
  await expect(page.locator('.workout-layout')).toContainText('Standing overhead press');
  await expect(page.locator('.session-progress')).toContainText('0 / 18 sets done');
@@ -37,11 +39,12 @@ test('resuming a draft after its workout template changes preserves the original
   return new Promise(ok=>{const r=db.transaction('snapshots').objectStore('snapshots').get('primary');r.onsuccess=()=>ok(r.result)});
  });
  expect(snapshot.drafts.pushB.ex).toHaveLength(6);
- expect(snapshot.drafts.pushB.ex[0].sets[0].r).toBe('8');
+ expect(snapshot.drafts.pushB.ex.find(e=>e.name==='Incline barbell press').sets[0].r).toBe('8');
  expect(snapshot.drafts.pushB.notes).toBe('Keep this in-progress session');
  await page.getByRole('button',{name:'Minimize workout',exact:true}).click();
  await expect(page.locator('nav.tabs')).toBeVisible();
- await expect(page.locator('.today-workout.is-active')).toContainText('0 / 15');
+ // The updated template has 18 sets, so Today shows the new total.
+ await expect(page.locator('.today-workout.is-active')).toContainText('0 / 18');
 });
 
 test('browsing does not start a timer; explicit pause, resume, stop and reset survive reload', { tag: ['@mobile-webkit','@cross-engine'] },async({page})=>{

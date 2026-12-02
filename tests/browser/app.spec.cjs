@@ -716,8 +716,12 @@ test('exercise search filters default workouts without modifying saved drafts',a
  await page.goto('/gym-tracker/');await enterSession(page);await page.getByRole('spinbutton',{name:/Barbell row set 1 reps/}).fill('9');await library(page);await page.locator('.subnav [data-destination="exercises"]').click();await openDetails(page,'.exercise-library');
  const search=page.getByRole('searchbox',{name:'Search exercises'});
  await search.fill('Lat pulldown');
- await expect(page.locator('[data-exercise-search-count]')).toContainText('1 of');
- await expect(page.locator('.exercise-library li:visible')).toHaveCount(1);
+ // Grip variations also contain "lat pulldown", so check the count matches the visible rows.
+ await expect(page.locator('[data-exercise-search-count]')).toContainText(/^\d+ of \d+ exercises shown$/);
+ const shown=Number((await page.locator('[data-exercise-search-count]').innerText()).split(' ')[0]);
+ expect(shown).toBeLessThan(10);
+ await expect(page.locator('.exercise-library li:visible')).toHaveCount(shown);
+ await expect(page.locator('.exercise-library li:visible').filter({has:page.getByText('Lat pulldown',{exact:true})})).not.toHaveCount(0);
  await search.fill('unmatched exercise xyz');
  await expect(page.getByText('No matching exercises.')).toBeVisible();
  await page.getByRole('button',{name:'Clear search'}).click();

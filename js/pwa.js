@@ -22,7 +22,7 @@ window.addEventListener('offline',connectivity);
 connectivity();
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
  let applying=false;
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(applying)location.reload();});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(applying){applying=false;location.reload();}});
  navigator.serviceWorker.register('./sw.js',{scope:'./'}).then(reg=>{
   const offer=()=>{if(!reg.waiting||!navigator.serviceWorker.controller)return;
    message('App update ready. Finish logging and check that your draft is saved before updating.',()=>{
@@ -30,7 +30,15 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
     if(document.querySelector('[data-save-status][data-state="pending"],[data-save-status][data-state="error"],[data-save-status][data-state="conflict"]')){
      message('Save or export your current draft before updating.');return;
     }
-    applying=true;reg.waiting.postMessage({type:'SKIP_WAITING'});
+    applying=true;
+    const worker=reg.waiting;
+    message('Updating…');
+    // iOS home-screen apps do not always fire controllerchange, so also reload
+    // when the new worker activates, and after a short wait as a last resort.
+    const reloadOnce=()=>{if(applying){applying=false;location.reload();}};
+    worker.addEventListener('statechange',()=>{if(worker.state==='activated')reloadOnce();});
+    setTimeout(reloadOnce,4000);
+    worker.postMessage({type:'SKIP_WAITING'});
    });
   };
   offer();

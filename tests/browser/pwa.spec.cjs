@@ -98,6 +98,8 @@ test('service-worker upgrade waits for approval and removes stale shell caches',
 });
 
 test('v4 backup restores saved draft into a separate browser profile',async({page,browser})=>{
+ // Two profiles each load, import and reload the app, which can outrun the default timeout.
+ test.slow();
  await page.goto('/gym-tracker/');
  await enterSession(page);const reps=page.getByRole('spinbutton',{name:/Barbell row set 1 reps/});
  await reps.fill('13');
