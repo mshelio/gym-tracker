@@ -153,6 +153,8 @@ function countUp(el,duration,delay){
  const text=el.textContent.trim();
  // Group separators: "," in English, a (narrow) no-break space in French.
  if(!/^\d[\d,  ]*$/.test(text))return;
+ // Where the comma is the decimal mark (French), "91,1" is not a whole number to count up to.
+ if(text.includes(',')&&(1.5).toLocaleString(intlLocale()).includes(','))return;
  const target=Number(text.replace(/\D/g,''));
  if(!target)return;
  const grouped=/\D/.test(text),start=performance.now()+delay;

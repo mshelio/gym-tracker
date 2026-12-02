@@ -1074,6 +1074,8 @@ html[data-input=pointer] .pk-option:focus-visible{box-shadow:none}
 [dir=rtl] .insight{padding:14px 18px 14px 0}
 [dir=rtl] .i-flip,[dir=rtl] .dir-icon,[dir=rtl] .pk-nav svg{transform:scaleX(-1)}
 .dir-icon{display:inline-block}
+/* Numbers with a sign or a tilde (~45, +1, ▲ +3.5 kg) keep left-to-right order inside Arabic text. */
+[dir=rtl] b,[dir=rtl] .hero-thumbs .more,[dir=rtl] .lift-change small,[dir=rtl] .lift-value .delta{unicode-bidi:plaintext}
 [dir=rtl] .chart,[dir=rtl] .muscle-map__diagrams,[dir=rtl] .muscle-figure,[dir=rtl] .activity-grid,[dir=rtl] .bar-chart{direction:ltr}
 /* Arabic letters join; tracking pulls them apart. Instrument Sans has no Arabic glyphs, so the
    font stack falls back to Noto Sans Arabic (loaded on demand) or the system's Arabic face. */
