@@ -16,10 +16,11 @@ assert.match(readme,/IndexedDB/);
 assert.match(readme,/version 4 app-data template/);
 assert.match(readme,/Calendar/);
 const changelog=fs.readFileSync(path.join(root,'CHANGELOG.md'),'utf8');
-assert.match(changelog,/v1\.3\.0 release candidate/);
+// The README and changelog must name the same current release.
+const current=(changelog.match(/^## \[(v\d+\.\d+\.\d+)\]/m)||[])[1];
+assert(current,'changelog must start with a released version section');
+assert(readme.includes('current release is **'+current+'**'),'README must name the current release '+current);
 assert.match(changelog,/v1\.2\.0/);
-assert.match(changelog,/v1\.3\.0 has not been tagged or published/);
-assert.match(readme,/v1\.3\.0 remains unreleased/);
 const draft=fs.readFileSync(path.join(root,'docs/releases/v1.3.0-draft.md'),'utf8');
 assert.match(draft,/NOT tagged or published/);
 assert.match(draft,/backup exports remain \*\*version 4\*\*/);

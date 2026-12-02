@@ -1,6 +1,30 @@
 # Changelog
 
-## [Unreleased] — v1.3.0 release candidate
+## [v1.4.0] — 2026-12-02
+
+A mobile-first redesign around Today, Plan and Progress, plus much richer set logging. Backups stay version 4, and v1–v4 backups still import. Release notes: [v1.4.0](https://github.com/mshelio/gym-tracker/releases/tag/v1.4.0).
+
+### Added
+- Supersets of two to four exercises, saved in the workout. Each round runs in order, then rests, with a round counter.
+- Drop sets with your own percentage (10–40%) and one to three drops, saved per exercise; reverse drops. Drops count toward volume, not hard sets.
+- Timed holds and distance sets (seconds with a tap-to-start timer, or meters), kept out of 1RM and volume maths. Stored as an optional exercise `measure`; the amount stays in `r`.
+- PR attempts: the weight that beats your best, a 50/70/85% warm-up ramp, a safety checklist, at least four minutes' rest before the attempt, and a celebration that shows your old best. Stored as an optional set `prAttempt`.
+- Swap a workout with a rest day, for this week from Today or permanently in the schedule editor. This week's swaps are saved as calendar events.
+- Check for updates in Settings, with the installed version shown.
+- A footer with the app mark, contact links and copyright; the repository is MIT licensed.
+- A new app icon: a chalk tally of sets struck through by a barbell.
+
+### Changed
+- The "Chalk" visual system in light and dark, with custom dropdowns, date picker and suggestion lists.
+- The Settings button toggles back to the screen you opened it from.
+
+### Fixed
+- Updates now install reliably on iPhone home-screen apps. The new service worker fetches the app shell fresh instead of from the HTTP cache, and the page reloads when the new worker activates even if `controllerchange` never fires.
+- Browser CI runs again. Jobs had failed since late November because Playwright 1.56 could not install on the new `ubuntu-latest`; they now run in Playwright's container image. Two WebKit tests avoid a Playwright WebKit crash on repeated reloads.
+
+## [v1.3.0 – v1.4.0] — development notes
+
+Detailed notes collected while v1.3.0, v1.3.1 and v1.4.0 were built. v1.3.0 was released on 2026-10-15 and v1.3.1 on 2026-10-16.
 
 ### Changed
 - Consolidated Home and Train into Today with explicit Start/Resume and a dedicated workout session.
@@ -50,7 +74,7 @@
 - Local IndexedDB atomic saves, version 4 JSON backup import/export, and offline service-worker operation without account or cloud sync.
 
 ### Release gate
-- v1.3.0 has not been tagged or published. Complete regression, cross-browser, keyboard/touch, responsive, Pages deployment, and installed/offline PWA verification at the final commit before authorization.
+- Released as v1.3.0 (2026-10-15), v1.3.1 (2026-10-16) and v1.4.0 (2026-12-02), each after regression, cross-browser and Pages verification.
 
 ## [v1.2.0] — released
 
