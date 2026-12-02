@@ -18,7 +18,18 @@ The app has three tabs, each answering one question.
 - **Plan**: how do I train? Your schedule, your workouts and the exercise encyclopedia (over 200 exercises grouped by muscle, with photos).
 - **Progress**: how am I doing? A summary in plain words, lift charts and personal records, a muscle map with recovery estimates, history as a list or a **Calendar**, and body weight.
 
-Settings, behind the gear in the header, holds appearance (auto, light or dark), the default weight unit, the default rest time, progression suggestions, update checks and Data & Backups.
+Settings, behind the gear in the header, holds appearance (auto, light or dark), the language (English, Français or العربية, with Arabic laid out right to left), the default weight unit, the default rest time, progression suggestions, update checks and Data & Backups.
+
+## The first time you open it
+
+A new user gets a short welcome before anything else:
+
+1. **Choose your language**: English, Français or العربية. The screen translates as soon as you tap one.
+2. **Kilograms or pounds** for your lifts and body weight.
+3. **A starting plan**: full body three days a week, upper and lower four days a week, Push / Pull / Legs, or set it up yourself. The plan starts on the day you set it up, so Today opens on a workout. You can also restore a backup here if you're moving from another phone.
+4. **A one-minute tour** of Today, Plan, Progress and backups, which you can skip.
+
+Every choice can be changed later, and the tour can be replayed from **Settings → Help → Take the tour**. If you already have workouts in the app, you never see the welcome.
 
 ## Training features
 
