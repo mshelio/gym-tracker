@@ -1,5 +1,5 @@
 const {test,expect}=require('@playwright/test');
-const {enterSession,library,startTemplate,openNested,closeSheet,logSet}=require('./flow-helpers.cjs');
+const {enterSession,library,startTemplate,openNested,closeSheet,logSet,reloadPage}=require('./flow-helpers.cjs');
 const elapsed=page=>page.locator('[data-timer="workout"]');
 const rest=page=>page.locator('[data-timer="rest"]');
 const sessionOptions=async page=>{await page.getByRole('button',{name:'Session options',exact:true}).click();return page.getByRole('dialog');};
@@ -48,8 +48,6 @@ test('resuming a draft after its workout template changes preserves the original
 });
 
 test('browsing does not start a timer; explicit pause, resume, stop and reset survive reload', { tag: ['@mobile-webkit','@cross-engine'] },async({page})=>{
- // Three reloads plus timer waits outrun the 20-second mobile WebKit budget.
- test.slow();
  // Only control wall time: workout clocks use Date.now(), while real browser
  // timers keep reload/service-worker lifecycle independent of fake animation frames.
  let now=Date.now();await page.clock.setFixedTime(now);
@@ -64,11 +62,11 @@ test('browsing does not start a timer; explicit pause, resume, stop and reset su
  await page.getByRole('button',{name:'Pause workout',exact:true}).click();
  await page.waitForTimeout(500);const paused=await elapsed(page).textContent();
  await advance(60000);await expect(elapsed(page)).toHaveText(paused);
- await page.reload();await expect(page.locator('.today-workout [data-clock-state]')).toHaveText('Paused');await expect(elapsed(page)).toHaveText(paused);
+ await reloadPage(page);await expect(page.locator('.today-workout [data-clock-state]')).toHaveText('Paused');await expect(elapsed(page)).toHaveText(paused);
  await enterSession(page);await advance(5000);await expect(elapsed(page)).not.toHaveText(paused);
  let options=await sessionOptions(page);await options.getByRole('button',{name:'Stop timer',exact:true}).click();await closeSheet(page);await page.waitForTimeout(500);
  const stopped=await elapsed(page).textContent();await advance(60000);await expect(elapsed(page)).toHaveText(stopped);
- await page.reload();await expect(page.locator('.today-workout [data-clock-state]')).toHaveText('Stopped');await expect(elapsed(page)).toHaveText(stopped);
+ await reloadPage(page);await expect(page.locator('.today-workout [data-clock-state]')).toHaveText('Stopped');await expect(elapsed(page)).toHaveText(stopped);
  await enterSession(page);options=await sessionOptions(page);await options.getByRole('button',{name:'Reset timer',exact:true}).click();await closeSheet(page);await page.waitForTimeout(500);
  await expect(elapsed(page)).toHaveText('00:00');
  await expect(page.getByRole('spinbutton',{name:'Barbell row set 1 reps',exact:true})).toHaveValue('8');

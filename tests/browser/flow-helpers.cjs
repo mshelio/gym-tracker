@@ -71,4 +71,12 @@ async function closeSheet(page){
  await page.locator('.sheet [data-act="closesheet"]').click();
  await expect(page.locator('.sheet')).toHaveCount(0);
 }
-module.exports={enterSession,leaveSession,library,startTemplate,saveSession,logSet,openDetails,openNested,openExerciseOptions,openSetOptions,closeSheet};
+// Playwright's WebKit build crashes ("Page crashed") on the second page.reload()
+// after history.pushState, even on a bare JSON page; loading the same URL again
+// does not. The app keeps nothing in history.state across loads, so this is an
+// equivalent reload for these tests.
+async function reloadPage(page){
+ if(page.context().browser()?.browserType().name()==='webkit')return page.goto(page.url());
+ return page.reload();
+}
+module.exports={enterSession,leaveSession,library,startTemplate,saveSession,logSet,openDetails,openNested,openExerciseOptions,openSetOptions,closeSheet,reloadPage};
