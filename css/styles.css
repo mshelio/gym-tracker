@@ -1033,11 +1033,6 @@ html[data-input=pointer] .pk-option:focus-visible{box-shadow:none}
 .btn .tally{width:22px;height:20px}
 .btn .tally path{stroke-width:3.6}
 
-.tour-invite{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 14px;margin:0 0 20px;padding:4px 0 20px;border-bottom:1px solid var(--line)}
-.tour-invite>.tally{grid-row:span 1;width:46px;height:41px;color:var(--accent-text)}
-.tour-invite h2{margin:0 0 2px;font:650 19px/1.2 var(--display);font-stretch:88%;letter-spacing:-.01em}
-.tour-invite p{margin:0;max-width:46ch;color:var(--muted);font-size:14px;line-height:1.45}
-.tour-invite .row-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 
 #tour-layer{position:fixed;inset:0;z-index:1000}
 .tour-scrim{position:absolute;inset:0}
@@ -1081,3 +1076,40 @@ html[data-input=pointer] .pk-option:focus-visible{box-shadow:none}
    font stack falls back to Noto Sans Arabic (loaded on demand) or the system's Arabic face. */
 :root:lang(ar) body,:root:lang(ar) body *{letter-spacing:normal!important}
 :root:lang(ar) body{line-height:1.6}
+
+/* First run: language, setup, then the tour. One column, start-aligned so Arabic mirrors cleanly. */
+.welcoming,.welcoming body{overflow:hidden}
+.welcoming .wrap{visibility:hidden}
+.welcoming .toast{z-index:1200;bottom:calc(96px + var(--safe-b))}
+#welcome{position:fixed;inset:0;z-index:1100;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);color:var(--ink)}
+.welcome-inner{min-height:100%;max-width:560px;margin:0 auto;padding:calc(18px + var(--safe-t)) 20px 0;display:flex;flex-direction:column}
+.welcome-top{display:flex;align-items:center;gap:12px;min-height:var(--tap)}
+.welcome-strokes{display:flex;gap:7px;padding-inline:3px}
+.welcome-strokes span{width:3.5px;height:22px;border-radius:3px;background:var(--line-strong);transform:rotate(10deg);transition:background .3s}
+.welcome-strokes span.is-lit{background:var(--accent-line)}
+.welcome-count{margin:0;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.welcome-skip{margin-inline-start:auto;min-height:var(--tap);padding:0 4px;background:none;border:0;color:var(--muted);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.welcome-body{flex:1;padding:clamp(28px,9vh,88px) 0 48px}
+#welcome h1{margin:0 0 14px;max-width:13ch;font:700 clamp(40px,11vw,60px)/.96 var(--display);font-stretch:80%;letter-spacing:-.02em}
+#welcome h1:focus{outline:none}
+:root[lang=ar] #welcome h1{line-height:1.28;letter-spacing:0;font-size:clamp(34px,9.5vw,52px)}
+.welcome-lead{margin:0;max-width:40ch;color:var(--muted);font-size:16px;line-height:1.5}
+.welcome-note{margin:22px 0 0;color:var(--muted);font-size:14px}
+.welcome-langs{display:grid;justify-items:start;gap:2px;margin-top:clamp(20px,5vh,40px)}
+.welcome-lang{display:inline-grid;gap:0;padding:4px 2px 2px;background:none;border:0;border-radius:8px;color:var(--muted);font:700 clamp(42px,12.5vw,72px)/1.08 var(--display);font-stretch:80%;letter-spacing:-.02em;text-align:start;cursor:pointer;transition:color .2s}
+.welcome-lang[lang=ar]{font-size:clamp(38px,11vw,64px);line-height:1.3;letter-spacing:0}
+.welcome-lang:hover,.welcome-lang.is-on{color:var(--ink)}
+.welcome-lang svg{width:100%;height:12px;margin-top:-4px;overflow:visible}
+.welcome-lang path{fill:none;stroke:var(--accent-line);stroke-width:5;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke-dasharray:420;stroke-dashoffset:420;opacity:0;transition:stroke-dashoffset .45s cubic-bezier(.2,.7,.2,1)}
+.welcome-lang.is-on path{stroke-dashoffset:0;opacity:1}
+.welcome-picks{display:grid;gap:10px;margin-top:24px}
+.welcome-pick{background:var(--surface)}
+.welcome-pick.is-on{border-color:var(--accent-line);box-shadow:inset 0 0 0 1px var(--accent-line);background:var(--accent-soft)}
+.badge.badge-quiet{background:transparent;border:1.5px dashed var(--line-strong);color:var(--muted)}
+.welcome-restore{margin-top:18px}
+.step-3 .welcome-body>.tally{width:104px;height:92px;margin-bottom:22px;color:var(--accent-text)}
+.welcome-actions{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 0 calc(16px + var(--safe-b));background:linear-gradient(to bottom,transparent,var(--bg) 26%)}
+.welcome-actions .btn{white-space:nowrap}
+.welcome-actions .btn.primary{flex:0 1 240px}
+.welcome-actions .btn.primary .tally{color:currentColor}
+@media (prefers-reduced-motion:reduce){.welcome-lang path,.welcome-strokes span,.welcome-lang{transition:none}}

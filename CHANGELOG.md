@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- A first-run welcome for new users: choose a language, pick kilograms or pounds, and choose a starting plan (full body three days a week, upper and lower four days a week, Push / Pull / Legs, or set it up yourself). The plan starts on the day it is set up. Anyone who already has workouts never sees it.
+- A five-step tour of Today, Plan, Progress and backups, offered at the end of the welcome and replayable from Settings → Help.
 - French and Arabic, alongside English. Settings → Language offers Auto (follows the browser), English, Français and العربية. The choice is stored on the device like the colour theme and is not part of backups.
 - Arabic is laid out right to left. Directional icons mirror; charts, the muscle map and numbers keep their left-to-right geometry and Latin digits. Arabic text falls back to Noto Sans Arabic or the system's Arabic font.
 - Dates and numbers follow the chosen language through `Intl`. Exercise and workout names stay as they are.

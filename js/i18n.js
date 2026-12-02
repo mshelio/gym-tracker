@@ -8,6 +8,8 @@ const PREFS=['auto','en','fr','ar'];
 const SUPPORTED=['en','fr','ar'];
 // English needs a table only for words that change with a count.
 const TABLES={en:{
+ // "Back" alone is the muscle group, so the button that goes back a step has its own key.
+ "Back a step":"Back",
  "<b>{n}</b> sessions, Monday to Sunday":{"one":"<b>{n}</b> session, Monday to Sunday","other":"<b>{n}</b> sessions, Monday to Sunday"},
  "about {n} days":{"one":"about {n} day","other":"about {n} days"},
  "about {n} hours":{"one":"about {n} hour","other":"about {n} hours"},

@@ -124,6 +124,7 @@ async function initStore(){
   const draftsChanged=JSON.stringify(S.drafts)!==draftsBefore;
   if((migratedClocks.length||draftsChanged)&&!await writeLocal())setSaveStatus("error");
   render();
+  maybeWelcome();
   requestPersistentStorage();
 }
 async function persist(field, value){
@@ -542,7 +543,7 @@ function viewHome(){
  const weeklyCount=S.sessions.filter(x=>x.date>=thisWeekStart&&x.date<=today()).length;
  const lastTile=last?`<button class="tile today-last" data-act="opensession" data-id="${esc(last.id)}"><span class="eyebrow">${t("Last session")}</span><strong class="tile-title">${esc(last.dayName)}</strong><span class="muted">${t("{date}, {n} sets",{date:esc(fmtDate(last.date)),n:last.exercises.reduce((n,e)=>n+e.sets.length,0)})}</span><span class="tile-action">${t("View session")}</span></button>`
   :`<div class="tile today-last"><span class="eyebrow">${t("Last session")}</span><p class="muted">${t("Your first completed workout will appear here.")}</p></div>`;
- return `<section class="today-dashboard" aria-label="${t("Today dashboard")}">${tourInvite()}${weekOverview(week,weeklyCount)}${todayHero(active,day)}${day||S.sessions.length?todayMuscles(day):""}
+ return `<section class="today-dashboard" aria-label="${t("Today dashboard")}">${weekOverview(week,weeklyCount)}${todayHero(active,day)}${day||S.sessions.length?todayMuscles(day):""}
  <div class="home-metrics"><button class="tile" data-act="homebody"><span class="eyebrow">${t("Body weight")}</span><strong class="metric-value">${body?esc(body.weight)+' <small>'+esc(body.unit||DEFAULT_UNIT)+'</small>':'—'}</strong><span class="muted">${body?esc(fmtDate(body.date)):t("No entries yet")}</span><span class="tile-action">${t("+ Log weight")}</span></button>${lastTile}</div>${backupReminder()}</section>`;
 }
 const STARTER_WORKOUTS={
@@ -550,6 +551,16 @@ const STARTER_WORKOUTS={
  upper:{name:"Upper Body",description:"Upper/lower split · chest, back, shoulders and arms",names:["Dumbbell bench press","Lat pulldown","Seated cable row","Lateral raise","EZ-bar curl","Triceps pushdown"]},
  lower:{name:"Lower Body",description:"Upper/lower split · legs, hips and core",names:["Back squat","Romanian deadlift","Leg extension","Lying leg curl","Standing calf raise","Cable crunch"]}
 };
+// Saves a starter as a workout of its own, once. Returns it, or null after telling the user why not.
+async function saveStarter(key,name){
+ const preset=STARTER_WORKOUTS[key];if(!preset)return null;
+ const existing=S.custom.find(c=>c.name===preset.name||(name&&c.name===name));if(existing)return existing;
+ const definitions=allDays().flatMap(d=>d.ex),ex=preset.names.map(n=>definitions.find(e=>e.n===n));
+ if(ex.some(e=>!e)){toast(t("Some starter exercises are unavailable in this program. Create your own workout instead."));return null;}
+ const saved={id:uid("c"),name:name||preset.name,type:"other",unit:(S.defaultUnit||DEFAULT_UNIT)==="kg"?"kg":"lb",ex:ex.map(e=>({n:e.n,s:3,lo:e.lo,hi:e.hi,alt:[],...(e.exerciseId?{exerciseId:e.exerciseId}:{})}))};
+ try{await putCustom([...S.custom,saved]);}catch{toast(t("Couldn't save. Try again."));return null;}
+ return saved;
+}
 function starterChoices(){
  const describe=(id,p)=>id==="full"?t("One balanced session · squat, push, pull and core"):id==="upper"?t("Upper/lower split · chest, back, shoulders and arms"):id==="lower"?t("Upper/lower split · legs, hips and core"):p.description;return `<section class="starter-choices" aria-label="${t("Starter workout choices")}"><h2 class="eyebrow">${t("Add from starters")}</h2><div class="chip-row">${Object.entries(STARTER_WORKOUTS).map(([id,p])=>`<button class="chip-btn" data-act="reviewstarter" data-preset="${id}" title="${esc(describe(id,p))}">${icon('plus')} ${esc(p.name)}</button>`).join("")}</div><p class="muted">${t("Starters open in the editor so you can review them before saving. Combine saved workouts into a schedule under Schedule.")}</p></section>`;
 }
@@ -1490,10 +1501,6 @@ const TALLY_STROKES=["M7 5L6 27","M14 4.5L13.4 27.5","M21 5L20.6 27","M28 4.8L27
 function tallyMark(lit,fresh=-1){
  return `<svg class="tally" viewBox="0 0 36 32" aria-hidden="true">${TALLY_STROKES.map((d,k)=>`<path d="${d}" pathLength="1" class="${k<lit?"is-lit":""}${k===fresh?" is-fresh":""}"/>`).join("")}</svg>`;
 }
-function tourInvite(){
- if(tourStep>=0||S.sessions.length||tourSeen())return "";
- return `<section class="tour-invite" aria-labelledby="tour-invite-title">${tallyMark(5)}<div><h2 id="tour-invite-title">${t("New here?")}</h2><p>${t("A one-minute tour shows where to start a workout, plan your week and see your progress.")}</p></div><div class="row-actions"><button type="button" class="btn primary small" data-act="tourstart">${t("Show me around")}</button><button type="button" class="btn ghost small" data-act="tourdismiss">${t("Not now")}</button></div></section>`;
-}
 // var, not let: views read tourStep and may render before this line runs.
 var tourStep=-1,tourReturnFocus=null,tourPlaceTimer=0;
 function tourTarget(){
@@ -1539,7 +1546,7 @@ function showTourStep(i,{forward=true}={}){
  <section class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-body" tabindex="-1">
   <div class="tour-meta">${tallyMark(i+1,forward?i:-1)}<span class="tour-count">${t("{step} of {total}",{step:i+1,total:TOUR.length})}</span><button type="button" class="tour-skip" data-tour="skip">${t("Skip tour")}</button></div>
   <h2 id="tour-title">${esc(step.title)}</h2><p id="tour-body">${esc(step.body)}</p>
-  <div class="tour-actions">${i?`<button type="button" class="btn ghost" data-tour="back">${t("Back")}</button>`:"<span></span>"}<button type="button" class="btn primary" data-tour="next">${last?t("Start training"):t("Next: {label}",{label:esc(TOUR[i+1].label)})}</button></div>
+  <div class="tour-actions">${i?`<button type="button" class="btn ghost" data-tour="back">${t("Back a step")}</button>`:"<span></span>"}<button type="button" class="btn primary" data-tour="next">${last?t("Start training"):t("Next: {label}",{label:esc(TOUR[i+1].label)})}</button></div>
  </section>`;
  const el=tourTarget();
  if(el){const y=el.getBoundingClientRect().top+scrollY-(matchMedia("(min-width: 760px)").matches?120:88);window.scrollTo({top:Math.max(0,y)});}
@@ -1563,7 +1570,98 @@ function endTour(how){
   (document.querySelector('.today-workout .btn.primary')||document.querySelector('.today-workout button')||document.querySelector('nav.tabs button'))?.focus();
  }else{render();(tourReturnFocus?.isConnected?tourReturnFocus:document.querySelector(".settings-launch"))?.focus();}
 }
-document.addEventListener("click",event=>{
+// First run: pick a language, answer two setup questions, then take the tour or go straight in.
+const WELCOME_KEY="gt-welcome-v1",WELCOME_LANGS=[["en","English"],["fr","Français"],["ar","العربية"]];
+var welcomeStep=-1,welcomeChoice={unit:null,start:"full"};
+function welcomeSeen(){try{return !!localStorage.getItem(WELCOME_KEY)||tourSeen();}catch{return true;}}
+function maybeWelcome(){if(typeof document.getElementById==="function"&&welcomeStep<0&&S.ready&&!welcomeSeen()&&!welcomeHasData())showWelcome(0);}
+// Anything the person has already made or chosen means they are not new, and setup must not replace it.
+function welcomeHasData(){return !!(S.sessions.length||S.custom.length||S.body.length||S.activeScheduleId||Object.keys(S.drafts||{}).length);}
+function welcomeStarts(){
+ return [["full",t("Full body"),t("One workout, 3 days a week. 5 basic exercises, about 40 minutes."),"FB","accent"],
+  ["upperlower",t("Upper and lower"),t("Two workouts you alternate, 4 days a week."),"UL","pull"],
+  ...(S.schedules.some(s=>s.id==="starter-ppl")?[["ppl",t("Push / Pull / Legs"),t("A repeating plan of 6 workouts, for 3 or more days a week"),"PPL","push"]]:[]),
+  ["self",t("I'll set it up myself"),t("Start with an empty plan and build your own workouts."),"+","none"]];
+}
+function welcomeMarkup(){
+ const i=welcomeStep,count=`<p class="welcome-count">${t("{n} of {total}",{n:i+1,total:3})}</p>`;
+ const strokes=`<div class="welcome-strokes" aria-hidden="true">${[0,1,2].map(k=>`<span class="${k<=i?"is-lit":""}"></span>`).join("")}</div>`;
+ const top=i<3?`<div class="welcome-top">${strokes}${count}<button type="button" class="welcome-skip" data-welcome="skip">${t("Skip setup")}</button></div>`:"";
+ const pick=(attr,value,on,inner)=>`<button type="button" class="pick welcome-pick${on?" is-on":""}" data-welcome-${attr}="${value}" aria-pressed="${on}">${inner}</button>`;
+ let body="";
+ if(i===0)body=`<h1 id="welcome-title" tabindex="-1">${t("Choose your language")}</h1>
+  <div class="welcome-langs">${WELCOME_LANGS.map(([code,name])=>`<button type="button" class="welcome-lang${lang()===code?" is-on":""}" data-welcome-lang="${code}" lang="${code}" dir="${code==="ar"?"rtl":"ltr"}" aria-pressed="${lang()===code}"><span>${name}</span><svg viewBox="0 0 120 10" preserveAspectRatio="none" aria-hidden="true"><path d="M2 6.5C30 3.5 70 3 118 5.5" pathLength="1"/></svg></button>`).join("")}</div>
+  <p class="welcome-note">${t("You can change this later in Settings.")}</p>`;
+ else if(i===1)body=`<h1 id="welcome-title" tabindex="-1">${t("How do you weigh your lifts?")}</h1>
+  <p class="welcome-lead">${t("Your sets and body weight use this unit. You can switch any exercise later.")}</p>
+  <div class="welcome-picks">${[["kg",t("Kilograms"),"kg"],["lb",t("Pounds"),"lb"]].map(([v,label,short])=>pick("unit",v,welcomeChoice.unit===v,`<span class="badge badge-accent">${short}</span><span><strong>${label}</strong></span>`)).join("")}</div>`;
+ else if(i===2)body=`<h1 id="welcome-title" tabindex="-1">${t("How do you want to start?")}</h1>
+  <p class="welcome-lead">${t("Pick a plan to follow. Every workout and day can be changed later in Plan.")}</p>
+  <div class="welcome-picks">${welcomeStarts().map(([v,label,desc,badge,tone])=>pick("start",v,welcomeChoice.start===v,`<span class="badge ${tone==="none"?"badge-quiet":"badge-"+tone}">${badge}</span><span><strong>${label}</strong><small>${desc}</small></span>`)).join("")}</div>
+  <button type="button" class="link-btn welcome-restore" data-welcome="restore">${t("Moving from another phone? Restore a backup")}</button>`;
+ else body=`${tallyMark(5,4)}<h1 id="welcome-title" tabindex="-1">${t("You're set")}</h1>
+  <p class="welcome-lead">${t("Take a one-minute look around: where to start a workout, plan your week and see your progress.")}</p>`;
+ const actions=i<3?`${i?`<button type="button" class="btn ghost" data-welcome="back">${t("Back a step")}</button>`:"<span></span>"}<button type="button" class="btn primary" data-welcome="next">${t("Continue")}</button>`
+  :`<button type="button" class="btn ghost" data-welcome="notour">${t("Skip the tour")}</button><button type="button" class="btn primary" data-welcome="tour">${tallyMark(5)} ${t("Show me around")}</button>`;
+ return `<div class="welcome-inner step-${i}">${top}<div class="welcome-body">${body}</div><div class="welcome-actions">${actions}</div></div>`;
+}
+function showWelcome(i){
+ welcomeStep=i;
+ if(i===1&&!welcomeChoice.unit)welcomeChoice.unit=S.defaultUnit||(/^en-(US|LR|MM)$/i.test(navigator.language||"")?"lb":"kg");
+ let layer=document.getElementById("welcome");
+ if(!layer){layer=document.createElement("section");layer.id="welcome";layer.setAttribute("role","dialog");layer.setAttribute("aria-modal","true");layer.setAttribute("aria-labelledby","welcome-title");document.body.append(layer);document.documentElement.classList.add("welcoming");}
+ layer.innerHTML=welcomeMarkup();layer.scrollTop=0;
+ layer.querySelector("#welcome-title")?.focus({preventScroll:true});
+}
+// Saves the unit and the chosen starting plan. A weekly plan keeps rest days predictable for a beginner.
+async function applyWelcome(){
+ const unit=welcomeChoice.unit==="lb"?"lb":"kg";S.defaultUnit=unit;S.bodyUnit=unit;
+ if(!await writeLocal()){toast(t("Could not save preference. Try again."));return false;}
+ const start=welcomeChoice.start;
+ try{
+  if(start==="ppl")await saveScheduleList(S.schedules,"starter-ppl");
+  else if(start==="full"||start==="upperlower"){
+   const a=await saveStarter(start==="full"?"full":"upper",start==="full"?t("Full body"):t("Upper body"));if(!a)return false;
+   const b=start==="full"?null:await saveStarter("lower",t("Lower body"));if(start!=="full"&&!b)return false;
+   const plan=start==="full"?{id:"welcome-full",name:t("Full body, 3 days a week"),days:[a.id,null,a.id,null,a.id,null,null]}
+    :{id:"welcome-upperlower",name:t("Upper and lower, 4 days a week"),days:[a.id,b.id,null,a.id,b.id,null,null]};
+   // The pattern starts on the day they set up, so a newcomer's first screen is a workout, not a rest day.
+   const shift=(new Date().getDay()+6)%7,days=plan.days.map((_,k)=>plan.days[(k-shift+7)%7]);
+   await saveScheduleList([...S.schedules.filter(s=>s.id!==plan.id),{...plan,days,mode:"weekly",cursor:0}],plan.id);
+  }
+ }catch(err){toast(err.message);return false;}
+ return true;
+}
+function closeWelcome(){
+ try{localStorage.setItem(WELCOME_KEY,"done");}catch{/* Private mode: the flow simply shows again next time. */}
+ welcomeStep=-1;document.getElementById("welcome")?.remove();document.documentElement.classList.remove("welcoming");
+ if(S.tab!=="home")navigateView("home");else render();window.scrollTo({top:0});
+}
+document.addEventListener("click",async event=>{
+ const b=event.target.closest?.("#welcome button");if(!b||welcomeStep<0)return;
+ if(b.dataset.welcomeLang){setLanguage(b.dataset.welcomeLang);return;}
+ if(b.dataset.welcomeUnit){welcomeChoice.unit=b.dataset.welcomeUnit;showWelcome(1);document.querySelector(`[data-welcome-unit="${welcomeChoice.unit}"]`)?.focus();return;}
+ if(b.dataset.welcomeStart){welcomeChoice.start=b.dataset.welcomeStart;showWelcome(2);document.querySelector(`[data-welcome-start="${welcomeChoice.start}"]`)?.focus();return;}
+ const act=b.dataset.welcome;
+ if(act==="back")showWelcome(welcomeStep-1);
+ else if(act==="next"){
+  // A failed save keeps them on this step with the reason on screen.
+  if(welcomeStep===2){b.disabled=true;const saved=await applyWelcome();b.disabled=false;if(!saved)return;}
+  showWelcome(welcomeStep+1);
+ }
+ else if(act==="skip"){markTour("dismissed");closeWelcome();}
+ else if(act==="restore"){markTour("dismissed");closeWelcome();navigateView("data");}
+ else if(act==="notour"){markTour("dismissed");closeWelcome();toast(t("You can take the tour any time from Settings."));}
+ else if(act==="tour"){closeWelcome();startTour();}
+});
+document.addEventListener("keydown",event=>{
+ if(welcomeStep<0||event.key!=="Tab")return;
+ const items=[...document.querySelectorAll("#welcome button:not([disabled])")];if(!items.length)return;
+ const first=items[0],last=items.at(-1);
+ if(event.shiftKey&&(document.activeElement===first||!items.includes(document.activeElement))){event.preventDefault();last.focus();}
+ else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+});
+onLanguageChange(()=>{if(welcomeStep>=0){showWelcome(welcomeStep);document.querySelector(`[data-welcome-lang="${lang()}"]`)?.focus();}});document.addEventListener("click",event=>{
  const b=event.target.closest?.("#tour-layer [data-tour]");if(!b)return;
  const act=b.dataset.tour;
  if(act==="skip")endTour("skipped");
@@ -1770,14 +1868,7 @@ $("#app").addEventListener("click", async e => {
   }
   // A starter chosen from Today is saved as it is and shown for review, so a newcomer never lands in the editor.
   if(act==="quickstarter"){
-   const preset=STARTER_WORKOUTS[b.dataset.preset];if(!preset)return;
-   let saved=S.custom.find(c=>c.name===preset.name);
-   if(!saved){
-    const definitions=allDays().flatMap(d=>d.ex),ex=preset.names.map(name=>definitions.find(e=>e.n===name));
-    if(ex.some(e=>!e)){toast(t("Some starter exercises are unavailable in this program. Create your own workout instead."));return;}
-    saved={id:uid("c"),name:preset.name,type:"other",unit:(S.defaultUnit||DEFAULT_UNIT)==="kg"?"kg":"lb",ex:ex.map(e=>({n:e.n,s:3,lo:e.lo,hi:e.hi,alt:[],...(e.exerciseId?{exerciseId:e.exerciseId}:{})}))};
-    try{await putCustom([...S.custom,saved]);}catch{toast(t("Couldn't save. Try again."));return;}
-   }
+   const saved=await saveStarter(b.dataset.preset);if(!saved)return;
    S.editing=null;templateId=saved.id;if(S.tab!=="library")navigateView("library");else{render();window.scrollTo({top:0});}return;
   }
   // Discarding is the only way out of a workout started by mistake, so it asks twice.
@@ -1833,7 +1924,7 @@ $("#app").addEventListener("click", async e => {
    S.dayId=getDay(b.dataset.id)?.id||activeWorkoutId()||nextDayId();workoutExpanded.clear();if(getDraft(S.dayId).workoutTimer.state!=="running")startWorkoutFor(S.dayId);navigateView("log");return;
   }
   if(act==="tourstart"){startTour();return;}
-  if(act==="tourdismiss"){markTour("dismissed");render();toast(t("You can take the tour any time from Settings."));return;}
+  
   if(act==="recoverbackup"){S.tab="data";render();await exportJSON();return;}
   if(act==="reloadconflict"){window.location.reload();return;}
   if(["manageschedules","closeschedules","newschedule","editschedule","cancelschedule","activateschedule","skipscheduled","movescheduleday","addscheduleday","removescheduleday","saveschedule","deleteschedule"].includes(act)){await scheduleAction(b);return;}

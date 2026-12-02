@@ -31,8 +31,6 @@ test('French and Arabic translate the interface, set lang and dir, and persist a
  // The settings button sits on the left in right-to-left layouts.
  const box=await page.locator('.settings-launch').boundingBox(),width=page.viewportSize().width;
  if(width<1000)expect(box.x+box.width/2).toBeLessThan(width/2);
- // The first-run invite is translated too.
- await expect(page.getByRole('region',{name:'جديد هنا؟'})).toBeVisible();
 
  await chooseLanguage(page,'en');
  await expect(html).toHaveAttribute('dir','ltr');
@@ -53,7 +51,9 @@ test('the workout session and the tour work in Arabic', async({page})=>{
  await page.evaluate(()=>localStorage.setItem('gt-language','ar'));
  await reloadPage(page);
  await expect(page.locator('html')).toHaveAttribute('dir','rtl');
- await page.getByRole('button',{name:'أرني التطبيق'}).click();
+ // The tour is replayed from Settings; the first-run welcome has its own spec.
+ await page.locator('.settings-launch').click();
+ await page.locator('[data-act=tourstart]').click();
  const card=page.locator('.tour-card');
  await expect(card).toContainText('1 من 5');
  await page.keyboard.press('Escape');

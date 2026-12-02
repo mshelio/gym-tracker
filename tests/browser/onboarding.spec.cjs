@@ -1,0 +1,151 @@
+const {test,expect}=require('@playwright/test');
+const {reloadPage}=require('./flow-helpers.cjs');
+
+// The shared config starts every test past the welcome flow. These tests are about it, so they start clean.
+test.use({storageState:{cookies:[],origins:[]},locale:'en-GB'});
+
+const welcome=page=>page.locator('#welcome');
+const title=page=>page.locator('#welcome-title');
+const next=page=>welcome(page).getByRole('button',{name:'Continue',exact:true});
+const tourCard=page=>page.locator('#tour-layer .tour-card');
+
+test('first run: language, unit and plan, then the five-step tour', { tag: ['@cross-engine'] },async({page})=>{
+ await page.goto('/gym-tracker/');
+ await expect(welcome(page)).toBeVisible();
+ await expect(title(page)).toHaveText('Choose your language');
+ await expect(welcome(page)).toContainText('1 of 3');
+ await expect(page.locator('nav.tabs')).toBeHidden();
+
+ // Choosing a language translates the screen in place, and switching back works.
+ await welcome(page).getByRole('button',{name:'Français'}).click();
+ await expect(title(page)).toHaveText('Choisissez votre langue');
+ await expect(page.locator('html')).toHaveAttribute('lang','fr');
+ // In French the button that goes back a step is not the word for the back muscle.
+ await welcome(page).getByRole('button',{name:'Continuer',exact:true}).click();
+ await expect(welcome(page).getByRole('button',{name:'Retour',exact:true})).toBeVisible();
+ await welcome(page).getByRole('button',{name:'Retour',exact:true}).click();
+ await welcome(page).getByRole('button',{name:'English'}).click();
+ await expect(title(page)).toHaveText('Choose your language');
+ await next(page).click();
+
+ await expect(title(page)).toHaveText('How do you weigh your lifts?');
+ await expect(welcome(page).getByRole('button',{name:'Kilograms'})).toHaveAttribute('aria-pressed','true');
+ await welcome(page).getByRole('button',{name:'Pounds'}).click();
+ await expect(welcome(page).getByRole('button',{name:'Pounds'})).toHaveAttribute('aria-pressed','true');
+ await next(page).click();
+
+ await expect(title(page)).toHaveText('How do you want to start?');
+ await expect(welcome(page).getByRole('button',{name:/^FB Full body/})).toHaveAttribute('aria-pressed','true');
+ await welcome(page).getByRole('button',{name:'Back',exact:true}).click();
+ await expect(welcome(page).getByRole('button',{name:'Pounds'})).toHaveAttribute('aria-pressed','true');
+ await next(page).click();
+ await next(page).click();
+
+ await expect(title(page)).toHaveText("You're set");
+ await welcome(page).getByRole('button',{name:'Show me around'}).click();
+ await expect(welcome(page)).toHaveCount(0);
+
+ // The plan starts on the day it was set up, so Today offers the workout.
+ await expect(page.locator('.today-workout h2')).toHaveText('Full body');
+ const card=tourCard(page);
+ const steps=[
+  ['home','Start from Today','.today-workout','Next: Plan'],
+  ['plan','Plan how you train','#app .subnav','Next: Progress'],
+  ['progress',"See what's improving",'#app .subnav','Next: Backups'],
+  ['more','Keep a backup','.settings-data','Next: Your first workout'],
+  ['home','Your first workout','.today-workout','Start training'],
+ ];
+ for(const [i,[view,heading,target,label]] of steps.entries()){
+  await expect(card).toContainText(`${i+1} of 5`);
+  await expect(card.locator('#tour-title')).toHaveText(heading);
+  await expect(page.locator(`#app .view-${view}`)).toBeVisible();
+  await expect(page.locator(target).first()).toBeVisible();
+  await expect(page.locator('.tour-spot')).toBeVisible();
+  await expect(card).toBeFocused();
+  await card.getByRole('button',{name:label,exact:true}).click();
+ }
+ await expect(page.locator('#tour-layer')).toHaveCount(0);
+ expect(await page.evaluate(()=>!!document.activeElement.closest('.today-workout'))).toBe(true);
+
+ // The unit choice reached Settings, and nothing comes back on the next visit.
+ await page.getByRole('button',{name:'Settings',exact:true}).click();
+ await expect(page.locator('[data-setting=unit]')).toHaveValue('lb');
+ await reloadPage(page);
+ await expect(page.locator('#app .view')).toBeVisible();
+ await expect(welcome(page)).toHaveCount(0);
+ await expect(page.locator('#tour-layer')).toHaveCount(0);
+});
+
+test('Arabic chosen on the first screen carries through setup and the tour',async({page})=>{
+ await page.goto('/gym-tracker/');
+ await welcome(page).getByRole('button',{name:'العربية'}).click();
+ await expect(page.locator('html')).toHaveAttribute('dir','rtl');
+ await expect(title(page)).toHaveText('اختر لغتك');
+ const go=welcome(page).getByRole('button',{name:'متابعة',exact:true});
+ await go.click();await go.click();await go.click();
+ await welcome(page).locator('[data-welcome=tour]').click();
+ await expect(tourCard(page)).toBeVisible();
+ await expect(page.locator('html')).toHaveAttribute('lang','ar');
+ await expect(tourCard(page)).not.toContainText('Start from Today');
+});
+
+test('Upper and lower sets up two workouts on a four-day week',async({page})=>{
+ await page.goto('/gym-tracker/');
+ await next(page).click();await next(page).click();
+ await welcome(page).getByRole('button',{name:/^UL Upper and lower/}).click();
+ await next(page).click();
+ await welcome(page).getByRole('button',{name:'Skip the tour'}).click();
+ await expect(welcome(page)).toHaveCount(0);
+ await expect(page.locator('#tour-layer')).toHaveCount(0);
+ await expect(page.locator('.today-workout h2')).toHaveText('Upper body');
+ await page.locator('nav.tabs [data-tab=plan]').click();
+ await expect(page.locator('#app')).toContainText('Upper and lower, 4 days a week');
+ await expect(page.locator('#app')).toContainText('Lower body');
+});
+
+test('Skip setup goes straight to the app and Settings can replay the tour',async({page})=>{
+ await page.goto('/gym-tracker/');
+ await welcome(page).getByRole('button',{name:'Skip setup'}).click();
+ await expect(welcome(page)).toHaveCount(0);
+ await expect(page.getByRole('region',{name:'Choose how you train'})).toBeVisible();
+ await reloadPage(page);
+ await expect(page.locator('#app .view')).toBeVisible();
+ await expect(welcome(page)).toHaveCount(0);
+ await page.getByRole('button',{name:'Settings',exact:true}).click();
+ await page.getByRole('button',{name:/Take the tour/}).click();
+ const card=tourCard(page);
+ await expect(card.locator('#tour-title')).toHaveText('Start from Today');
+ await card.getByRole('button',{name:'Next: Plan'}).click();
+ await card.getByRole('button',{name:'Back',exact:true}).click();
+ await expect(card.locator('#tour-title')).toHaveText('Start from Today');
+ await page.keyboard.press('Escape');
+ await expect(page.locator('#tour-layer')).toHaveCount(0);
+});
+
+test('keyboard focus stays inside the welcome screen and the tour card',async({page})=>{
+ await page.goto('/gym-tracker/');
+ await expect(title(page)).toBeFocused();
+ for(let i=0;i<8;i++){
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(()=>!!document.activeElement.closest('#welcome'))).toBe(true);
+ }
+ await next(page).click();await next(page).click();await next(page).click();
+ await welcome(page).getByRole('button',{name:'Show me around'}).click();
+ await tourCard(page).getByRole('button',{name:'Next: Plan'}).click();
+ for(let i=0;i<6;i++){
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(()=>!!document.activeElement.closest('.tour-card'))).toBe(true);
+ }
+});
+
+const existing={
+ 'a custom workout':{custom:[{id:'c1',name:'Mine',type:'other',unit:'kg',ex:[{n:'Back squat',s:3,lo:5,hi:8}]}]},
+ 'a body-weight entry':{body:[{id:'b1',date:'2026-11-30',weight:80,unit:'kg'}]},
+ 'an active schedule':{schedules:[{id:'starter-ppl',name:'PPL starter',mode:'cycle',days:['pushA','pullA','legsA','pushB','pullB','legsB'],cursor:0}],preferences:{activeScheduleId:'starter-ppl'}},
+};
+for(const [what,data] of Object.entries(existing))test(`someone who already has ${what} never sees the welcome`,async({page})=>{
+ await page.addInitScript(v=>localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[],body:[],custom:[],schedules:[],preferences:{},drafts:{},...v})),data);
+ await page.goto('/gym-tracker/');
+ await expect(page.locator('#app .view')).toBeVisible();
+ await expect(welcome(page)).toHaveCount(0);
+});
