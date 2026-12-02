@@ -41,12 +41,12 @@ async function verify(){
   }
   const navigation=await page.goto(base,{waitUntil:'domcontentloaded',timeout:20000});
   if(navigation.status()!==200)throw Error('Document navigation failed');
-  await page.locator('.page-intro h1').waitFor({timeout:15000});
   // A fresh profile's Today screen offers a starter workout rather than naming Pull A,
   // so wait for the navigation instead of a workout name.
   // A new profile opens on the welcome flow; skip it to reach the app.
   await page.waitForFunction(()=>document.querySelector('#welcome')||document.querySelector('#app .view'),null,{timeout:15000});
   if(await page.locator('#welcome').count())await page.locator('#welcome [data-welcome=skip]').click();
+  await page.locator('.page-intro h1').waitFor({timeout:15000});
   await page.locator('nav.tabs button').first().waitFor({timeout:15000});
   // PR checks can run before Pages deploys the new navigation. Exercise the
   // live version's real flow; release-match checks still require the exact shell.
