@@ -45,7 +45,9 @@ The [wiki](https://github.com/mshelio/gym-tracker/wiki) explains each of these s
 
 ## Install it on your phone
 
-Gym Tracker is a progressive web app, so you install it from the browser.
+Gym Tracker is a progressive web app, so you install it from the browser. Scan this code with your phone's camera to open it, then add it to your home screen:
+
+<img src="assets/qr/gym-tracker-qr.svg" alt="QR code that opens Gym Tracker at mshelio.github.io/gym-tracker" width="200">
 
 - **iPhone (Safari):** open the app, tap **Share**, then **Add to Home Screen**.
 - **Android (Chrome):** open the app, tap the **⋮** menu, then **Install app** or **Add to Home screen**.
