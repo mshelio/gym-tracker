@@ -957,14 +957,14 @@ function viewCalendar(){
   <span class="calendar-number">${Number(d.date.slice(-2))}</span><span class="calendar-state">${d.type==="none"?"":esc(d.type)}</span>${d.sessions.length?`<span class="calendar-mark type-${esc(kind)}" aria-hidden="true"></span><small class="sr-only">${d.sessions.length} session${d.sessions.length===1?"":"s"}</small>`:""}</button>`;
  }).join("");
  const selected=calendarSelected&&days.find(d=>d.date===calendarSelected);
- const detail=selected?`<section class="section calendar-detail" aria-live="polite"><p class="eyebrow">${esc(fmtDate(selected.date))} · ${esc(selected.type==="none"?"nothing logged":selected.type)}</p>${selected.sessions.length?selected.sessions.map(s=>`<div class="calendar-session"><div><h3 class="display-title">${esc(s.dayName)}</h3><p class="muted">${(s.exercises||[]).reduce((n,e)=>n+(e.sets||[]).length,0)} sets · ${(s.exercises||[]).slice(0,3).map(e=>esc(e.name)).join(" · ")}</p></div><button class="btn small" data-act="opensession" data-id="${esc(s.id)}">Open session</button></div>`).join(""):`<p class="muted">${selected.type==="planned"?"A workout is planned for this day.":selected.type==="rest"?"Planned rest day.":"No session logged."}</p>`}</section>`:"";
+ const detail=selected?`<section class="section calendar-detail" aria-live="polite"><h3 class="calendar-detail-date">${esc(fmtDate(selected.date))}</h3>${selected.sessions.length?selected.sessions.map(s=>`<div class="calendar-session"><div><h3 class="display-title">${esc(s.dayName)}</h3><p class="muted">${(s.exercises||[]).reduce((n,e)=>n+(e.sets||[]).length,0)} sets · ${(s.exercises||[]).slice(0,3).map(e=>esc(e.name)).join(" · ")}</p></div><button class="btn small" data-act="opensession" data-id="${esc(s.id)}">Open session</button></div>`).join(""):`<p class="muted">${selected.type==="planned"?"A workout is planned for this day.":selected.type==="rest"?"Planned rest day.":"No session logged."}</p>`}</section>`:"";
  return `<section class="section training-calendar" aria-label="Training calendar"><div class="calendar-toolbar"><h2>${esc(label)}</h2><div class="row-actions">
    <button class="icon-btn" data-act="calendarprev" aria-label="Previous month">${icon('back')}</button>
    <button class="btn small ghost" data-act="calendartoday">Today</button>
    <button class="icon-btn" data-act="calendarnext" aria-label="Next month">${icon('next')}</button>
   </div></div>
   <div class="calendar-toolbar"><label class="inline-field">View <select data-calendar-mode aria-label="Calendar view"><option value="month" ${calendarMode==="month"?"selected":""}>Month</option><option value="week" ${calendarMode==="week"?"selected":""}>Week</option></select></label>
-  <p class="muted" aria-live="polite">Adherence: ${stats.percent===null?"No recorded decisions":stats.percent+"%"} · ${stats.completed} completed, ${stats.skipped} skipped</p></div>
+  <p class="calendar-adherence" aria-live="polite">${stats.percent===null?"Adherence: nothing to score yet":`Adherence: <b>${stats.percent}%</b>`}${stats.percent===null?"":`<small>${stats.completed} completed, ${stats.skipped} skipped</small>`}</p></div>
   <div class="calendar-weekdays" aria-hidden="true">${WEEKDAYS.map(d=>`<span>${d.slice(0,1)}</span>`).join("")}</div>
   <div class="calendar-grid" role="group" aria-label="${esc(label)} calendar">${cards}</div>
   <div class="calendar-legend" aria-hidden="true"><span><i class="type-pull"></i>Pull</span><span><i class="type-push"></i>Push</span><span><i class="type-legs"></i>Legs</span><span><i class="type-other"></i>Other</span></div>
@@ -1190,7 +1190,7 @@ function viewBody(){
   return `<section id="progress-body" class="section progress-body" aria-labelledby="body-heading"><h2 id="body-heading" class="section-title">Log a measurement</h2>
       <div class="form-row">
         <label class="field-label">Date<input type="date" id="bDate" value="${today()}"></label>
-        <label class="field-label"><span>Weight <select id="bUnit" aria-label="Body weight unit" class="inline-select">${["kg","lb"].map(u=>`<option ${u===(S.bodyUnit||bu)?"selected":""}>${u}</option>`).join("")}</select></span><input type="text" inputmode="decimal" autocomplete="off" id="bWeight" placeholder="${(S.bodyUnit||bu)==="kg"?"87":"192"}"></label>
+        <div class="field-label"><label for="bWeight">Weight</label><span class="field-pair"><input type="text" inputmode="decimal" autocomplete="off" id="bWeight" placeholder="${(S.bodyUnit||bu)==="kg"?"87":"192"}"><select id="bUnit" aria-label="Body weight unit">${["kg","lb"].map(u=>`<option ${u===(S.bodyUnit||bu)?"selected":""}>${u}</option>`).join("")}</select></span></div>
         <label class="field-label">Waist (cm)<input type="text" inputmode="decimal" autocomplete="off" id="bWaist" placeholder="optional"></label>
       </div>
       <div class="row-actions"><button class="btn primary" data-act="addbody">Add entry</button></div>
@@ -1393,7 +1393,7 @@ $("#app").addEventListener("click", async e => {
    openSheet({kind:b.dataset.sheet,g:b.dataset.g||"",i:b.dataset.i,j:b.dataset.j,name},b);return;}
   if(act==="closesheet"){closeSheet();return;}
   if(act==="minimize"){if(saveStatus==="pending")void flushDrafts();navigateView("home");return;}
-  if(act==="historymode"){historyMode=b.dataset.mode==="calendar"?"calendar":"list";render();return;}
+  if(act==="historymode"){historyMode=b.dataset.mode==="calendar"?"calendar":"list";if(historyMode==="calendar"&&!calendarSelected){calendarSelected=today();calendarMonth=today().slice(0,7);}render();return;}
   if(act==="calendarday"){calendarSelected=calendarSelected===b.dataset.date?null:b.dataset.date;render();document.querySelector(`[data-act="calendarday"][data-date="${CSS.escape(b.dataset.date)}"]`)?.focus({preventScroll:true});return;}
   if(act==="analyticsrange"){const days=Number(b.dataset.range);S.analyticsFilter={...(S.analyticsFilter||{workout:"",exercise:""}),from:days?dateOffset(today(),-(days-1)):"",to:""};render();return;}
   if(act==="reviewstarter"){

@@ -31,3 +31,5 @@ export function initTheme(){
  return ()=>query.removeEventListener?.('change',update);
 }
 initTheme();
+// iOS Safari ignores user-scalable=no, so pinch-zoom is stopped here as well.
+for(const type of ['gesturestart','gesturechange'])document.addEventListener(type,event=>event.preventDefault());
