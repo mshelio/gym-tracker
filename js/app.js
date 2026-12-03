@@ -1226,12 +1226,14 @@ function viewHistory(){
     const head=monthOf(s)!==lastMonth?monthHead(lastMonth=monthOf(s)):"";
     const gd = getDay(s.dayId); const day = { name: s.dayName || (gd && gd.name) || t("Workout"), type: (gd && gd.type) || s.type || "other" };
     const sets = (s.exercises||[]).reduce((a,e)=>a+(e.sets||[]).length,0);
-    const units = [...new Set((s.exercises||[]).map(e => exUnit(e, s)))];
-    const vu = units.length === 1 ? units[0] : "lb";
+    // Every row shows volume in the default unit, so sessions can be compared down the list.
+    const vu = S.defaultUnit||DEFAULT_UNIT;
+    const hard = hardSetCount([s]), counts = [t("{count} sets",{count:sets})];
+    if(hard!==sets)counts.push(t("{count} hard sets",{count:hard}));
     const vol = Math.round((s.exercises||[]).reduce((a,e)=>a+(e.sets||[]).reduce((b,x)=>b+(conv(x.w||0, exUnit(e,s), vu)||0)*(num(x.r)||0),0),0));
     const rows = (s.exercises||[]).map(e => `<tr><td>${esc(e.name)}</td><td>${(e.sets||[]).map(x=>`${esc(x.w ?? 0)}×${esc(x.r)}${x.type&&x.type!=="working"?" ["+esc(x.type)+"]":""}${x.toFailure?" · "+t("failure"):""}${x.restSeconds!=null?" · "+t("{seconds}s rest",{seconds:x.restSeconds}):""}`).join(", ")} ${exUnit(e,s)}</td></tr>`).join("");
     const armed = S.armedDelete === s.id;
-    return `${head}<details data-session-id="${esc(s.id)}" class="hist type-${esc(day.type)}"><summary><span class="hist-stripe" aria-hidden="true"></span><span class="hist-main"><strong>${esc(day.name)}</strong><span class="muted">${esc(fmtDate(s.date))}</span></span><span class="meta">${t("{count} sets",{count:sets})} · ${t("{count} hard sets",{count:hardSetCount([s])})}<br>${vol.toLocaleString(intlLocale())} ${vu}</span></summary>
+    return `${head}<details data-session-id="${esc(s.id)}" class="hist type-${esc(day.type)}"><summary><span class="hist-stripe" aria-hidden="true"></span><span class="hist-main"><strong>${esc(day.name)}</strong><span class="muted">${esc(fmtDate(s.date))}</span></span><span class="meta">${new Intl.ListFormat(intlLocale(),{style:"short",type:"unit"}).format(counts)}<br>${vol.toLocaleString(intlLocale())} ${vu}</span></summary>
       <div class="body"><div class="responsive-table" tabindex="0" role="region" aria-label="${t("Exercise sets in saved session")}"><table><thead><tr><th scope="col">${t("Exercise")}</th><th scope="col">${t("Logged sets")}</th></tr></thead><tbody>${rows}</tbody></table></div>
       ${s.notes ? `<p class="muted">${esc(s.notes)}</p>` : ""}
       <div class="row-actions"><button class="btn small" data-act="historyedit" data-id="${esc(s.id)}">${t("Edit session")}</button><button class="btn small danger" data-act="delsession" data-id="${esc(s.id)}" aria-label="${armed?t("Confirm delete session {name} on {date}",{name:esc(day.name),date:esc(fmtDate(s.date))}):t("Delete session {name} on {date}",{name:esc(day.name),date:esc(fmtDate(s.date))})}">${armed ? t("Confirm delete session") : t("Delete session")}</button></div></div></details>`;
