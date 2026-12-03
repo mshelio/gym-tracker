@@ -483,7 +483,12 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .exercise-default-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
 .exercise-default-controls>.muted,.exercise-default-controls>.row-actions{grid-column:1/-1}
 /* First-run and beginner calm: one recommended start, and no empty suggestion box before there is history. */
-.pick.is-recommended{border:2px solid var(--accent-line);background:var(--accent-soft)}
+.start-pick{display:flex;align-items:center;gap:14px;text-align:start}
+.start-pick>span:last-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.start-pick strong{font-size:17px}
+.start-pick small{font-size:14px;color:var(--muted)}
+.empty-start{display:flex;flex-direction:column;gap:12px}
+.empty-start .display-title{font-size:34px}
 .more-starts{border-top:1px solid var(--line);padding-top:4px}
 .more-starts>summary{min-height:48px;display:flex;align-items:center;gap:8px;font-weight:600;list-style:none}
 .more-starts>summary::-webkit-details-marker{display:none}

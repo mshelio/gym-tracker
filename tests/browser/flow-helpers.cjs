@@ -79,4 +79,7 @@ async function reloadPage(page){
  if(page.context().browser()?.browserType().name()==='webkit')return page.goto(page.url());
  return page.reload();
 }
-module.exports={enterSession,leaveSession,library,startTemplate,saveSession,logSet,openDetails,openNested,openExerciseOptions,openSetOptions,closeSheet,reloadPage};
+// Progress shows its charts and muscle map only once something is logged. Call before page.goto().
+// The exercise is one the catalog does not know, so nothing is credited to a muscle.
+async function seedSession(page){await page.addInitScript(()=>{if(!localStorage.getItem('ppl-tracker-v1'))localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[{id:'seed-1',date:'2026-10-01',dayId:'pullA',dayName:'Pull A',type:'pull',createdAt:1,notes:'',exercises:[{name:'Mystery lift',unit:'kg',sets:[{w:20,r:10,completed:true,type:'working'}]}]}],body:[],custom:[],schedules:[],drafts:{},preferences:{}}));});}
+module.exports={seedSession,enterSession,leaveSession,library,startTemplate,saveSession,logSet,openDetails,openNested,openExerciseOptions,openSetOptions,closeSheet,reloadPage};

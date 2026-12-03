@@ -1,4 +1,4 @@
-const {enterSession,leaveSession,library,startTemplate,saveSession,logSet,openDetails,openNested,openExerciseOptions,openSetOptions,closeSheet}=require('./flow-helpers.cjs');
+const {enterSession,leaveSession,library,startTemplate,saveSession,logSet,openDetails,openNested,openExerciseOptions,openSetOptions,closeSheet,seedSession}=require('./flow-helpers.cjs');
 async function openAnalyticsFilters(page){await openDetails(page,'[data-disclosure=analytics]');await openDetails(page,'.analytics-filters');}
 async function openRestTimer(page){await page.getByRole('button',{name:'Open rest timer',exact:true}).click();return page.getByRole('dialog',{name:'Rest timer'});}
 const {test,expect} = require('@playwright/test');
@@ -390,14 +390,17 @@ test('historical personal records appear without modifying sessions',async({page
 });
 
 test('dashboard filters training data and displays empty states',async({page})=>{
+ await seedSession(page);
  await page.goto('/gym-tracker/');
  await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
  await page.getByRole('button',{name:/progress/i}).first().click();await openDetails(page,'[data-disclosure=analytics]');await openDetails(page,'[data-disclosure=muscles]');
  await expect(page.getByText('Training analytics')).toBeVisible({timeout:15000});
- await expect(page.getByText('No training sessions match these filters.')).toBeVisible();
+ await expect(page.getByText('No training sessions match these filters.')).toHaveCount(0);
  await openAnalyticsFilters(page);
- await page.locator('[data-analytics="from"]').fill('2026-10-01');
- await expect(page.locator('[data-analytics="from"]')).toHaveValue('2026-10-01');
+ // A range with nothing in it says so; the one logged session is from 2026.
+ await page.locator('[data-analytics="from"]').fill('2099-01-01');
+ await expect(page.locator('[data-analytics="from"]')).toHaveValue('2099-01-01');
+ await expect(page.getByText('No training sessions match these filters.')).toBeVisible();
 });
 
 test('v4 backup round trip preserves paused timer and exercise settings',async({page})=>{

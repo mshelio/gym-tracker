@@ -1,7 +1,8 @@
-const {openDetails}=require('./flow-helpers.cjs');
+const {openDetails,seedSession}=require('./flow-helpers.cjs');
 const {test,expect}=require('@playwright/test');
 
 // Regression coverage for the newly integrated read-only muscle map.
+test.beforeEach(async({page})=>{await seedSession(page);});
 test('Progress muscle map renders and changes metric without changing logs',async({page})=>{
  await page.goto('/gym-tracker/');
  await page.getByRole('button',{name:/Progress/}).first().click();await openDetails(page,'[data-disclosure=muscles]');

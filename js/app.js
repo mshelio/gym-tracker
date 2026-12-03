@@ -494,7 +494,8 @@ function todayHero(active,day){
  const ppl=S.schedules.some(s=>s.id==="starter-ppl");
  // One clear start for a newcomer; everything else is a tap away but out of the way.
  return `<section class="today-workout hero is-choose" aria-label="${t("Choose how you train")}"><h2>${t("Choose how you train")}</h2><p class="muted">${S.sessions.length?t("Pick a workout for today, or set up a plan to follow."):t("New to the gym? Start with one full-body workout. You can change anything later.")}</p>
- <button class="pick is-recommended" data-act="quickstarter" data-preset="full"><span class="badge badge-accent">${t("FB")}</span><span><strong>${t("Full body")}</strong><small>${t("A good first workout: 5 basic exercises, about 40 minutes")}</small></span></button>
+ <div class="start-pick"><span class="badge badge-accent" aria-hidden="true">${t("FB")}</span><span><strong>${t("Full body")}</strong><small>${t("A good first workout: 5 basic exercises, about 40 minutes")}</small></span></div>
+ <button class="btn primary" data-act="quickstarter" data-preset="full">${t("Start with Full body")} ${icon('arrow')}</button>
  <div class="stack"><button class="btn ghost" data-act="opensheet" data-sheet="swap">${t("Choose a workout")}</button><button class="btn ghost" data-act="homecreate">${icon('plus')} ${t("Create my own workout")}</button></div>
  <details class="more-starts" data-disclosure="starts" ${openDisclosures.has("starts")?"open":""}><summary>${t("More ways to start")}</summary><div class="starter-list">
  <button class="pick" data-act="quickstarter" data-preset="upper"><span class="badge badge-pull">${t("UP")}</span><span><strong>${t("Upper body")}</strong><small>${t("Chest, back, shoulders and arms, 6 exercises")}</small></span></button>
@@ -612,7 +613,7 @@ function viewExercises(){
  if(S.scheduleEditing)return viewScheduleEditor();
  if(S.manageSchedules)return viewScheduleManager();
  const s=activeSchedule();
- if(!s)return `<section class="section plan-overview is-empty" aria-label="${t("Schedule overview")}"><p class="eyebrow">${t("No active schedule")}</p><h2 class="display-title">${t("Train your way")}</h2><p class="muted">${t("Log any workout from Today, or set up a repeating sequence or weekly plan. Nothing is selected for you.")}</p><button class="btn primary" data-act="manageschedules">${t("Manage schedules")}</button></section>`;
+ if(!s)return `<section class="section plan-overview is-empty" aria-label="${t("Schedule overview")}"><p class="eyebrow">${t("No active schedule")}</p><h2 class="display-title">${t("Train your way")}</h2><p class="muted">${t("A schedule puts your workouts in order, so Today always shows what comes next. You can also train without one and pick a workout each day.")}</p><button class="btn primary" data-act="manageschedules">${t("Set up a schedule")}</button><button type="button" class="btn ghost" data-destination="library">${t("Browse workouts")}</button></section>`;
  const idx=scheduleIndex(s);
  const steps=s.days.map((id,i)=>{
   const w=id?getDay(id):null,state=i===idx?"current":s.mode==="cycle"&&i<idx?"done":"";
@@ -1360,7 +1361,11 @@ function progressInsights(){
  const sub=recent.sessions?(planned?t("Your average over the last four full weeks, with {n} planned.",{n:planned}):t("Your average over the last four full weeks.")):t("The summary below fills in as you log workouts.");
  return `<section class="progress-summary" aria-label="${t("Summary of your training")}"><h2 class="progress-summary__lead">${lead}</h2><p class="muted">${sub}</p>${items.length?`<ul class="insights">${items.slice(0,5).map(x=>`<li class="insight is-${x.tone}"><div><strong>${esc(x.title)}</strong><span>${esc(x.detail)}</span></div>${x.lift?`<button type="button" class="btn small ghost" data-act="progresslift" data-name="${esc(x.lift)}">${t("See lift")}</button>`:""}</li>`).join("")}</ul>`:""}</section>`;
 }
+function progressEmpty(text){
+ return `<section class="section empty-start" aria-label="${t("Nothing to chart yet")}"><h2 class="display-title">${t("Nothing to chart yet")}</h2><p class="muted">${text}</p><button type="button" class="btn primary" data-destination="home">${t("Go to Today")}</button></section>`;
+}
 function viewProgress(){
+  if(!S.sessions.length)return progressEmpty(t("Log a workout and this page fills in with your weekly volume, strength changes and muscle balance."))+activityOverview();
   const filter=S.analyticsFilter||{from:"",to:"",workout:"",exercise:""};
   const {filtered,summary}=cachedAnalytics(S.sessions,{...filter,unit:S.bodyUnit||"kg"});
   const weekPts=summary.weekly.map(w=>({x:Date.parse(w.week+"T12:00:00Z"),y:w.volume}));
@@ -1411,6 +1416,7 @@ function viewProgress(){
   return `${progressInsights()}${analyticsFilterBar(filter)}${analyticsHTML}${progressHighlights(filtered)}${muscleHTML}${activityOverview()}`;
 }
 function viewLifts(){
+  if(!S.sessions.length)return progressEmpty(t("Your strength trends appear here once you've logged a session."));
   const filter=S.analyticsFilter||{from:"",to:"",workout:"",exercise:""};
   const {filtered}=cachedAnalytics(S.sessions,{...filter,unit:S.bodyUnit||"kg"});
   const names = [...new Set(filtered.flatMap(s => (s.exercises||[]).map(e => e.name)).filter(n=>!filter.exercise||n===filter.exercise))].sort();
@@ -1521,9 +1527,9 @@ const TOUR=[
   get body(){return t("Each workout is a list of exercises with sets, a rep range and rest time. Edit the starters or create your own. Link exercises into supersets, or switch one to time or distance.");}},
  {tab:"exercises",target:[".exercise-search-panel","#app .subnav"],get label(){return t("Exercises");},get title(){return t("Look up any exercise");},
   get body(){return t("Over 200 exercises grouped by muscle, with photos and the muscles they work. Search by name, and open one to see its history or change its muscles and equipment.");}},
- {tab:"progress",target:[".progress-summary",".analytics-dashboard","#app .subnav"],get label(){return t("Progress");},get title(){return t("See what's improving");},
+ {tab:"progress",target:[".progress-summary",".analytics-dashboard",".empty-start","#app .subnav"],get label(){return t("Progress");},get title(){return t("See what's improving");},
   get body(){return t("The overview sums up your training in plain words: sessions a week, volume, and which muscles get the most and least work. It fills in as you log, and every number comes from your own sessions.");}},
- {tab:"lifts",target:[".lift-list","#app .view-lifts .empty","#app .subnav"],get label(){return t("Lifts");},get title(){return t("Lifts and personal records");},
+ {tab:"lifts",target:[".lift-list","#app .view-lifts .empty-start","#app .view-lifts .empty","#app .subnav"],get label(){return t("Lifts");},get title(){return t("Lifts and personal records");},
   get body(){return t("Pick a lift to see its chart, your best sets and your estimated one-rep max. When you're ready, a PR attempt gives you the weight to beat and a warm-up ramp.");}},
  {tab:"history",target:[".history-toolbar","#app .subnav"],get label(){return t("History");},get title(){return t("Every session you've logged");},
   get body(){return t("See past sessions as a list or on a calendar, and open any one to review or fix it. Body, the last tab here, tracks your weight and waist over time.");}},
