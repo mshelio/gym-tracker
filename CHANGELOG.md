@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [v1.5.0] — 2026-12-03
+
+A first-run welcome and walkthrough, French and Arabic, and a pass over every screen from a design critique: quicker set logging, clearer Progress, empty screens that say what to do, accessibility fixes and a wider layout on desktop. Backups stay version 4, and v1–v4 backups still import. Release notes: [v1.5.0](https://github.com/mshelio/gym-tracker/releases/tag/v1.5.0).
+
 ### Fixed
 - In the light theme the muscle figure no longer fades into the page: resting muscles are a darker grey, and the body has a darker, thicker outline. The dark theme is unchanged.
 - Accessibility: pinch-zoom is no longer blocked. Fields, dropdowns, outlined buttons and chips have outlines that reach 3:1 contrast in both themes. The smallest text is now 12px, and range chips, muscle chips and several small controls are at least 44px tall.
@@ -12,7 +16,7 @@
 - The author footer with contact details appears only at the end of Settings, not on every screen.
 - Plan → Schedule: each day or step is a row with a chevron that opens the week or sequence editor, and **Manage schedules** moved from the card's header (where it wrapped) to below the plan.
 - Workout cards mark their type with a plate-coloured dot before the label instead of a coloured stripe down the side. Section headings use the body typeface, so each screen has one display headline.
-- Settings: the preference rows sit directly on the card, divided by lines, instead of cards inside a card. App updates shows "Version 1.4.0" with the build underneath, instead of a raw build code, and Your data lists its counts as a sentence.
+- Settings: the preference rows sit directly on the card, divided by lines, instead of cards inside a card. App updates shows the version, such as "Version 1.5.0", with the build underneath, instead of a raw build code, and Your data lists its counts as a sentence.
 - Welcome: Arabic lines up with English and Français, languages not chosen are in a light grey that reads clearly, and the plan badges on step 3 use the plate colours. On phones, the tour card sits above the tab bar so the tabs it describes stay visible.
 - Progress: the 4W/12W/1Y/All pills are now one **Date range** menu inside the Training analytics card, with a line saying it also sets Recent strength and Muscle balance. On Lifts, the range and the exercise picker sit inside the lift card.
 - Progress: each section has a **What these numbers mean** disclosure that defines hard sets, volume (kg·reps) and estimated 1RM. Estimates and changes are rounded to one decimal place, session volume to a whole number, and the lift card no longer repeats its unit or the heaviest set.

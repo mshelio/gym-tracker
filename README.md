@@ -8,7 +8,7 @@ A workout log that lives on your phone. Plan your week, log every set, and see w
 [![Regression tests](https://github.com/mshelio/gym-tracker/actions/workflows/regression.yml/badge.svg)](https://github.com/mshelio/gym-tracker/actions/workflows/regression.yml)
 [![Pages production smoke](https://github.com/mshelio/gym-tracker/actions/workflows/pages-production-smoke.yml/badge.svg)](https://github.com/mshelio/gym-tracker/actions/workflows/pages-production-smoke.yml)
 
-The current release is **v1.4.0**.
+The current release is **v1.5.0**.
 
 ## How it's organised
 
