@@ -1202,3 +1202,23 @@ html[data-input=pointer] .pk-option:focus-visible{box-shadow:none}
 .summary-barbell .bb-plate{animation-delay:.55s}
 .summary-barbell .bb-plate.l1,.summary-barbell .bb-plate.r1{animation-delay:.69s}
 .summary-barbell .bb-plate.l2,.summary-barbell .bb-plate.r2{animation-delay:.83s}
+
+/* ---------- density ----------
+   Long lists read one line at a time: an exercise opens on tap, History is cut by month,
+   and the workouts the schedule uses are listed before the rest. */
+.exercise-row{border-bottom:1px solid var(--line)}
+.exercise-row:last-child{border-bottom:0}
+.exercise-row>details>summary{display:flex;align-items:center;gap:12px;min-height:60px;padding:6px 0;list-style:none;cursor:pointer}
+.exercise-row>details>summary::-webkit-details-marker{display:none}
+.exercise-row>details>summary::after{content:"";flex:none;width:8px;height:8px;margin-inline:auto 6px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .2s}
+.exercise-row>details[open]>summary::after{transform:rotate(-135deg)}
+.exercise-row .exercise-thumbnail,.exercise-row .exercise-photo-unavailable{width:44px;height:44px;border-radius:10px;flex:none}
+.exercise-row__name{display:flex;flex-direction:column;min-width:0}
+.exercise-row__name strong{font-weight:600;overflow-wrap:anywhere}
+.exercise-row__name small{font-size:13px;color:var(--muted)}
+.exercise-row__body{display:flex;flex-direction:column;gap:8px;padding:2px 0 14px;padding-inline-start:56px}
+.exercise-row__body .muted{font-size:13px}
+.hist-month{display:flex;align-items:baseline;gap:8px;margin:18px 0 4px;font:700 condensed 22px/1.1 var(--display)}
+.hist-month:first-child{margin-top:4px}
+.hist-month span{font:500 14px var(--body)}
+.template-group{margin:16px 0 8px;font:600 14px var(--body);color:var(--muted)}

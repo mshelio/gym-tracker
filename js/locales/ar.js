@@ -1068,6 +1068,7 @@ registerLanguage("ar", {
  "Fill from last time": "املأ من آخر مرة",
  "Tick an empty set to log the same numbers.": "ضع علامة على مجموعة فارغة لتسجيل الأرقام نفسها.",
  "Form video and photo": "فيديو وصورة للتمرين",
+ "In your schedule": "في برنامجك",
  "Back a step": "رجوع",
  "Choose your language": "اختر لغتك",
  "You can change this later in Settings.": "يمكنك تغييرها لاحقًا من الإعدادات.",

@@ -1068,6 +1068,7 @@ registerLanguage("fr", {
  "Fill from last time": "Reprendre la dernière fois",
  "Tick an empty set to log the same numbers.": "Cochez une série vide pour enregistrer les mêmes chiffres.",
  "Form video and photo": "Vidéo et photo du mouvement",
+ "In your schedule": "Dans votre programme",
  "Back a step": "Retour",
  "Choose your language": "Choisissez votre langue",
  "You can change this later in Settings.": "Vous pourrez la changer plus tard dans Réglages.",

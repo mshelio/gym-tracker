@@ -6,6 +6,7 @@
 - Accessibility: pinch-zoom is no longer blocked. Fields, dropdowns, outlined buttons and chips have outlines that reach 3:1 contrast in both themes. The smallest text is now 12px, and range chips, muscle chips and several small controls are at least 44px tall.
 
 ### Changed
+- Long lists are easier to scan. In the exercise library each exercise is one line (name, main muscle and equipment) that opens on tap to show its muscles, the edit link, the video search and the photo. History is grouped under month headings with a session count. Plan → Workouts lists the workouts your active schedule uses first, then the others.
 - The gym look of the welcome now carries into the app, on the same light Chalk design. The Today card shows the day's plate, in the workout's colour for push, pull and legs and plain iron otherwise. The session's progress meter is a bar that loads one plate per exercise as its sets are ticked. A finished workout ends on the loaded barbell.
 - Logging a set is quicker and clearer. Ticking a set you haven't typed in logs the numbers from last time, which the row already shows in lighter type; a row you have started typing in is never filled for you. Entered numbers now look different from suggestions, the tick box has a stronger outline, and the set options button is a full-size touch target.
 - "Copy last sets" is now "Fill from last time", and is switched off for an exercise with no history.
