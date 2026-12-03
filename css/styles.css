@@ -96,6 +96,8 @@ header.top{display:contents}
 .settings-launch span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .settings-launch .knob{fill:var(--surface)}
 .settings-launch:hover{border-color:var(--line-strong)}
+.settings-launch[aria-current=page]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.settings-launch[aria-current=page] .knob{fill:var(--ink)}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:8px max(12px,env(safe-area-inset-right)) calc(10px + var(--safe-b)) max(12px,env(safe-area-inset-left));background:color-mix(in srgb,var(--bg) 94%,transparent);border-top:1px solid var(--line);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 nav.tabs button{min-height:54px;min-width:44px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 12px var(--body)}
 nav.tabs button svg{width:24px;height:24px}
@@ -498,6 +500,9 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .sheet-grabber:hover::before,.sheet.is-dragging .sheet-grabber::before{width:60px;background:var(--muted)}
 .sheet.is-dragging .sheet-grabber{cursor:grabbing}
 .sheet-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.sheet-close{align-self:flex-start;width:44px;height:44px;border:0;border-radius:50%;background:var(--sunk);color:var(--muted)}
+.sheet-close:hover{color:var(--ink)}
+.sheet-head>div{flex:1;min-width:0}
 .sheet-head>div{display:flex;flex-direction:column;gap:4px;min-width:0}
 .sheet-meta{font:700 condensed 20px var(--display);font-variant-numeric:tabular-nums;text-align:end;display:flex;flex-direction:column;align-items:flex-end}
 .sheet-meta span{font:600 12px var(--body);color:var(--muted)}
@@ -509,7 +514,7 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .sheet .training-rest{display:flex;flex-direction:column;gap:10px}
 .pick-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .pick .stripe{width:6px;align-self:stretch;border-radius:4px;background:var(--type,var(--other))}
-.pick.is-next{border:2px solid var(--accent-line)}
+.pick.is-next{background:var(--accent-soft);border-color:transparent}
 .weight-entry{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;border-radius:20px;border:2px solid var(--accent-line);background:var(--sunk)}
 .weight-entry #bWeight{width:min(200px,60%);border:0;background:transparent;text-align:end;font:800 condensed 72px/1 var(--display);font-variant-numeric:tabular-nums;padding:0;min-height:80px}
 .weight-entry #bWeight:focus{outline:none}

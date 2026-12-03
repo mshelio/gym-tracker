@@ -763,6 +763,7 @@ onLanguageChange(changeLanguage);
 document.addEventListener("change",event=>{if(event.target?.id==="language-preference")setLanguage(event.target.value);});
 function render(){
   syncMuscleLinks();  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === (TAB_FOR[S.tab] || S.tab) ? "page" : "false"));
+  document.querySelector(".settings-launch")?.setAttribute?.("aria-current",S.tab==="more"||S.tab==="data"?"page":"false");
   const active = document.activeElement, key = active && active.dataset ? active.dataset.key : null;
   const mapFocus = S.tab==="progress" && active?.matches?.(".muscle-map [data-muscle]") ? {muscle:active.dataset.muscle,id:active.id} : null;
   const selStart = key && "selectionStart" in active ? active.selectionStart : null;
@@ -1050,7 +1051,7 @@ const workoutExpanded = new Set();
 
 /* ---------- bottom sheets ---------- */
 function sheetHead(eyebrow,title,meta=""){
- return `<header class="sheet-head"><div>${eyebrow?`<p class="eyebrow">${eyebrow}</p>`:""}<h2 id="sheet-title" class="display-title">${title}</h2></div>${meta?`<p class="sheet-meta">${meta}</p>`:""}</header>`;
+ return `<header class="sheet-head"><div>${eyebrow?`<p class="eyebrow">${eyebrow}</p>`:""}<h2 id="sheet-title" class="display-title">${title}</h2></div>${meta?`<p class="sheet-meta">${meta}</p>`:""}<button type="button" class="icon-btn sheet-close" data-act="sheetclose" aria-label="${t("Close")}">${icon('close')}</button></header>`;
 }
 function swapSheet(){
  const next=nextSlot(),active=activeWorkoutId();
@@ -1155,7 +1156,7 @@ function sheetMarkup(s=sheet){
  if(!s||!S.ready)return "";
  const body=s.kind==="swap"?swapSheet():s.kind==="weight"?weightSheet():s.kind==="session"&&getDay(S.dayId)?sessionSheet():s.kind==="exercise"?exerciseSheet(s.g||"",+s.i):s.kind==="set"?setSheet(s.g||"",+s.i,+s.j):s.kind==="muscles"?muscleSheet(s.name):s.kind==="reschedule"?rescheduleSheet():"";
  if(!body)return "";
- return `<div class="sheet-layer" data-sheet-layer><button type="button" class="sheet-backdrop" data-act="closesheet" tabindex="-1" aria-label="${t("Close")}"></button><section class="sheet sheet-${esc(s.kind)}" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><span class="sheet-grabber" aria-hidden="true"></span>${body}</section></div>`;
+ return `<div class="sheet-layer" data-sheet-layer><button type="button" class="sheet-backdrop" data-act="closesheet" tabindex="-1" aria-hidden="true"></button><section class="sheet sheet-${esc(s.kind)}" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><span class="sheet-grabber" aria-hidden="true"></span>${body}</section></div>`;
 }
 
 function exerciseCard(d,e,i,isOpen,group="base"){
@@ -1211,7 +1212,7 @@ function viewLog(){
   return `<header class="session-bar session-toolbar" aria-label="${t("Session controls")}">
     <button type="button" class="icon-btn" data-act="minimize" aria-label="${t("Minimize workout")}">${icon('down')}</button>
     <div class="page-intro session-title"><h1>${esc(day.name)}</h1><button type="button" class="session-clock state-${clock.state}" data-act="${startAction}" aria-label="${clockLabel}"><span class="clock-icon" aria-hidden="true">${icon(clock.state==="running"?'pause':'play')}</span><strong data-timer="workout">${timerLabel(timerTools.workoutElapsed(clock))}</strong><span class="sr-only" data-clock-state>${clockState(clock)}</span></button></div>
-    <button type="button" class="icon-btn" data-act="opensheet" data-sheet="session" aria-label="${t("Session options")}">${icon('sliders')}</button>
+    <button type="button" class="icon-btn" data-act="opensheet" data-sheet="session" aria-label="${t("Session options")}">${icon('more')}</button>
     <button type="button" class="btn primary finish-btn" data-act="reviewworkout" aria-label="${t("Finish workout")}">${t("Finish")}</button>
     <div class="session-progress"><div><span>${t("Exercise {position} of {total}",{position,total:totalExercises})}</span><span>${t("{done} / {total} sets done",{done:`<b id="loggedSets">${done}</b>`,total})}</span></div><progress class="sr-only" aria-label="${t("Completed sets")}" max="${total||1}" value="${done}" data-session-meter></progress>${sessionBarbell(d,firstOpen,done,total)}</div>
   </header>
@@ -2001,7 +2002,7 @@ $("#app").addEventListener("click", async e => {
    const name=b.dataset.name??S.editing?.ex?.[+b.dataset.row]?.n;
    if(b.dataset.sheet==="muscles"&&!String(name||"").trim()){toast(t("Name the exercise first."));return;}
    openSheet({kind:b.dataset.sheet,g:b.dataset.g||"",i:b.dataset.i,j:b.dataset.j,name},b);return;}
-  if(act==="closesheet"){closeSheet();return;}
+  if(act==="closesheet"||act==="sheetclose"){closeSheet();return;}
   if(act==="weekswap"){try{const name=await weekSwap(b.dataset.date);sheet=null;S.dayId=nextDayId();render();toast(todayOverride()?.type==="rest"?t("{name} moved. Rest today.",{name}):t("{name} is on for today.",{name}));}catch(err){toast(err.message||t("Could not swap days."));}return;}
   if(act==="weekswapundo"){try{await weekSwapUndo();S.dayId=nextDayId();render();toast(t("Swap undone. Back to your usual week."));}catch(err){toast(err.message||t("Could not undo the swap."));}return;}
   if(act==="editplan"){const s=activeSchedule();if(!s)return;S.scheduleEditing=JSON.parse(JSON.stringify(s));S.manageSchedules=false;S.editing=null;sheet=null;navigateView("plan");render();return;}

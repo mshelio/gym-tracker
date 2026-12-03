@@ -24,6 +24,24 @@ test('session menus are told apart and only sets keep the dots menu',async({page
  await expect(clock.locator('.clock-icon path')).toHaveAttribute('fill','currentColor');
 });
 
+test('sheets have a visible Close, the session menu is ⋯, and Settings marks itself as the current page',async({page})=>{
+ await page.goto('/gym-tracker/');
+ await library(page);
+ await startTemplate(page,'Pull A');
+ // Horizontal dots for the session menu, unlike the vertical set menus and the labelled exercise Options.
+ const menu=page.getByRole('button',{name:'Session options',exact:true});
+ const cy=await menu.locator('svg circle').evaluateAll(cs=>cs.map(c=>c.getAttribute('cy')));
+ expect(new Set(cy).size).toBe(1);
+ await menu.click();
+ await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
+ await expect(page.getByRole('dialog')).toHaveCount(0);
+ await page.getByRole('button',{name:'Minimize workout',exact:true}).click();
+ const settings=page.locator('.settings-launch');
+ await expect(settings).toHaveAttribute('aria-current','false');
+ await settings.click();
+ await expect(settings).toHaveAttribute('aria-current','page');
+});
+
 test('closed exercises show a chevron and a started count stands out',async({page})=>{
  await page.goto('/gym-tracker/');
  await library(page);
