@@ -1,6 +1,6 @@
 import { MUSCLE_REGIONS, MUSCLE_HEADS } from "./muscle-map-data.js";
 import { ANATOMY_PATHS, ANATOMY_VIEWBOX, ANATOMY_OUTLINE } from "./anatomy-paths.js";
-import { t, lang } from "./i18n.js";
+import { t, lang, listComma } from "./i18n.js";
 
 // Body artwork is adapted from lilbuda/muscle-graph under MIT (see js/anatomy-paths.js).
 // Every drawn region is one muscle head. The analytics still count work per muscle group,
@@ -126,7 +126,7 @@ export function renderExerciseMusclePreview(metadata) {
  if(!metadata||!metadata.primaryMuscle||!Object.hasOwn(MUSCLE_REGIONS,metadata.primaryMuscle))return `<p class="muted">${t("Muscle classification unavailable for this exercise.")}</p>`;
  const secondary=new Set((metadata.secondaryMuscles||[]).filter(m=>Object.hasOwn(MUSCLE_REGIONS,m)&&m!==metadata.primaryMuscle));
  const focus=new Set((metadata.focus||[]).filter(head=>HEAD_GROUP[head]===metadata.primaryMuscle));
- const primaryName=humanize(metadata.primaryMuscle),secondaryNames=[...secondary].map(humanize).join(", ");
+ const primaryName=humanize(metadata.primaryMuscle),secondaryNames=[...secondary].map(humanize).join(listComma());
  const emphasis=focus.size?joinAnd([...focus].map(headLabel)).toLowerCase():"";
  // With an emphasis, the named heads are drawn as primary and the rest of that muscle as secondary.
  const kindOf=(head,group)=>group===metadata.primaryMuscle?(!focus.size||focus.has(head)?"primary":"secondary"):secondary.has(group)?"secondary":"inactive";

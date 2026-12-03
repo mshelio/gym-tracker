@@ -162,3 +162,54 @@ test('a body entry saved without a unit reads in the chosen body-weight unit',as
  await expect(page.locator('main')).toContainText('80 kg');
  await expect(page.locator('main')).not.toContainText('80 lb');
 });
+
+test('an ordinary finish is calm; a new best gets the loaded bar and says what it was',async({page})=>{
+ await page.addInitScript(()=>{if(localStorage.getItem('ppl-tracker-v1'))return;localStorage.setItem('gt-welcome-v1','done');
+  localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[{id:'old',date:'2026-10-01',dayId:'pullA',dayName:'Pull A',type:'pull',createdAt:1,notes:'',exercises:[{name:'Barbell row',unit:'lb',sets:[{w:200,r:8,type:'working',completed:true}]}]}],body:[],custom:[],schedules:[],drafts:{},preferences:{}}));});
+ await page.goto('/gym-tracker/');
+ await startTemplate(page,'Pull A');
+ await logSet(page,'Barbell row',1,{w:100,r:8});
+ await page.getByRole('button',{name:'Finish workout',exact:true}).click();
+ await page.getByRole('button',{name:'Save session',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Workout complete',exact:true})).toBeVisible();
+ await expect(page.locator('.session-summary')).toHaveClass(/is-quiet/);
+ await expect(page.locator('.summary-burst, .summary-lead')).toHaveCount(0);
+ await page.getByRole('button',{name:'Back to Today',exact:true}).click();
+ await startTemplate(page,'Pull A');
+ await logSet(page,'Barbell row',1,{w:250,r:8});
+ await page.getByRole('button',{name:'Finish workout',exact:true}).click();
+ await page.getByRole('button',{name:'Save session',exact:true}).click();
+ await expect(page.locator('.summary-lead')).toHaveText(/^New best on Barbell row$|^\d+ new personal records$/);
+ await expect(page.locator('.summary-burst .summary-barbell')).toHaveCount(1);
+ await expect(page.locator('.pr-row').first()).toContainText('Barbell row');
+});
+
+test('Arabic lists use the Arabic comma and built-in exercise names stay marked as English',async({page})=>{
+ await page.goto('/gym-tracker/');
+ await page.locator('.settings-launch').click();
+ await page.locator('#language-preference').selectOption('ar');
+ await expect(page.locator('html')).toHaveAttribute('dir','rtl');
+ await expect(page.locator('.settings-data p')).toContainText('،');
+ await expect(page.locator('.settings-data p')).not.toContainText(', ');
+ await page.locator('nav.tabs [data-tab=plan]').click();
+ await page.locator('.subnav [data-destination=exercises]').click();
+ await expect(page.locator('.exercise-row__name bdi[lang=en]').filter({hasText:/^Barbell bench press$/})).toHaveCount(1);
+});
+
+test('wide screens put the workout and the week side by side; phones keep one column',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto('/gym-tracker/');
+ const workout=page.locator('.today-workout'),week=page.locator('.week-overview');
+ await expect(workout).toBeVisible();
+ const [a,b]=[await workout.boundingBox(),await week.boundingBox()];
+ expect(b.x).toBeGreaterThan(a.x+a.width-1);
+ await page.getByRole('button',{name:'Settings',exact:true}).click();
+ const [p,d]=[await page.locator('.settings-form').boundingBox(),await page.locator('.settings-data').boundingBox()];
+ expect(d.x).toBeGreaterThan(p.x+p.width-1);
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('nav.tabs [data-tab=home]').click();
+ const [c,e]=[await page.locator('.today-workout').boundingBox(),await page.locator('.week-overview').boundingBox()];
+ // One column: the week sits above the workout, not beside it.
+ expect(e.y+e.height).toBeLessThanOrEqual(c.y+1);
+ expect(c.width).toBeGreaterThan(300);
+});

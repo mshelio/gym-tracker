@@ -566,6 +566,13 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .summary-stats b{display:block;font:700 condensed 34px/1.05 var(--display);font-variant-numeric:tabular-nums}
 .summary-stats small{font-size:12px;color:var(--muted)}
 .pr-list p{display:flex;align-items:center;gap:8px;font-weight:600}
+/* What made this session worth celebrating, in one line under the title. */
+.lift-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.summary-lead{margin:-4px 0 0;font:700 condensed 26px/1.15 var(--display);color:var(--ink)}
+/* An ordinary session: the same facts, without the loaded bar or the big title. */
+.session-summary.is-quiet{padding-top:calc(20px + var(--safe-t))}
+.session-summary.is-quiet::before{display:none}
+.session-summary.is-quiet .display-title{font-size:clamp(40px,12vw,56px)}
 .pr-row{display:flex;justify-content:space-between;gap:12px;font-size:14px}
 .pr-row b{font:700 condensed 18px var(--display)}
 .next-up{display:flex;align-items:center;gap:8px}
@@ -1019,6 +1026,26 @@ progress::-webkit-progress-bar,progress::-webkit-progress-value,progress::-moz-p
  .resume-bar{inset-inline-start:calc(248px + 24px);inset-inline-end:24px;bottom:24px}
  .bottom-actions{position:sticky;margin:8px -32px 0;padding-inline-start:32px;padding-inline-end:32px}
  html[data-view="review"] #app,html[data-view="summary"] #app{padding-bottom:40px}
+}
+
+/* ---------- wide desktop ----------
+   From 1200px the summary pages use a second column instead of a narrow strip down the middle:
+   the main block on the left, what supports it on the right. Long lists keep one column. */
+@media(min-width:1200px){
+ html:is([data-view="home"],[data-view="progress"],[data-view="lifts"],[data-view="body"],[data-view="more"]) #app{max-width:1120px}
+ .today-dashboard:has(>.today-workout){display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px 28px;align-items:start}
+ .today-dashboard:has(>.today-workout)>*{grid-column:2}
+ .today-dashboard>.today-workout{grid-column:1;grid-row:1 / span 4}
+ :is(.view-progress,.view-lifts,.view-body,.view-more){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 28px;align-items:start}
+ :is(.view-progress,.view-lifts,.view-body,.view-more)>*{grid-column:1 / -1}
+ .view-progress>.progress-summary{grid-column:1;grid-row:span 3}
+ .view-progress>:is(.progress-range,.analytics-dashboard,.muscle-analytics){grid-column:2}
+ .view-lifts>.lift-hero{grid-column:1}
+ .view-lifts>.lift-side{grid-column:2}
+ .view-body>.progress-body{grid-column:1;grid-row:span 2}
+ .view-body>.progress-body~.section{grid-column:2}
+ .view-more>.settings-form{grid-column:1;grid-row:span 3}
+ .view-more>:is(.settings-data,.settings-updates,.settings-help){grid-column:2}
 }
 
 /* ---------- motion & contrast preferences ---------- */

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- On a wide screen (1200px and up), Today, Progress, Lifts, Body and Settings use a second column: the workout beside the week and your numbers, insights beside the charts, the lift chart beside its records, preferences beside your data. Phones and narrower windows keep one column.
 - When a search in Plan → Exercises finds nothing, **Add "<name>" as a new exercise** opens the muscle picker for it. Once you choose its main muscle it joins the list under that muscle.
 - Metric or imperial. The welcome asks "Metric or imperial?" (kilograms and meters, or pounds and yards) instead of kilograms or pounds, and Settings has a **Units** row in place of "Default weight unit". It sets the unit for new workouts; sets already logged keep theirs.
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
@@ -32,6 +33,8 @@
 - Settings → Your data is one line: what's stored and when you last exported a backup ("Not backed up yet, so this browser holds the only copy"), with a note only if the browser may clear it. Data & Backups drops the paragraph that repeated the same warning.
 - Plan → Exercises opens with one line: how many exercises there are, grouped by the muscle they train most. The YouTube note sits under each video link instead. Exercises without muscles are grouped under **Not linked**, the same words as the Link muscles button.
 - "est. 1RM" is written out as "estimated 1RM" on Lifts, in the chart, in records and on the exercise card.
+- Workout complete scales with the session. A new best names it ("New best on Barbell row") above the records and loads the bar; so do your first workout, your 10th and every 25th. An ordinary session gets a calm confirmation without the bar.
+- In Arabic, lists use the Arabic comma (،). Built-in exercise names are still English in French and Arabic; they're now marked as English, so they keep their reading order inside Arabic text and screen readers read them as English.
 - A body entry saved without a unit (from an older backup) shows in your body-weight unit rather than pounds. Importing a version 1–3 backup uses that backup's own body-weight unit for such entries when it has one.
 - History is a plain list: rows divided by lines, with a small workout-colour dot in place of a card with a coloured stripe. A set's notes read "60×8 (failure, 90s rest)" rather than being joined with dots, and a few other dot-joined lists use commas.
 

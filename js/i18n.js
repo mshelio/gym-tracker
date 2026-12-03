@@ -59,6 +59,8 @@ export function resolveLanguage(pref=languagePreference()){
 }
 export const lang=()=>current;
 export const isRTL=()=>current==='ar';
+// The separator between list items: Arabic writes "،".
+export const listComma=()=>current==='ar'?'، ':', ';
 // The locale passed to Intl. English keeps the browser's own default so dates read as before;
 // Arabic pins Latin digits and the Gregorian calendar, which inputs and charts rely on.
 export function intlLocale(){
