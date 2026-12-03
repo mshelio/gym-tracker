@@ -253,7 +253,7 @@ test('ticking an untouched set logs last time\'s numbers, and only when there ar
  // No history yet: nothing to accept, so the tick asks for reps and the fill button is off.
  await expect(page.getByRole('button',{name:'Fill from last time'}).first()).toBeDisabled();
  await page.getByRole('button',{name:'Barbell row set 1 mark complete',exact:true}).click();
- await expect(page.locator('.set-issue')).toHaveText('Enter reps before completing a set.');
+ await expect(page.locator('.set-issue')).toHaveText(/Type the reps you did\. The target is \d+–\d+\.$/);
  await openSetOptions(page,'Barbell row',1);
  await page.getByRole('dialog').getByRole('button',{name:'Warm-up',exact:true}).click();
  await closeSheet(page);
@@ -272,7 +272,7 @@ test('ticking an untouched set logs last time\'s numbers, and only when there ar
  // A row someone has started typing in is never filled for them.
  await page.getByRole('textbox',{name:/Barbell row set 2 weight/}).fill('90');
  await page.getByRole('button',{name:'Barbell row set 2 mark complete',exact:true}).click();
- await expect(page.locator('.set-issue')).toHaveText('Enter reps before completing a set.');
+ await expect(page.locator('.set-issue')).toHaveText(/Type the reps you did\. The target is \d+–\d+\.$/);
 });
 
 const readSnapshot=page=>page.evaluate(()=>new Promise((ok,no)=>{const q=indexedDB.open('gym-tracker',1);q.onerror=()=>no(q.error);q.onsuccess=()=>{const db=q.result,r=db.transaction('snapshots','readonly').objectStore('snapshots').get('primary');r.onsuccess=()=>{db.close();ok(r.result)};r.onerror=()=>no(r.error);};}));

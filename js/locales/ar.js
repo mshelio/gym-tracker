@@ -1133,6 +1133,7 @@ registerLanguage("ar", {
  "Got it": "فهمت",
  "Once you've logged a few sessions, this page sums up your training in plain words. Lifts, History and Body, in the tabs above, hold your records, past sessions and body weight.": "بعد بضع حصص، تلخص هذه الصفحة تدريبك بكلمات بسيطة. الرفعات والسجل والجسم، في الألسنة أعلاه، تضم أرقامك القياسية وحصصك السابقة ووزنك.",
  "Light or dark, language, units, rest time and weight suggestions. Your log is saved only on this device, so now and then save a backup from Data & Backups, further down.": "فاتح أو داكن، اللغة، الوحدات، وقت الراحة واقتراحات الوزن. سجلك محفوظ على هذا الجهاز فقط، لذا احفظ نسخة احتياطية من حين لآخر من البيانات والنسخ الاحتياطية، في الأسفل.",
+ "Type the reps you did. The target is {range}.": "أدخل التكرارات التي أديتها. الهدف {range}.",
  "Back a step": "رجوع",
  "Choose your language": "اختر لغتك",
  "You can change this later in Settings.": "يمكنك تغييرها لاحقًا من الإعدادات.",

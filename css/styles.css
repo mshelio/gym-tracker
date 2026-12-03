@@ -399,6 +399,7 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .setrow input{height:54px;width:100%;text-align:center;font:700 condensed 26px var(--display);font-variant-numeric:tabular-nums;padding:0 4px;border-radius:14px;background:var(--field)}
 /* What last time suggests is quieter than what has been entered, so an empty row never reads as a logged one. */
 .setrow input::placeholder{font:500 18px var(--body);font-stretch:normal;color:var(--muted);opacity:1}
+.setrow input.is-target::placeholder{font-weight:400;font-size:15px;opacity:.7}
 .setrow input:not(:placeholder-shown){border-color:var(--muted)}
 .setrow input:focus{border:2px solid var(--accent-line)}
 .set-complete{width:52px;height:54px;border-radius:14px;border:2px solid var(--muted);background:transparent;color:var(--muted);display:grid;place-items:center;padding:0}

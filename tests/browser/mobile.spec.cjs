@@ -33,7 +33,7 @@ test('set rows stay minimal and advanced set details open in a sheet',async({pag
 });
 test('mobile rest countdown stays accessible outside fullscreen dialog', { tag: ['@mobile-webkit'] },async({page})=>{
  await page.goto('/gym-tracker/');await enterSession(page);
- await page.getByRole('button',{name:'Barbell row set 1 mark complete',exact:true}).click();await expect(page.locator('.set-issue')).toHaveText('Enter reps before completing a set.');
+ await page.getByRole('button',{name:'Barbell row set 1 mark complete',exact:true}).click();await expect(page.locator('.set-issue')).toHaveText(/Type the reps you did\. The target is \d+–\d+\.$/);
  await page.getByRole('spinbutton',{name:'Barbell row set 1 reps',exact:true}).fill('8');await page.getByRole('button',{name:'Barbell row set 1 mark complete',exact:true}).click();
  await expect(page.locator('[data-timer=rest]')).toHaveText(/01:/);
  await page.getByRole('button',{name:'Open rest timer',exact:true}).click();
