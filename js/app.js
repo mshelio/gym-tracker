@@ -692,7 +692,7 @@ function viewSessionReview(){
  const unticked=total-count-empty-(sessionReview.includeUnticked?0:pending),plural=n=>n===1?"":"s";
  const leftOut=[empty>0?t("{n} empty sets",{n:empty}):"",unticked>0?t("{n} unticked sets",{n:unticked}):""].filter(Boolean);
  const units=[...new Set(sessionReview.exercises.map(e=>e.unit))];
- const volume=units.length===1?Math.round(sessionReview.exercises.reduce((n,e)=>measureOf(e)!=="reps"?n:n+e.sets.reduce((m,x)=>m+x.w*x.r,0),0)):null;
+ const volume=units.length===1?Math.round(sessionReview.exercises.reduce((n,e)=>measureOf(e)!=="reps"||isAssisted(e.name)?n:n+e.sets.reduce((m,x)=>m+x.w*x.r,0),0)):null;
  return `<section class="session-review" aria-labelledby="review-heading"><button class="link-btn back-btn" data-act="backtosession">${icon('back')} ${t("Keep training")}</button><h1 id="review-heading" class="eyebrow-heading">${t("Review session")}</h1><p class="muted">${t("Clock paused at {time}",{time:timerLabel(timerTools.workoutElapsed(draft.workoutTimer))})}</p><h2 class="display-title">${esc(sessionReview.dayName)}</h2>
  <div class="stats"><div class="stat"><b>${count}</b><small>${t("sets logged",{n:count})}</small></div><div class="stat"><b>${sessionReview.exercises.length}</b><small>${t("exercises",{n:sessionReview.exercises.length})}</small></div>${volume!=null?`<div class="stat"><b>${volume.toLocaleString(intlLocale())}</b><small>${t("{unit} volume",{unit:esc(units[0])})}</small></div>`:''}</div>
  ${pending>0&&sessionReview.forcedInclude?`<p class="notice" id="review-pending" role="status">${icon('info')} ${t("You didn't tick any sets, so every set with reps will be saved. To save only some, go back and tick them.")}</p>`:pending>0?`<p class="notice" id="review-pending" role="status">${icon('info')} ${t("{n} sets have reps but aren't ticked.",{n:pending})}</p><label class="toggle-row"><span>${t("Include them")}</span><input type="checkbox" id="review-include-unticked" data-act="reviewinclude" aria-describedby="review-pending" ${sessionReview.includeUnticked?"checked":""}></label>`:''}
@@ -1308,7 +1308,7 @@ function viewHistory(){
     const gd = getDay(s.dayId); const day = { name: s.dayName || (gd && gd.name) || t("Workout"), type: (gd && gd.type) || s.type || "other" };
     const sets = (s.exercises||[]).reduce((a,e)=>a+(e.sets||[]).length,0);
     // Every row shows volume in one unit so sessions can be compared down the list, counting weighted rep sets only.
-    const lifts=(s.exercises||[]).filter(e=>measureOf(e)==="reps"),vu=historyUnit;
+    const lifts=(s.exercises||[]).filter(e=>measureOf(e)==="reps"&&!isAssisted(e.name)),vu=historyUnit;
     const hard = hardSetCount([s]), counts = [t("{n} sets",{n:sets})];
     if(hard!==sets)counts.push(t("{n} hard sets",{n:hard}));
     const vol = Math.round(lifts.reduce((a,e)=>a+(e.sets||[]).reduce((b,x)=>b+(conv(x.w||0, exUnit(e,s), vu)||0)*(num(x.r)||0),0),0));
@@ -1340,7 +1340,7 @@ function cachedAnalytics(sessions,filter){
  if(analyticsCache.sessions!==sessions||analyticsCache.key!==key){
   const filtered=analyticsRange(sessions,filter);
   analyticsCache.sessions=sessions;analyticsCache.key=key;
-  analyticsCache.value={filtered,summary:analyticsSummary(filtered,{...filter,from:"",to:"",workout:"",exercise:filter.exercise,unit:filter.unit,includeExercisePoints:false})};
+  analyticsCache.value={filtered,summary:analyticsSummary(filtered,{...filter,from:"",to:"",workout:"",exercise:filter.exercise,unit:filter.unit,includeExercisePoints:false,excludeVolume:isAssisted})};
  }
  return analyticsCache.value;
 }
@@ -1398,8 +1398,8 @@ function progressInsights(){
  const unit=S.bodyUnit||"kg",now=today();
  const monday=dateOffset(now,-((new Date(now+"T12:00:00Z").getUTCDay()+6)%7));
  const recentFrom=dateOffset(monday,-28),recentTo=dateOffset(monday,-1),beforeFrom=dateOffset(monday,-56),beforeTo=dateOffset(monday,-29);
- const recent=analyticsSummary(S.sessions,{from:recentFrom,to:recentTo,unit,includeExercisePoints:false});
- const before=analyticsSummary(S.sessions,{from:beforeFrom,to:beforeTo,unit,includeExercisePoints:false});
+ const recent=analyticsSummary(S.sessions,{from:recentFrom,to:recentTo,unit,includeExercisePoints:false,excludeVolume:isAssisted});
+ const before=analyticsSummary(S.sessions,{from:beforeFrom,to:beforeTo,unit,includeExercisePoints:false,excludeVolume:isAssisted});
  const schedule=activeSchedule(),planned=schedule?.mode==="weekly"?schedule.days.filter(Boolean).length:null;
  const perWeek=recent.sessions/4,items=[];
  // Consistency: weeks in a row with at least one session, counting this week if it already has one.
@@ -1416,7 +1416,7 @@ function progressInsights(){
  }
  // Strength over the last eight weeks: the lift that grew most, and one that has stopped growing.
  const windowStart=dateOffset(monday,-56),byLift=new Map();
- for(const s of S.sessions)if(s.date>=windowStart)for(const name of new Set((s.exercises||[]).map(e=>e.name))){
+ for(const s of S.sessions)if(s.date>=windowStart)for(const name of new Set((s.exercises||[]).map(e=>e.name).filter(n=>!isAssisted(n)))){
   const best=calculateRecords([s],name,unit).estimated1RM;
   if(best){if(!byLift.has(name))byLift.set(name,[]);byLift.get(name).push({date:s.date,createdAt:s.createdAt||0,value:best.value});}
  }
@@ -1437,10 +1437,11 @@ function progressInsights(){
  const levelled=stalled&&stalled.name!==riser?.name?{tone:"watch",title:t("{name} has levelled off",{name:stalled.name}),detail:t("No new best in your last three sessions (best {best} {unit}). A small change in reps or load can restart it.",{best:+tidyNumber(stalled.best),unit}),lift:stalled.name}:null;
  // Balance: the muscles that get the least direct work each week.
  const muscles=muscleVolumeSummary(S.sessions,{from:recentFrom,to:recentTo,unit,secondaryCredit:0.5});
- const sets=new Map(muscles.primary.map(m=>[m.muscle,m.hardSets/4]));
+ // Helper work counts at half (secondaryCredit), as in Muscle balance, so a squatter's glutes aren't "0".
+ const sets=new Map();for(const m of [...muscles.primary,...muscles.secondary])sets.set(m.muscle,(sets.get(m.muscle)||0)+m.hardSets/4);
  const ranked=Object.keys(MUSCLE_HEADS).filter(m=>m!=="forearms"&&m!=="adductors").map(m=>[m,sets.get(m)||0]).sort((a,b)=>a[1]-b[1]);
  const low=ranked.filter(([,n])=>n<4).slice(0,2),top=ranked.at(-1);
- if(recent.sessions&&low.length&&top[1]>0)items.push({tone:"watch",title:t("{muscles} get the least work",{n:low.length,muscles:capitalize(listWords(low.map(([m])=>muscleWord(m))))}),detail:t("{counts} hard sets a week, against {top} for {muscle}.",{n:low.length===1?low[0][1]:low.length,counts:listWords(low.map(([,n])=>tidyNumber(n))),top:+tidyNumber(top[1]),muscle:muscleWord(top[0])}),section:"progress-muscles"});
+ if(recent.sessions&&low.length&&top[1]>0)items.push({tone:"watch",title:t("{muscles} get the least work",{n:low.length,muscles:capitalize(listWords(low.map(([m])=>muscleWord(m))))}),detail:t("{counts} hard sets a week, against {top} for {muscle}.",{n:low.length===1?low[0][1]:low.length,counts:listWords(low.map(([,n])=>tidyNumber(n))),top:+tidyNumber(top[1]),muscle:muscleWord(top[0])})+" "+t("Work as a helper muscle counts as half a set."),section:"progress-muscles"});
  if(levelled)items.push(levelled);
  const lead=recent.sessions?t("{n} sessions a week",{n:+tidyNumber(perWeek)}):t("No sessions in the last four weeks");
  const sub=recent.sessions?(planned?t("Your average over the last four full weeks, with {n} planned.",{n:planned}):t("Your average over the last four full weeks.")):t("The summary below fills in as you log workouts.");
@@ -1519,7 +1520,7 @@ function viewLifts(){
   const change = first ? Math.round(((last-first)/first)*100) : 0;
   const record=(label,value,note)=>`<div class="pr-card"><span class="eyebrow">${label}</span><strong>${value}</strong>${note?`<small class="muted">${note}</small>`:""}</div>`;
   return `<section class="section lift-hero" aria-label="${t("Estimated one-rep max trend")}"><div class="lift-controls"><label class="field-label lift-picker">${t("Exercise")}<select aria-label="${t("Exercise")}" data-act="progressEx">${names.map(n=>`<option ${n===S.progressEx?"selected":""}>${esc(n)}</option>`).join("")}</select></label>${analyticsFilterBar(filter)}</div><p class="eyebrow">${t("Best estimated 1RM")}</p><div class="lift-value"><b>${tidyNumber(best)}</b><span>${esc(pu)}</span>${pts.length>1?`<span class="delta ${change>0?"up":change<0?"down":""}">${change>0?"▲ ":change<0?"▼ ":""}${t("{percent}% since first log",{percent:Math.abs(change)})}</span>`:""}</div>${chartSVG(pts, "var(--accent-line)", t("{unit} est. 1RM",{unit:pu}))}<p class="muted">${t("Estimated 1RM uses the Epley formula on your best set each session, so heavier weights and extra reps both count as progress. Sessions logged in a different unit are converted.")}</p></section>
-   <section class="pr-summary" aria-label="${t("Personal records")}"><h3>${t("Personal records")}</h3><div class="pr-grid">${record(t("Heaviest"),records.heaviest?String(Math.round(records.heaviest.value*100)/100)+" "+records.unit:"—","")}${record(t("Most reps"),records.mostReps?records.mostReps.value:"—","")}${record(t("Best estimated 1RM"),records.estimated1RM?tidyNumber(records.estimated1RM.value)+" "+records.unit:"—","")}${record(t("Best exercise-session volume"),records.sessionVolume?fmtNum(Math.round(records.sessionVolume.value))+" "+records.unit:"—","")}</div><p class="muted">${t("Calculated for the selected exercise in matching sessions. Warm-up sets are excluded; drop sets contribute to volume. Ties share the record; estimated 1RM is calculated, not measured.")}</p>${glossary(["e1rm","volume"],pu)}</section>`;
+   <section class="pr-summary" aria-label="${t("Personal records")}"><h3>${t("Personal records")}</h3><div class="pr-grid">${record(t("Heaviest"),records.heaviest?String(Math.round(records.heaviest.value*100)/100)+" "+records.unit:"—","")}${record(t("Most reps"),records.mostReps?records.mostReps.value:"—","")}${record(t("Best estimated 1RM"),records.estimated1RM?tidyNumber(records.estimated1RM.value)+" "+records.unit:"—","")}${record(t("Best exercise-session volume"),records.sessionVolume&&!isAssisted(S.progressEx)?fmtNum(Math.round(records.sessionVolume.value))+" "+records.unit:"—","")}</div><p class="muted">${t("Calculated for the selected exercise in matching sessions. Warm-up sets are excluded; drop sets contribute to volume. Ties share the record; estimated 1RM is calculated, not measured.")}</p>${glossary(["e1rm","volume"],pu)}</section>`;
 }
 function viewBody(){
   const filter=S.analyticsFilter||{from:"",to:"",workout:"",exercise:""};

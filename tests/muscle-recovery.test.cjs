@@ -59,3 +59,9 @@ assert.equal(api.resolveExerciseMetadata("Standing machine calf raise").exercise
 console.log("PASS: recovery windows, head emphasis, session precedence, exclusions and catalog head names");
 assert.equal(api.resolveExerciseMetadata("45° back extension").exerciseId,"catalog:45-back-extension");assert.equal(api.resolveExerciseMetadata("45 degree back extension").exerciseId,"catalog:45-back-extension");
 links.setUserExerciseMuscles([["45° back extension",{primaryMuscle:"back"}]]);assert.deepEqual(links.resolveExerciseMetadata("Lower back extensions").secondaryMuscles,["glutes","hamstrings"],"an old link that matches the built-in main muscle is ignored");links.setUserExerciseMuscles([]);
+
+// An assist machine's counterweight is not weight lifted: hard sets count, volume doesn't.
+{const mv=new Function(strip("exercise-catalog.js")+strip("muscle-map-data.js")+strip("muscle-analytics.js")+"\nreturn {muscleVolumeSummary};")();
+ const out=mv.muscleVolumeSummary([{id:"a",date:"2026-11-02",exercises:[{name:"Assisted pull-up machine",unit:"kg",sets:[{w:50,r:8,type:"working",completed:true}]}]}],{unit:"kg",secondaryCredit:0.5});
+ assert.equal(out.volume,0,"assist weight is not volume");assert.equal(out.hardSets,1,"the assisted set is still a hard set");
+ console.log("PASS: assisted sets add hard sets but no volume");}

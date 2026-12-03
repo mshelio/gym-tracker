@@ -8,6 +8,8 @@ export function analyticsSummary(sessions=[],options={}){
  const collectPoints=options.includeExercisePoints!==false;
  let hardSets=0,totalVolume=0;
  const display=(v,u)=>u===unit?v:u==="lb"?v*KG:v/KG;
+ // The caller names exercises whose weight isn't weight lifted (an assist machine's counterweight).
+ const noVolume=typeof options.excludeVolume==="function"?options.excludeVolume:()=>false;
  for(const session of filtered){
   const date=session.date||"";
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
@@ -25,7 +27,7 @@ export function analyticsSummary(sessions=[],options={}){
     // Volume includes legitimate drop sets, but excludes warm-up.
     if(set.type==="warmup")continue;
     if(options.exercise&&ex.name!==options.exercise)continue;
-    const counted=!ex.measure||ex.measure==="reps",converted=display(w,from),volume=counted?converted*r:0;
+    const counted=!ex.measure||ex.measure==="reps",converted=display(w,from),volume=counted&&!noVolume(ex.name)?converted*r:0;
     row.volume+=volume;totalVolume+=volume;
     if(set.type!=="drop"&&set.type!=="reverse-drop"){row.hardSets++;hardSets++;}
     if(counted && collectPoints && (ex.name===options.exercise||!options.exercise)){

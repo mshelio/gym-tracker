@@ -16,6 +16,12 @@ const summary=analytics.analyticsSummary(sessions,{unit:'kg'});
 assert.equal(summary.volume,500,'only the bench press set counts toward volume');
 assert.equal(summary.hardSets,4,'timed and distance sets still count as hard sets');
 assert.ok(summary.exercisePoints.every(p=>p.exercise==='Bench press'),'strength points come from rep sets only');
+// An assist machine's counterweight is not weight lifted: no volume, but the set is still a hard set.
+const assisted=[{id:'p',date:'2026-11-03',createdAt:3,exercises:[{name:'Assisted pull-up machine',unit:'kg',sets:[{w:50,r:8}]},{name:'Bench press',unit:'kg',sets:[{w:100,r:5}]}]}];
+const assistedSummary=analytics.analyticsSummary(assisted,{unit:'kg',excludeVolume:n=>n==='Assisted pull-up machine'});
+assert.equal(assistedSummary.volume,500,'assist weight stays out of volume');
+assert.equal(assistedSummary.hardSets,2,'assisted sets still count as hard sets');
+assert.equal(analytics.analyticsSummary(assisted,{unit:'kg'}).volume,900,'without the option every rep set counts, as before');
 
 assert.deepEqual({...settings.normalizeExerciseSetting({restSeconds:120,dropPercent:25,dropCount:2})},{restSeconds:120,dropPercent:25,dropCount:2});
 assert.deepEqual({...settings.normalizeExerciseSetting({dropPercent:3,dropCount:4})},{},'out-of-range drop settings are dropped');
