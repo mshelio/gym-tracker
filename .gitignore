@@ -2,3 +2,7 @@ node_modules/
 test-results/
 playwright-report/
 .claude/worktrees/
+# Impeccable: per-computer settings and runtime state
+.impeccable/config.local.json
+.impeccable/hook.cache.json
+.impeccable/live/
