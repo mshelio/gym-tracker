@@ -18,7 +18,7 @@ The app has three tabs, each answering one question.
 - **Plan**: how do I train? Your schedule (tap a day to edit it), your workouts and the exercise encyclopedia (over 200 exercises grouped by muscle, with photos).
 - **Progress**: how am I doing? A summary in plain words, lift charts and personal records, a muscle map with recovery estimates, history as a list or a **Calendar**, and body weight. One date range menu sets the period, and each section explains its terms (hard sets, volume, estimated 1RM).
 
-Settings, behind the gear in the header, holds appearance (auto, light or dark), the language (English, Français or العربية, with Arabic laid out right to left), the default weight unit, the default rest time, progression suggestions, update checks with the version you're running, and Data & Backups.
+Settings, behind the gear in the header, holds appearance (auto, light or dark), the language (English, Français or العربية, with Arabic laid out right to left), metric or imperial units, the default rest time, progression suggestions, update checks with the version you're running, and Data & Backups.
 
 In a wide window the tabs move to a sidebar, History becomes a table and a workout's exercises sit in two columns.
 
@@ -27,7 +27,7 @@ In a wide window the tabs move to a sidebar, History becomes a table and a worko
 A new user gets a short welcome before anything else:
 
 1. **Choose your language**: English, Français or العربية. The screen translates as soon as you tap one.
-2. **Kilograms or pounds** for your lifts and body weight.
+2. **Metric or imperial**: kilograms and meters, or pounds and yards, for your lifts, distances and body weight.
 3. **A starting plan**: full body three days a week, upper and lower four days a week, Push / Pull / Legs, or set it up yourself. The plan starts on the day you set it up, so Today opens on a workout. You can also restore a backup here if you're moving from another phone.
 4. **A ten-step walkthrough**, about two minutes, which you can skip. It covers Today, the schedule, workouts, the exercise list, the progress overview, lifts and records, history, Settings and backups, and ends on your first workout.
 
@@ -35,10 +35,11 @@ Every choice can be changed later, and the tour can be replayed from **Settings 
 
 ## Training features
 
+- **Sets checked as you log them**: a set that can't be logged says why under its own row, and a weight far heavier than anything you've lifted is questioned once.
 - **Full-screen sessions** with a workout clock you can pause, a rest countdown after each set, and a review before saving (reachable from the bottom once every set is done).
 - **Supersets** of two to four exercises, run round by round with a round counter.
 - **Drop sets** with your own percentage (10–40%) and one to three drops, plus reverse drops.
-- **Timed holds and distance sets** (seconds or meters) for planks, carries and cardio. They are kept out of 1RM and volume maths.
+- **Timed holds and distance sets** (seconds, meters or yards) for planks, carries and cardio. They are kept out of 1RM and volume maths.
 - **PR attempts**: the weight that beats your best, a 50/70/85% warm-up ramp, a safety checklist and a celebration with your old best.
 - **Progression suggestions** based on your last working sets, set types (warm-up, working, drop), RIR and to-failure.
 - **Flexible schedules**: a repeating sequence or a weekly plan, with rest days you can swap for this week or permanently.

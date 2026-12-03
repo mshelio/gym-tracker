@@ -28,16 +28,16 @@ test('first run: language, unit and plan, then the ten-step tour', { tag: ['@cro
  await expect(title(page)).toHaveText('Choose your language');
  await next(page).click();
 
- await expect(title(page)).toHaveText('How do you weigh your lifts?');
- await expect(welcome(page).getByRole('button',{name:'Kilograms'})).toHaveAttribute('aria-pressed','true');
- await welcome(page).getByRole('button',{name:'Pounds'}).click();
- await expect(welcome(page).getByRole('button',{name:'Pounds'})).toHaveAttribute('aria-pressed','true');
+ await expect(title(page)).toHaveText('Metric or imperial?');
+ await expect(welcome(page).getByRole('button',{name:'Metric'})).toHaveAttribute('aria-pressed','true');
+ await welcome(page).getByRole('button',{name:'Imperial'}).click();
+ await expect(welcome(page).getByRole('button',{name:'Imperial'})).toHaveAttribute('aria-pressed','true');
  await next(page).click();
 
  await expect(title(page)).toHaveText('How do you want to start?');
  await expect(welcome(page).getByRole('button',{name:/^FB Full body/})).toHaveAttribute('aria-pressed','true');
  await welcome(page).getByRole('button',{name:'Back',exact:true}).click();
- await expect(welcome(page).getByRole('button',{name:'Pounds'})).toHaveAttribute('aria-pressed','true');
+ await expect(welcome(page).getByRole('button',{name:'Imperial'})).toHaveAttribute('aria-pressed','true');
  await next(page).click();
  await next(page).click();
 

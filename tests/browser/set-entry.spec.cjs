@@ -13,7 +13,7 @@ test('weight adjustments preserve other sets and do not start rest',async({page}
 });
 test('a decimal comma weight is saved as a decimal',async({page})=>{
  await page.goto('/gym-tracker/');
- await page.getByRole('button',{name:'Settings',exact:true}).click();await page.getByLabel('Default weight unit').selectOption('kg');await expect(page.locator('#toast')).toHaveText('Preference saved');
+ await page.getByRole('button',{name:'Settings',exact:true}).click();await page.getByLabel('Units').selectOption('kg');await expect(page.locator('#toast')).toHaveText('Preference saved');
  await page.reload();await enterSession(page);
  const weight=page.getByRole('textbox',{name:'Barbell row set 1 weight in kilograms',exact:true});
  await expect(weight).toHaveAttribute('inputmode','decimal');

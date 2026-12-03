@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- Metric or imperial. The welcome asks "Metric or imperial?" (kilograms and meters, or pounds and yards) instead of kilograms or pounds, and Settings has a **Units** row in place of "Default weight unit". It sets the unit for new workouts; sets already logged keep theirs.
+- Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
+
 ### Fixed
 - A set that can't be logged says why under its own row, and the field is marked: "Reps must be a whole number, 1 or more." for −5, instead of "Enter reps" in a toast at the top of the screen. Typing a correction clears it.
 - A weight far heavier than anything logged for that lift (or over 500 kg / 1,100 lb) is questioned once; tick again to log it anyway.

@@ -194,6 +194,13 @@
             "time",
             "distance"
           ]
+        },
+        "distanceUnit": {
+          "type": "string",
+          "enum": [
+            "m",
+            "yd"
+          ]
         }
       },
       "required": [
@@ -364,6 +371,13 @@
             "reps",
             "time",
             "distance"
+          ]
+        },
+        "distanceUnit": {
+          "type": "string",
+          "enum": [
+            "m",
+            "yd"
           ]
         }
       },
@@ -546,6 +560,13 @@
             "reps",
             "time",
             "distance"
+          ]
+        },
+        "distanceUnit": {
+          "type": "string",
+          "enum": [
+            "m",
+            "yd"
           ]
         }
       },
