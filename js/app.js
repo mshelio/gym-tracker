@@ -523,7 +523,7 @@ async function weekSwapUndo(){
 // The day's plate, cropped by the card's edge: a colour for push, pull and legs, plain iron for everything else.
 function heroPlate(type){
  const stamp=type==="rest"?t("Rest"):type==="other"?"Gym Tracker":TYPE_LABEL[type];
- return `<svg class="hero-plate" viewBox="0 0 400 400" aria-hidden="true"><defs><path id="hero-plate-arc" d="M200 200m-150 0a150 150 0 1 1 300 0a150 150 0 1 1-300 0"/></defs><circle cx="200" cy="200" r="194" class="rim"/><circle cx="200" cy="200" r="176"/><circle cx="200" cy="200" r="118"/><circle cx="200" cy="200" r="62"/><circle cx="200" cy="200" r="26" class="bore"/><text><textPath href="#hero-plate-arc" startOffset="3%">${esc(stamp)}</textPath><textPath href="#hero-plate-arc" startOffset="53%">${esc(stamp)}</textPath></text></svg>`;
+ return `<svg class="hero-plate" viewBox="0 0 400 400" aria-hidden="true"><defs><path id="hero-plate-arc" d="M200 200m-150 0a150 150 0 1 1 300 0a150 150 0 1 1-300 0"/></defs><circle cx="200" cy="200" r="194" class="rim"/><circle cx="200" cy="200" r="176"/><circle cx="200" cy="200" r="118"/><circle cx="200" cy="200" r="62"/><circle cx="200" cy="200" r="26" class="bore"/><text><textPath href="#hero-plate-arc" startOffset="37%">${esc(stamp)}</textPath><textPath href="#hero-plate-arc" startOffset="87%">${esc(stamp)}</textPath></text></svg>`;
 }
 function heroThumbs(day){
  const shown=day.ex.filter(e=>exerciseImageFor(e.n)).slice(0,5);if(!shown.length)return "";

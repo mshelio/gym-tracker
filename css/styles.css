@@ -711,6 +711,7 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .hist-main{display:flex;flex-direction:column;min-width:0}
 .hist-main strong{font:700 17px/1.25 var(--body);overflow-wrap:anywhere}
 .hist-main .muted{font-size:13px}
+p,li,dd{text-wrap:pretty}
 .set-issue{display:flex;gap:6px;align-items:flex-start;margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:var(--danger-soft,rgba(200,40,40,.08));color:var(--danger,#b42318);font-size:14px;line-height:1.35;text-wrap:pretty}
 .set-issue svg{flex-shrink:0;width:16px;height:16px;margin-top:1px}
 .workout-set-row input[aria-invalid="true"]{border-color:var(--danger,#b42318);box-shadow:inset 0 0 0 1px var(--danger,#b42318)}
@@ -1181,7 +1182,7 @@ html[data-input=pointer] .pk-option:focus-visible{box-shadow:none}
 #welcome{--control:#737c85;--bg:#0e1114;--surface:#181c21;--surface-2:#252a30;--sunk:#0a0c0f;--line:#2b3138;--line-strong:#444c55;--ink:#f1f2ee;--muted:#a3abb3;
  --accent:#4466f5;--accent-ink:#fff;--accent-text:#9db0ff;--accent-soft:#1a2350;--accent-line:#6f8aff;--focus:#9db0ff;--iron:#39414a;
  position:fixed;inset:0;z-index:1100;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;color:var(--ink);color-scheme:dark;
- background:radial-gradient(120% 60% at 85% 108%,#1b2740 0,transparent 60%),radial-gradient(90% 50% at 0 0,#1a1f25 0,transparent 70%),var(--bg)}
+ background:var(--bg)}
 /* Chalk dust on the floor. */
 #welcome::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;background-image:radial-gradient(rgba(241,242,238,.09) 1px,transparent 1.4px),radial-gradient(rgba(241,242,238,.05) 1px,transparent 1.6px);background-size:23px 23px,37px 37px;background-position:0 0,11px 17px;mask-image:linear-gradient(to bottom,transparent 30%,#000)}
 .welcome-plate{position:fixed;inset-block-end:-34vmin;inset-inline-end:-38vmin;width:min(118vmin,760px);height:auto;pointer-events:none;opacity:.5;transform:rotate(0deg);transition:transform .9s cubic-bezier(.2,.8,.2,1)}
@@ -1229,7 +1230,7 @@ html[data-input=pointer] .pk-option:focus-visible{box-shadow:none}
  box-shadow:inset 0 0 0 5px var(--iron),0 14px 30px -18px #000;transition:transform .35s cubic-bezier(.2,.8,.2,1.2),background-color .2s,color .2s}
 .unit-plate b{position:absolute;inset-block-start:15%;inset-inline:0;text-align:center;font:800 clamp(30px,9.5vw,44px)/1 var(--display);font-stretch:75%}
 .unit-plate i{position:absolute;inset-block-end:17%;inset-inline:0;text-align:center;font:700 15px/1 var(--display);font-style:normal;letter-spacing:.08em;text-transform:uppercase}
-.welcome-unit.is-on .unit-plate{color:#fff;background-color:var(--accent);box-shadow:inset 0 0 0 5px #2f4fe0,0 18px 34px -16px rgba(74,107,255,.7);transform:rotate(-8deg) scale(1.04);
+.welcome-unit.is-on .unit-plate{color:#fff;background-color:var(--accent);box-shadow:inset 0 0 0 5px #2f4fe0;transform:rotate(-8deg) scale(1.04);
  background-image:radial-gradient(circle,var(--bg) 0 9%,#2f4fe0 9.5% 11%,transparent 11.5%),radial-gradient(circle,transparent 0 61%,#2f4fe0 61.5% 62.5%,transparent 63%)}
 .unit-name{font-weight:650;font-size:16px}
 .unit-name small{display:block;margin-top:2px;font-size:13px;font-weight:500;opacity:.8}

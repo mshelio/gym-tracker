@@ -18,6 +18,9 @@
 - Workouts without a Push, Pull or Legs type (Full body, for example) no longer carry an "Other" label.
 - An exercise card leads with one suggestion ("Stay at 85 kg", with Fill). Last time and the weights to beat your best sit under **Last time and your best**, one tap down, so the sets start higher on the screen. A new best still shows as soon as you log it. With no history, the card says so once instead of also showing "No load suggestion".
 - Progress → Overview is the summary, weekly volume and muscle balance. Recent strength moved to Lifts, under the records, and Consistency to the top of History.
+- The welcome screens are a flat dark floor, without the blue halo behind them or the glow under the chosen unit plate.
+- The plate behind Today's workout carries its lettering at the lower left, so it no longer runs under the workout label at the top.
+- Sentences no longer end on a line with a single word, as "weekdays" did under the schedule name in Plan.
 - History is a plain list: rows divided by lines, with a small workout-colour dot in place of a card with a coloured stripe. A set's notes read "60×8 (failure, 90s rest)" rather than being joined with dots, and a few other dot-joined lists use commas.
 
 ### Fixed
