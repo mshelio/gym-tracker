@@ -301,7 +301,7 @@ button.tile:hover{border-color:var(--line-strong)}
 .exercise-media{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
 .exercise-media>summary{display:flex;align-items:center;min-height:44px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer}
 .exercise-media>summary::-webkit-details-marker{display:none}
-.exercise-media>summary::after{content:"";width:8px;height:8px;margin-inline-start:auto;margin-inline-end:6px;border-inline-end:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s}
+.exercise-media>summary::after{content:"";width:8px;height:8px;margin-inline-start:auto;margin-inline-end:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s}
 .exercise-media[open]>summary{color:var(--ink)}
 .exercise-media[open]>summary::after{transform:rotate(-135deg)}
 .exercise-photo-row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -333,7 +333,7 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 #session-validation{margin-top:12px}
 .workout-layout{display:flex;flex-direction:column;gap:10px;padding-top:14px}
 .workout-layout:focus{outline:none}
-.focused-exercise{border:1px solid var(--line);border-radius:18px;background:var(--surface);scroll-margin-top:150px}
+.focused-exercise{border:1px solid var(--line);border-radius:18px;background:var(--surface);scroll-margin-top:166px}
 .focused-exercise[open]{border:2px solid var(--accent-line);border-radius:22px}
 .focused-exercise-summary{display:flex;align-items:center;gap:12px;min-height:72px;padding:10px 12px 10px 10px;list-style:none;cursor:pointer}
 .focused-exercise-summary::-webkit-details-marker{display:none}
@@ -1170,3 +1170,35 @@ html[data-input=pointer] .pk-option:focus-visible{box-shadow:none}
 #welcome .link-btn{color:var(--accent-text)}
 .tally-row{display:inline-flex;gap:6px}
 @media (prefers-reduced-motion:reduce){.welcome-lang path,.welcome-lang,.welcome-plate,.unit-plate{transition:none}.loader-plate.is-new,.bb-plate{animation:none}}
+
+/* ---------- gym details in the app ----------
+   Chalk stays: light page, ink type, one action colour. The gym shows up as objects that do a job.
+   The Today card carries the day's plate, the session meter is a bar that loads, and a finished
+   workout ends on the loaded bar from the welcome. Line art only; nothing glows. */
+.hero-plate{position:absolute;inset-inline-end:-104px;top:8px;width:244px;height:244px;pointer-events:none;color:var(--type,var(--ink));opacity:.28}
+.hero-plate circle{fill:none;stroke:currentColor;stroke-width:3}
+.hero-plate .rim{stroke-width:10}
+.hero-plate .bore{stroke-width:7}
+.hero-plate text{fill:currentColor;font:800 30px/1 var(--display);font-stretch:75%;letter-spacing:.14em;text-transform:uppercase}
+.hero>:not(.hero-plate){position:relative}
+.hero.type-other .hero-plate,.hero.is-rest .hero-plate{color:var(--ink);opacity:.13}
+.hero.is-active .hero-plate{color:var(--accent-ink);opacity:.2}
+@media(min-width:760px){.hero-plate{width:300px;height:300px;inset-inline-end:-96px;top:-30px}}
+
+.session-barbell{position:relative;display:flex;align-items:center;gap:4px;height:22px}
+.session-barbell::before{content:"";position:absolute;inset-inline:0;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--line-strong)}
+.session-barbell i{position:relative;flex:0 1 12px;min-width:5px;height:22px;border-radius:3px;background:linear-gradient(to top,var(--ink) var(--p,0%),var(--bg) var(--p,0%));box-shadow:inset 0 0 0 1.5px var(--muted)}
+.session-barbell i.is-done{background:var(--ink);box-shadow:none}
+.session-barbell i.is-now{box-shadow:inset 0 0 0 2px var(--accent-line)}
+.session-barbell b{position:relative;width:6px;height:12px;border-radius:2px;background:var(--muted)}
+.session-barbell b.is-on{background:var(--accent-line)}
+
+.summary-barbell{display:block;width:min(100%,340px);height:auto;overflow:visible}
+.summary-barbell .bb-bar{fill:var(--muted)}
+.summary-barbell .bb-sleeve{fill:var(--line-strong)}
+.summary-barbell .bb-stop{fill:var(--muted)}
+.summary-barbell .bb-plate.l2,.summary-barbell .bb-plate.r2{fill:var(--muted)}
+/* The summary fades in first; the plates go on once it is there. */
+.summary-barbell .bb-plate{animation-delay:.55s}
+.summary-barbell .bb-plate.l1,.summary-barbell .bb-plate.r1{animation-delay:.69s}
+.summary-barbell .bb-plate.l2,.summary-barbell .bb-plate.r2{animation-delay:.83s}

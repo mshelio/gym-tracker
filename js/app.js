@@ -476,16 +476,21 @@ async function weekSwapUndo(){
  const key=w.swap.id.replace(/-[ab]$/,"");
  await persist("calendarEvents",(S.calendarEvents||[]).filter(e=>!e.id.startsWith(key+"-")));
 }
+// The day's plate, cropped by the card's edge: a colour for push, pull and legs, plain iron for everything else.
+function heroPlate(type){
+ const stamp=type==="rest"?t("Rest"):type==="other"?"Gym Tracker":TYPE_LABEL[type];
+ return `<svg class="hero-plate" viewBox="0 0 400 400" aria-hidden="true"><defs><path id="hero-plate-arc" d="M200 200m-150 0a150 150 0 1 1 300 0a150 150 0 1 1-300 0"/></defs><circle cx="200" cy="200" r="194" class="rim"/><circle cx="200" cy="200" r="176"/><circle cx="200" cy="200" r="118"/><circle cx="200" cy="200" r="62"/><circle cx="200" cy="200" r="26" class="bore"/><text><textPath href="#hero-plate-arc" startOffset="3%">${esc(stamp)}</textPath><textPath href="#hero-plate-arc" startOffset="53%">${esc(stamp)}</textPath></text></svg>`;
+}
 function todayHero(active,day){
  if(active&&day){
   const d=getDraft(day.id),{done,total}=draftProgress(d),clock=d.workoutTimer;
-  return `<section class="today-workout hero is-active" aria-label="${t("Workout in progress")}"><div class="hero-row"><p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>${t("In progress: {state}",{state:`<span data-clock-state>${clockState(clock)}</span>`})}</p><strong class="hero-clock" data-timer="workout" role="timer" aria-label="${t("Workout elapsed time")}">${timerLabel(timerTools.workoutElapsed(clock))}</strong></div><h2>${esc(day.name)}</h2><div class="hero-progress"><div><span>${t("Next: {set}",{set:esc(nextSetLabel(d))})}</span><span>${done} / ${total}</span></div><span class="bar" aria-hidden="true"><span style="width:${total?Math.round(done/total*100):0}%"></span></span></div><button class="btn primary" data-act="homecontinue" data-id="${esc(day.id)}">${t("Resume workout")} ${icon('arrow')}</button><button class="btn ghost" data-act="opensheet" data-sheet="swap">${icon('swap')} ${t("Switch workout")}</button></section>`;
+  return `<section class="today-workout hero is-active" aria-label="${t("Workout in progress")}">${heroPlate(TYPE_LABEL[day.type]?day.type:"other")}<div class="hero-row"><p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>${t("In progress: {state}",{state:`<span data-clock-state>${clockState(clock)}</span>`})}</p><strong class="hero-clock" data-timer="workout" role="timer" aria-label="${t("Workout elapsed time")}">${timerLabel(timerTools.workoutElapsed(clock))}</strong></div><h2>${esc(day.name)}</h2><div class="hero-progress"><div><span>${t("Next: {set}",{set:esc(nextSetLabel(d))})}</span><span>${done} / ${total}</span></div><span class="bar" aria-hidden="true"><span style="width:${total?Math.round(done/total*100):0}%"></span></span></div><button class="btn primary" data-act="homecontinue" data-id="${esc(day.id)}">${t("Resume workout")} ${icon('arrow')}</button><button class="btn ghost" data-act="opensheet" data-sheet="swap">${icon('swap')} ${t("Switch workout")}</button></section>`;
  }
  if(day){
   const sets=day.ex.reduce((n,e)=>n+e.s,0);
-  return `<section class="today-workout hero type-${esc(day.type)}" aria-label="${t("Up next")}"><div class="hero-row"><p class="eyebrow">${activeSchedule()?t("Up next in {plan}",{plan:planStepLabel()}):t("Up next")}</p>${typeTag(day.type)}</div><h2>${esc(day.name)}</h2><div class="hero-stats"><span>${t("<b>{n}</b>exercises",{n:day.ex.length})}</span><span>${t("<b>{n}</b>sets",{n:sets})}</span><span>${t("<b>~{n}</b>minutes",{n:Math.round(sets*2.5/5)*5})}</span></div><ul class="hero-thumbs" aria-label="${t("Exercises in {name}",{name:esc(day.name)})}">${day.ex.slice(0,5).map(e=>`<li>${exerciseThumbnail(e.n)}</li>`).join('')}${day.ex.length>5?`<li class="more">+${day.ex.length-5}</li>`:''}</ul><button class="btn primary" data-act="homestart" data-id="${esc(day.id)}">${t("Start workout")} ${icon('arrow')}</button><button class="btn ghost" data-act="opensheet" data-sheet="swap">${icon('swap')} ${t("Swap workout")}</button>${weekSwapButton()}</section>`;
+  return `<section class="today-workout hero type-${esc(day.type)}" aria-label="${t("Up next")}">${heroPlate(TYPE_LABEL[day.type]?day.type:"other")}<div class="hero-row"><p class="eyebrow">${activeSchedule()?t("Up next in {plan}",{plan:planStepLabel()}):t("Up next")}</p>${typeTag(day.type)}</div><h2>${esc(day.name)}</h2><div class="hero-stats"><span>${t("<b>{n}</b>exercises",{n:day.ex.length})}</span><span>${t("<b>{n}</b>sets",{n:sets})}</span><span>${t("<b>~{n}</b>minutes",{n:Math.round(sets*2.5/5)*5})}</span></div><ul class="hero-thumbs" aria-label="${t("Exercises in {name}",{name:esc(day.name)})}">${day.ex.slice(0,5).map(e=>`<li>${exerciseThumbnail(e.n)}</li>`).join('')}${day.ex.length>5?`<li class="more">+${day.ex.length-5}</li>`:''}</ul><button class="btn primary" data-act="homestart" data-id="${esc(day.id)}">${t("Start workout")} ${icon('arrow')}</button><button class="btn ghost" data-act="opensheet" data-sheet="swap">${icon('swap')} ${t("Swap workout")}</button>${weekSwapButton()}</section>`;
  }
- if(activeSchedule())return `<section class="today-workout hero is-rest" aria-label="${t("Recovery day")}"><p class="eyebrow">${t("Recovery day in {plan}",{plan:planStepLabel()})}</p><h2>${t("Time to recover")}</h2><p class="muted">${t("Rest is part of your plan. You can still train whenever you are ready.")}</p><button class="btn primary" data-act="opensheet" data-sheet="swap">${t("Choose a workout")}</button>${weekSwapButton()}${activeSchedule().mode==='cycle'?`<button class="btn ghost" data-act="skipscheduled">${t("Mark rest complete")}</button>`:''}</section>`;
+ if(activeSchedule())return `<section class="today-workout hero is-rest" aria-label="${t("Recovery day")}">${heroPlate("rest")}<p class="eyebrow">${t("Recovery day in {plan}",{plan:planStepLabel()})}</p><h2>${t("Time to recover")}</h2><p class="muted">${t("Rest is part of your plan. You can still train whenever you are ready.")}</p><button class="btn primary" data-act="opensheet" data-sheet="swap">${t("Choose a workout")}</button>${weekSwapButton()}${activeSchedule().mode==='cycle'?`<button class="btn ghost" data-act="skipscheduled">${t("Mark rest complete")}</button>`:''}</section>`;
  const ppl=S.schedules.some(s=>s.id==="starter-ppl");
  // One clear start for a newcomer; everything else is a tap away but out of the way.
  return `<section class="today-workout hero is-choose" aria-label="${t("Choose how you train")}"><h2>${t("Choose how you train")}</h2><p class="muted">${S.sessions.length?t("Pick a workout for today, or set up a plan to follow."):t("New to the gym? Start with one full-body workout. You can change anything later.")}</p>
@@ -646,7 +651,7 @@ const recordLabel=label=>label==="heaviest"?t("heaviest"):label==="est. 1RM"?t("
 function viewSessionSummary(){
  if(!savedSummary)return viewHome();
  const meta=savedSummaryMeta||{},sets=savedSummary.exercises.reduce((n,e)=>n+e.sets.length,0);
- return `<section class="session-summary" aria-labelledby="summary-heading"><span class="summary-mark" aria-hidden="true">${icon('check')}</span><p class="eyebrow">${t("{name}, {date}, saved",{name:esc(savedSummary.dayName),date:esc(fmtDate(savedSummary.date))})}</p><h1 id="summary-heading" class="display-title">${t("Workout complete")}</h1>
+ return `<section class="session-summary" aria-labelledby="summary-heading">${barbell("summary-barbell")}<p class="eyebrow">${t("{name}, {date}, saved",{name:esc(savedSummary.dayName),date:esc(fmtDate(savedSummary.date))})}</p><h1 id="summary-heading" class="display-title">${t("Workout complete")}</h1>
  <div class="summary-stats">${meta.elapsed?`<div><b>${timerLabel(meta.elapsed)}</b><small>${t("duration")}</small></div>`:''}<div><b>${sets}</b><small>${t("sets")}</small></div><div><b>${savedSummary.exercises.length}</b><small>${t("exercises")}</small></div></div>
  ${meta.records?.length?`<section class="section pr-list" aria-label="${t("New personal records")}"><p><span class="tag tag-pr">${t("{n} PRs",{n:meta.records.length})}</span> ${t("New personal records")}</p>${meta.records.map(r=>`<div class="pr-row"><span>${esc(r.name)}</span><span><b>${r.value} ${esc(r.unit)}</b> <small class="muted">${r.previous!=null?t("{label}, was {previous}",{label:esc(recordLabel(r.label)),previous:r.previous}):esc(recordLabel(r.label))}</small></span></div>`).join('')}</section>`:''}
  ${sessionOverview(savedSummary)}${meta.next?`<p class="muted next-up">${icon('calendar')} ${t("Up next in {schedule}: <b>{label}</b>",{schedule:esc(meta.next.schedule),label:esc(meta.next.label)})}</p>`:''}
@@ -1092,6 +1097,11 @@ function supersetBlocks(d,card){
  }
  return html;
 }
+// The session meter is a bar that loads: one plate per exercise, filling as its sets are ticked, and a collar when everything is done.
+function sessionBarbell(d,current,done,total){
+ const plates=[...d.ex,...d.extra].map((x,k)=>{const n=x.sets.length,c=x.sets.filter(z=>z.completed===true).length;return `<i class="${n&&c===n?"is-done":c?"is-part":""}${k===current&&c<n?" is-now":""}" style="--p:${n?Math.round(c/n*100):0}%"></i>`;}).join("");
+ return `<span class="session-barbell" aria-hidden="true">${plates}<b class="${total&&done===total?"is-on":""}"></b></span>`;
+}
 function viewLog(){
   if (S.editing) return viewEditor();
   const day = getDay(S.dayId) || getDay(nextDayId());
@@ -1109,7 +1119,7 @@ function viewLog(){
     <div class="page-intro session-title"><h1>${esc(day.name)}</h1><button type="button" class="session-clock state-${clock.state}" data-act="${startAction}" aria-label="${clockLabel}"><span class="clock-dot" aria-hidden="true"></span><strong data-timer="workout">${timerLabel(timerTools.workoutElapsed(clock))}</strong><span class="sr-only" data-clock-state>${clockState(clock)}</span></button></div>
     <button type="button" class="icon-btn" data-act="opensheet" data-sheet="session" aria-label="${t("Session options")}">${icon('more')}</button>
     <button type="button" class="btn primary finish-btn" data-act="reviewworkout" aria-label="${t("Finish workout")}">${t("Finish")}</button>
-    <div class="session-progress"><div><span>${t("Exercise {position} of {total}",{position,total:totalExercises})}</span><span>${t("{done} / {total} sets done",{done:`<b id="loggedSets">${done}</b>`,total})}</span></div><progress aria-label="${t("Completed sets")}" max="${total||1}" value="${done}" data-session-meter></progress></div>
+    <div class="session-progress"><div><span>${t("Exercise {position} of {total}",{position,total:totalExercises})}</span><span>${t("{done} / {total} sets done",{done:`<b id="loggedSets">${done}</b>`,total})}</span></div><progress class="sr-only" aria-label="${t("Completed sets")}" max="${total||1}" value="${done}" data-session-meter></progress>${sessionBarbell(d,firstOpen,done,total)}</div>
   </header>
   <p id="session-validation" class="notice warn" role="alert" hidden></p>
   <div class="workout-layout" id="workout-editor" tabindex="-1">
@@ -1607,10 +1617,10 @@ function welcomeBackdrop(){
   <circle cx="200" cy="200" r="196" class="rim"/><circle cx="200" cy="200" r="178"/><circle cx="200" cy="200" r="118"/><circle cx="200" cy="200" r="62"/><circle cx="200" cy="200" r="26" class="bore"/>
   <text><textPath href="#plate-arc" startOffset="0">GYM TRACKER</textPath><textPath href="#plate-arc" startOffset="25%">20 KG</textPath><textPath href="#plate-arc" startOffset="50%">GYM TRACKER</textPath><textPath href="#plate-arc" startOffset="75%">45 LB</textPath></text></svg>`;
 }
-function welcomeBarbell(){
+function barbell(cls){
  const plates=[[26,150],[20,128],[14,100]];let left="",right="",x=96;
  plates.forEach(([w,h],k)=>{left+=`<rect class="bb-plate l${k}" x="${x-w}" y="${90-h/2}" width="${w}" height="${h}" rx="5"/>`;right+=`<rect class="bb-plate r${k}" x="${640-x}" y="${90-h/2}" width="${w}" height="${h}" rx="5"/>`;x-=w+5;});
- return `<svg class="welcome-barbell" viewBox="0 0 640 180" aria-hidden="true"><rect class="bb-bar" x="0" y="84" width="640" height="12" rx="6"/><rect class="bb-sleeve" x="0" y="80" width="112" height="20" rx="6"/><rect class="bb-sleeve" x="528" y="80" width="112" height="20" rx="6"/><rect class="bb-stop" x="100" y="68" width="12" height="44" rx="4"/><rect class="bb-stop" x="528" y="68" width="12" height="44" rx="4"/>${left}${right}</svg>`;
+ return `<svg class="${cls}" viewBox="0 0 640 180" aria-hidden="true"><rect class="bb-bar" x="0" y="84" width="640" height="12" rx="6"/><rect class="bb-sleeve" x="0" y="80" width="112" height="20" rx="6"/><rect class="bb-sleeve" x="528" y="80" width="112" height="20" rx="6"/><rect class="bb-stop" x="100" y="68" width="12" height="44" rx="4"/><rect class="bb-stop" x="528" y="68" width="12" height="44" rx="4"/>${left}${right}</svg>`;
 }
 function welcomeMarkup(){
  const i=welcomeStep,count=`<p class="welcome-count">${t("{n} of {total}",{n:i+1,total:3})}</p>`;
@@ -1627,7 +1637,7 @@ function welcomeMarkup(){
   <p class="welcome-lead">${t("Pick a plan to follow. Every workout and day can be changed later in Plan.")}</p>
   <div class="welcome-picks">${welcomeStarts().map(([v,label,desc,badge,tone])=>pick("start",v,welcomeChoice.start===v,`<span class="badge ${tone==="none"?"badge-quiet":"badge-"+tone}">${badge}</span><span><strong>${label}</strong><small>${desc}</small></span>`)).join("")}</div>
   <button type="button" class="link-btn welcome-restore" data-welcome="restore">${t("Moving from another phone? Restore a backup")}</button>`;
- else body=`${welcomeBarbell()}<h1 id="welcome-title" tabindex="-1">${t("The bar is loaded")}</h1>
+ else body=`${barbell("welcome-barbell")}<h1 id="welcome-title" tabindex="-1">${t("The bar is loaded")}</h1>
   <p class="welcome-lead">${t("Take a two-minute walk through the app: where to start a workout, how to plan your week, and where your progress and backups live.")}</p>`;
  const actions=i<3?`${i?`<button type="button" class="btn ghost" data-welcome="back">${t("Back a step")}</button>`:"<span></span>"}<button type="button" class="btn primary" data-welcome="next">${t("Continue")}</button>`
   :`<button type="button" class="btn ghost" data-welcome="notour">${t("Skip the tour")}</button><button type="button" class="btn primary" data-welcome="tour">${tallyMark(5)} ${t("Show me around")}</button>`;
