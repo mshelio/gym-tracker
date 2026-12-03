@@ -8,6 +8,9 @@
 - Accessibility: trend charts are drawn at phone width, so their axis labels are a full 12px on a phone, and the latest value is written next to the last point. Empty days in the Consistency grid have a visible outline. The Progress summary marks good news with a tick and things to watch with a triangle, in status colours rather than the workout colours. Paddings that were set per side now mirror in Arabic.
 
 ### Changed
+- During a workout, the exercise menu is an **Options** button and the session menu has a sliders icon, so the ⋮ menu is only on sets. The clock shows a pause or play icon for what tapping it does.
+- Closed exercises have a chevron, and the set count of a started exercise is darker than one not yet started.
+- Once every set is ticked, an **All sets done** section with **Finish and review** appears under the last exercise, and the header reads the last exercise rather than "Exercise 1".
 - A finished workout leads with any new personal records, above the totals, and the loaded barbell throws its confetti again.
 - History can be narrowed to one workout, and its rows read "1 set" rather than "1 sets".
 - The exercise library and workout details say once, at the top, that video links open YouTube in a new tab, instead of under every exercise.

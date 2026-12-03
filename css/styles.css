@@ -321,9 +321,10 @@ button.tile:hover{border-color:var(--line-strong)}
 .session-title h1{font:700 condensed 13px var(--display)!important;color:var(--accent-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .session-clock{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;color:var(--ink)}
 .session-clock strong{font:700 condensed 30px/1 var(--display);font-variant-numeric:tabular-nums}
-.clock-dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
-.session-clock.state-running .clock-dot{background:var(--accent-line);animation:pulse 1.6s ease-in-out infinite}
-.session-clock.state-paused .clock-dot,.session-clock.state-stopped .clock-dot{background:var(--warn)}
+.clock-icon{width:28px;height:28px;flex-shrink:0;display:grid;place-items:center;border-radius:50%;border:1.5px solid var(--control);color:var(--ink)}
+.clock-icon svg{width:14px;height:14px}
+.session-clock.state-paused .clock-icon,.session-clock.state-stopped .clock-icon{border-color:var(--warn);color:var(--warn)}
+.session-clock.state-paused strong,.session-clock.state-stopped strong{color:var(--muted)}
 .finish-btn{min-height:48px!important;font-size:18px!important;padding:0 16px!important;border-radius:14px!important}
 .session-progress{grid-column:1/-1;display:flex;flex-direction:column;gap:8px}
 .session-progress>div{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted)}
@@ -345,6 +346,11 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .done-badge{width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
 .done-badge svg{width:16px;height:16px;stroke-width:3.2}
 .set-count{font:700 condensed 17px var(--display);color:var(--muted);font-variant-numeric:tabular-nums}
+.set-count.is-part{color:var(--ink)}
+.ex-chevron{width:24px;flex-shrink:0;display:grid;place-items:center;color:var(--muted)}
+.ex-chevron svg{width:20px;height:20px;transition:transform .2s ease}
+.focused-exercise[open]>.focused-exercise-summary .ex-chevron svg{transform:rotate(180deg)}
+@media (prefers-reduced-motion:reduce){.ex-chevron svg{transition:none}}
 .focused-exercise[open]>.focused-exercise-summary{border-bottom:1px solid var(--line)}
 .focused-exercise[open]>.focused-exercise-summary .focused-exercise-summary-title{font-family:var(--display);font-stretch:condensed;font-weight:800;font-size:26px;line-height:1}
 /* The open card states its set count and target once each; the summary line stays for screen readers. */
@@ -354,6 +360,12 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .exercise-head .target{flex:1;font-size:14px;color:var(--muted)}
 .exercise-head .target b{color:var(--ink)}
 .exercise-head .ex-name{flex:1}
+.ex-options{flex-shrink:0;gap:6px;color:var(--ink)}
+.ex-options svg{width:18px;height:18px}
+.finish-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 4px}
+.finish-bottom p{display:flex;flex-direction:column;gap:2px;margin:0}
+.finish-bottom strong{font:800 condensed 22px/1.1 var(--display)}
+.finish-bottom .btn{min-height:52px;flex:1 1 180px}
 .workout-previous{font-size:14px;padding:10px 12px;border-radius:12px;background:var(--sunk);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
 .workout-previous .eyebrow{font-size:12px}
 .workout-previous small{color:var(--muted)}
