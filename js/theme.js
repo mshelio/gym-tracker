@@ -37,5 +37,4 @@ initTheme();
 const modality=value=>{if(document.documentElement.dataset.input!==value)document.documentElement.dataset.input=value;};
 document.addEventListener('pointerdown',()=>modality('pointer'),true);
 document.addEventListener('keydown',event=>{if(!event.metaKey&&!event.ctrlKey&&!event.altKey&&event.key!=='Shift')modality('keyboard');},true);
-// iOS Safari ignores user-scalable=no, so pinch-zoom is stopped here as well.
-for(const type of ['gesturestart','gesturechange'])document.addEventListener(type,event=>event.preventDefault());
+// Pinch-zoom is left alone: people who need larger text must be able to zoom. Double-tap zoom is off via touch-action in the stylesheet.

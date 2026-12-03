@@ -1,0 +1,31 @@
+const {test,expect}=require('@playwright/test');
+
+// WCAG contrast ratio between two rgb()/rgba() colours as the browser reports them.
+const ratio=(a,b)=>{
+ const lum=c=>{const [r,g,bl]=c.match(/[\d.]+/g).slice(0,3).map(v=>{v=v/255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*bl;};
+ const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05);
+};
+
+test('pinch-zoom is allowed and form controls are large enough not to trigger focus zoom',async({page})=>{
+ await page.goto('/gym-tracker/');
+ const viewport=await page.locator('meta[name=viewport]').getAttribute('content');
+ expect(viewport).not.toMatch(/user-scalable|maximum-scale/);
+ await page.getByRole('button',{name:'Settings',exact:true}).click();
+ const sizes=await page.locator('#app select, #app input[type=text], #app input[type=number]').evaluateAll(els=>els.map(el=>parseFloat(getComputedStyle(el).fontSize)));
+ expect(sizes.length).toBeGreaterThan(0);
+ for(const size of sizes)expect(size).toBeGreaterThanOrEqual(16);
+});
+
+for(const scheme of ['light','dark'])test(`field outlines reach 3:1 against their surroundings in ${scheme}`,async({page})=>{
+ await page.emulateMedia({colorScheme:scheme});
+ await page.goto('/gym-tracker/');
+ await page.getByRole('button',{name:'Settings',exact:true}).click();
+ const select=page.locator('[data-setting=unit]');
+ await expect(select).toBeVisible();
+ const {border,inside,outside}=await select.evaluate(el=>{
+  const solid=node=>{for(let n=node;n;n=n.parentElement){const c=getComputedStyle(n).backgroundColor;if(!/rgba\(.*,\s*0\)$|transparent/.test(c))return c;}return 'rgb(255, 255, 255)';};
+  return {border:getComputedStyle(el).borderTopColor,inside:solid(el),outside:solid(el.parentElement)};
+ });
+ expect(ratio(border,inside)).toBeGreaterThanOrEqual(3);
+ expect(ratio(border,outside)).toBeGreaterThanOrEqual(3);
+});
