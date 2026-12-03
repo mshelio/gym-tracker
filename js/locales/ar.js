@@ -278,7 +278,7 @@ registerLanguage("ar", {
  "Clock paused at {time}": "توقفت الساعة عند {time}",
  "{unit} volume": "الحجم ({unit})",
  "{n} sets have reps but aren't ticked.": {"zero":"لا مجموعات فيها تكرارات دون تأشير.","one":"مجموعة واحدة فيها تكرارات لكنها غير مؤشَّرة.","two":"مجموعتان فيهما تكرارات لكنهما غير مؤشَّرتين.","few":"{n} مجموعات فيها تكرارات لكنها غير مؤشَّرة.","many":"{n} مجموعة فيها تكرارات لكنها غير مؤشَّرة.","other":"{n} مجموعة فيها تكرارات لكنها غير مؤشَّرة."},
- "Nothing is ticked, so they're included.": "لم يُؤشَّر على أي شيء، لذا ستُضمَّن.",
+ "You didn't tick any sets, so every set with reps will be saved. To save only some, go back and tick them.": "لم تؤشّر على أي مجموعة، لذا ستُحفظ كل مجموعة فيها تكرارات. لحفظ بعضها فقط، ارجع وأشّر عليها.",
  "Include them": "ضمّنها",
  "{items} will be left out.": "سيُستبعد {items}.",
  "Workout date": "تاريخ الحصة",

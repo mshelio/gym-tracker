@@ -27,6 +27,22 @@ test('an unlikely weight is questioned once, then logged on a second tick',async
  await expect(page.locator('.set-issue')).toHaveCount(0);
 });
 
+test('an unticked set saved from the review gets the same heavy-weight check',async({page})=>{
+ await page.goto('/gym-tracker/');await enterSession(page);
+ await page.getByRole('textbox',{name:/Barbell row set 1 weight/}).fill('9999');
+ await page.getByRole('spinbutton',{name:'Barbell row set 1 reps',exact:true}).fill('5');
+ // Nothing ticked: Finish would include this set, so it is questioned first.
+ await page.getByRole('button',{name:'Finish workout',exact:true}).click();
+ await expect(page.locator('.set-issue')).toContainText('9,999 lb is far heavier than anything you');
+ await expect(page.locator('#session-validation')).toContainText('Check Barbell row set 1:');
+ await expect(page.locator('.session-review')).toHaveCount(0);
+ // One tick logs it, as a second tick does.
+ await page.getByRole('button',{name:'Barbell row set 1 mark complete',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Barbell row set 1 mark incomplete',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'Finish workout',exact:true}).click();
+ await expect(page.locator('.session-review')).toBeVisible();
+});
+
 test('one set and one exercise are counted in the singular',async({page})=>{
  await page.goto('/gym-tracker/');await enterSession(page);
  await logSet(page,'Barbell row',1,{w:100,r:8});

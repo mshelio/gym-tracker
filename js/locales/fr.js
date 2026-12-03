@@ -292,7 +292,7 @@ registerLanguage("fr", {
  "Clock paused at {time}": "Chrono en pause à {time}",
  "{unit} volume": "volume ({unit})",
  "{n} sets have reps but aren't ticked.": {"one": "{n} série a des rép. mais n’est pas cochée.", "other": "{n} séries ont des rép. mais ne sont pas cochées."},
- "Nothing is ticked, so they're included.": "Rien n’est coché, elles sont donc incluses.",
+ "You didn't tick any sets, so every set with reps will be saved. To save only some, go back and tick them.": "Vous n’avez coché aucune série : toutes celles qui ont des rép. seront enregistrées. Pour n’en garder que certaines, revenez en arrière et cochez-les.",
  "Include them": "Les inclure",
  "{items} will be left out.": "Exclus : {items}.",
  "Workout date": "Date de l’entraînement",

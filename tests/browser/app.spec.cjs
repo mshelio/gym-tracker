@@ -321,9 +321,9 @@ test('with nothing ticked the review includes the sets that have reps',async({pa
  await page.goto('/gym-tracker/');await enterSession(page);
  await setReps(page,1).fill('8');
  await page.getByRole('button',{name:'Finish workout',exact:true}).click();
- await expect(page.locator('.session-review')).toContainText('Nothing is ticked');
- const include=page.getByRole('checkbox',{name:'Include them'});
- await expect(include).toBeChecked();await expect(include).toBeDisabled();
+ await expect(page.locator('.session-review')).toContainText("You didn't tick any sets, so every set with reps will be saved.");
+ // One sentence, and no checkbox that looks like a choice but can't be changed.
+ await expect(page.getByRole('checkbox',{name:'Include them'})).toHaveCount(0);
  await page.getByRole('button',{name:'Save session',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Workout complete',exact:true})).toBeVisible();
  expect((await readSnapshot(page)).sessions[0].exercises[0].sets.map(s=>s.r)).toEqual([8]);

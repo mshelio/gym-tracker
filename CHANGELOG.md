@@ -21,6 +21,8 @@
 ### Fixed
 - A set that can't be logged says why under its own row, and the field is marked: "Reps must be a whole number, 1 or more." for −5, instead of "Enter reps" in a toast at the top of the screen. Typing a correction clears it.
 - A rep target in an empty field ("5–8") is drawn lighter and smaller than last time's numbers, so it reads as a hint rather than something already typed. Ticking it says "Type the reps you did. The target is 5–8." instead of "Enter reps before completing a set."
+- When nothing is ticked, the review says so in one sentence ("You didn't tick any sets, so every set with reps will be saved. To save only some, go back and tick them.") instead of pairing "Nothing is ticked, so they're included" with a checkbox that was checked but locked.
+- Unticked sets that will be saved get the same heavy-weight check as a tick: Finish takes you to the set first, and ticking it there logs it.
 - A weight far heavier than anything logged for that lift (or over 500 kg / 1,100 lb) is questioned once; tick again to log it anyway.
 - Finish names the set that needs fixing ("Check Barbell row set 1: …") and opens it, instead of focusing the first field on the page.
 - History shows volume in the unit chosen in Settings, or, before one is chosen, the unit most sets were logged in, instead of falling back to pounds: a kilogram lifter no longer sees "3,307 lb" on a card whose sets are in kg. Timed and distance sets no longer add to it.

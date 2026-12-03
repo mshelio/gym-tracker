@@ -364,7 +364,7 @@ async function settle(){for(let i=0;i<10;i++) await Promise.resolve()}
   assert.equal(JSON.stringify(included.exercises[0].sets.map(s=>[s.w,s.r])),'[[60,8],[60,7]]');
   tk.S.tab='log';tk.S.dayId='pullA';tickDraft=tk.getDraft('pullA');tickDraft.ex[0].sets[0]={w:'40',r:'5'};
   await tk.saveSession(null,{reviewOnly:true});reviewHtml=ticks.node('#app').innerHTML;
-  assert.equal(tk.S.tab,'review','with nothing ticked the review still opens');assert(reviewHtml.includes('Nothing is ticked'));assert(/checked/.test(reviewHtml.match(includeBox)[0]));
+  assert.equal(tk.S.tab,'review','with nothing ticked the review still opens');assert(reviewHtml.includes("You didn't tick any sets"));assert(!includeBox.test(reviewHtml),'no locked checkbox when nothing is ticked');
   // A half-typed workout never blocks a backup: a cleared date, a fractional RIR and a bad tick time are repaired in the export.
   const exp=setup();await settle();const ex=exp.api,inputTarget=(dataset,value)=>({target:{dataset,value,matches:()=>false,hasAttribute:()=>false}});
   ex.S.tab='log';ex.S.dayId='pullA';const expDraft=ex.getDraft('pullA');const keptDate=expDraft.date;expDraft.ex[0].sets[0]={w:'60',r:'8',completed:true,completedAt:'not a time'};
