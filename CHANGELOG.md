@@ -8,6 +8,9 @@
 - Accessibility: trend charts are drawn at phone width, so their axis labels are a full 12px on a phone, and the latest value is written next to the last point. Empty days in the Consistency grid have a visible outline. The Progress summary marks good news with a tick and things to watch with a triangle, in status colours rather than the workout colours. Paddings that were set per side now mirror in Arabic.
 
 ### Changed
+- Today's week strip shows workout days as dots in the workout's plate colour, and a workout day that passed without a session as a hollow ring, with a "Planned but not logged" note. The session count is no longer link-blue.
+- Today's **Swap workout** and **Rest today instead** (or **Train today instead** and **Mark rest complete**) sit side by side in one quiet row, each with its own icon. The line above the workout names the plan on its own, and a repeating plan reads "step 2 of 4 in <plan>".
+- Exercises without a photo show a plain dumbbell tile instead of "No photo", and Today's exercise strip shows only real photos. The muscle figure on Today is a little larger.
 - During a workout, the exercise menu is an **Options** button and the session menu has a sliders icon, so the ⋮ menu is only on sets. The clock shows a pause or play icon for what tapping it does.
 - Closed exercises have a chevron, and the set count of a started exercise is darker than one not yet started.
 - Once every set is ticked, an **All sets done** section with **Finish and review** appears under the last exercise, and the header reads the last exercise rather than "Exercise 1".

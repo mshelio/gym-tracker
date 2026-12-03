@@ -105,7 +105,7 @@
 }
 
 /* Today: the figure sits straight on the page beside one sentence about it. */
-.today-muscles{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:18px;align-items:center;padding:4px 2px}
+.today-muscles{display:grid;grid-template-columns:minmax(0,176px) minmax(0,1fr);gap:18px;align-items:center;padding:4px 2px}
 .today-muscles .muscle-map__exercise-figures{gap:2px;justify-content:flex-start}
 .today-muscles .muscle-map__exercise-figures svg{width:50%;max-width:none}
 .today-muscles__text{display:flex;flex-direction:column;gap:6px;min-width:0}

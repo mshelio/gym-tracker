@@ -1,4 +1,4 @@
-import { exerciseThumbnail, exercisePhotoDetail } from "./exercise-images.js";
+import { exerciseThumbnail, exercisePhotoDetail, exerciseImageFor } from "./exercise-images.js";
 import { t, fmtNum, intlLocale, weekdayName, monthName, lang, isRTL, languagePreference, setLanguage, onLanguageChange } from "./i18n.js";
 import "./locales/fr.js";
 import "./locales/ar.js";
@@ -397,6 +397,13 @@ function planStepLabel(){
  const s=activeSchedule();if(!s)return "";
  return s.mode==="cycle"?t("{name}, step {step} of {total}",{name:esc(s.name),step:scheduleIndex(s)+1,total:s.days.length}):t("{name}, {day}",{name:esc(s.name),day:weekdayName(scheduleIndex(s))});
 }
+// Today's eyebrow: the weekday is already in the page header, and a cycle step reads before the plan's name.
+function heroPlanLine(rest){
+ const s=activeSchedule();if(!s)return rest?"":t("Up next");
+ const name=`<b>${esc(s.name)}</b>`;
+ if(s.mode==="cycle"){const v={step:scheduleIndex(s)+1,total:s.days.length,plan:name};return rest?t("Recovery day, step {step} of {total} in {plan}",v):t("Up next, step {step} of {total} in {plan}",v);}
+ return rest?t("Recovery day in {plan}",{plan:name}):t("Up next in {plan}",{plan:name});
+}
 function lastDoneLabel(id){const s=sortSessions(S.sessions).find(x=>x.dayId===id);return s?" · "+t("last {date}",{date:fmtDate(s.date)}):"";}
 function activityOverview(){
  const end=today(),start=dateOffset(end,-83),counts=new Map();
@@ -438,7 +445,8 @@ function backupReminder(){
 }
 function weekOverview(week,count){
  return `<section class="section week-overview" aria-label="${t("Weekly training overview")}"><div class="week-heading"><button class="icon-btn" data-act="homeweek" data-delta="-1" aria-label="${t("Previous week")}">${icon('back')}</button><div><h2>${homeWeekOffset===0?t("This week"):esc(fmtDate(week[0].date))+' – '+esc(fmtDate(week[6].date))}</h2>${homeWeekOffset===0?`<p class="muted">${t("<b>{n}</b> sessions, Monday to Sunday",{n:count})}</p>`:`<button class="week-reset" data-act="homeweekreset">${t("Back to this week")}</button>`}</div><button class="icon-btn" data-act="homeweek" data-delta="1" aria-label="${t("Next week")}">${icon('next')}</button></div>
- <div class="week-strip">${week.map((d,i)=>`<div class="week-day ${d.type}" ${d.date===today()?'aria-current="date"':''} aria-label="${t("{date}: {status}",{date:esc(fmtDate(d.date)),status:d.type==='none'?t("No scheduled workout"):d.type==='completed'?t("completed"):d.type==='planned'?t("planned"):d.type==='rest'?t("rest"):d.type==='skipped'?t("skipped"):d.type})}"><span>${weekdayName(i,"narrow")}</span><strong>${Number(d.date.slice(-2))}</strong><small aria-hidden="true">${d.type==='completed'?icon('check'):d.type==='planned'?'•':d.type==='rest'?t("Rest"):d.type==='skipped'?'×':''}</small></div>`).join('')}</div></section>`;
+ <div class="week-strip">${week.map((d,i)=>{const gone=d.type==='planned'&&d.date<today(),plate=d.type==='planned'?(getDay(d.workoutId)?.type||'other'):'';
+   return `<div class="week-day ${d.type}${gone?' is-unlogged':''}" ${d.date===today()?'aria-current="date"':''} aria-label="${t("{date}: {status}",{date:esc(fmtDate(d.date)),status:d.type==='none'?t("No scheduled workout"):d.type==='completed'?t("completed"):gone?t("planned, not logged"):d.type==='planned'?t("planned"):d.type==='rest'?t("rest"):d.type==='skipped'?t("skipped"):d.type})}"><span>${weekdayName(i,"narrow")}</span><strong>${Number(d.date.slice(-2))}</strong><small aria-hidden="true">${d.type==='completed'?icon('check'):d.type==='planned'?`<i class="week-dot plate-${esc(plate)}"></i>`:d.type==='rest'?t("Rest"):d.type==='skipped'?'×':''}</small></div>`;}).join('')}</div>${week.some(d=>d.type==='planned'&&d.date<today())?`<p class="week-note"><i class="week-dot is-hollow" aria-hidden="true"></i>${t("Planned but not logged")}</p>`:''}</section>`;
 }
 // This week's days around today, for swapping a workout with a rest day. Weekly plans only.
 function weekSwapState(){
@@ -456,7 +464,7 @@ function weekSwapButton(){
  const w=weekSwapState();if(!w)return "";
  if(w.swap)return `<p class="swap-note">${icon('swap')}<span>${t("Swapped for this week only.")}</span><button type="button" class="link-btn" data-act="weekswapundo">${t("Undo swap")}</button></p>`;
  if(!w.options.length)return "";
- return `<button class="btn ghost" data-act="opensheet" data-sheet="reschedule">${icon('swap')} ${w.resting?t("Train today instead"):t("Rest today instead")}</button>`;
+ return `<button class="btn small ghost" data-act="opensheet" data-sheet="reschedule">${icon(w.resting?'calendar':'moon')} ${w.resting?t("Train today instead"):t("Rest today instead")}</button>`;
 }
 function rescheduleSheet(){
  const w=weekSwapState();if(!w)return `${sheetHead(t("Swap with a rest day"),"")}<p class="muted">${t("Swapping days works with a weekly plan. In a repeating sequence, just choose a workout or mark the rest done.")}</p><div class="sheet-actions"><button type="button" class="btn primary" data-act="closesheet">${t("Done")}</button></div>`;
@@ -487,6 +495,11 @@ function heroPlate(type){
  const stamp=type==="rest"?t("Rest"):type==="other"?"Gym Tracker":TYPE_LABEL[type];
  return `<svg class="hero-plate" viewBox="0 0 400 400" aria-hidden="true"><defs><path id="hero-plate-arc" d="M200 200m-150 0a150 150 0 1 1 300 0a150 150 0 1 1-300 0"/></defs><circle cx="200" cy="200" r="194" class="rim"/><circle cx="200" cy="200" r="176"/><circle cx="200" cy="200" r="118"/><circle cx="200" cy="200" r="62"/><circle cx="200" cy="200" r="26" class="bore"/><text><textPath href="#hero-plate-arc" startOffset="3%">${esc(stamp)}</textPath><textPath href="#hero-plate-arc" startOffset="53%">${esc(stamp)}</textPath></text></svg>`;
 }
+function heroThumbs(day){
+ const shown=day.ex.filter(e=>exerciseImageFor(e.n)).slice(0,5);if(!shown.length)return "";
+ const rest=day.ex.length-shown.length;
+ return `<ul class="hero-thumbs" aria-label="${t("Exercises in {name}",{name:esc(day.name)})}">${shown.map(e=>`<li>${exerciseThumbnail(e.n)}</li>`).join('')}${rest>0?`<li class="more">+${rest}</li>`:''}</ul>`;
+}
 function todayHero(active,day){
  if(active&&day){
   const d=getDraft(day.id),{done,total}=draftProgress(d),clock=d.workoutTimer;
@@ -494,9 +507,9 @@ function todayHero(active,day){
  }
  if(day){
   const sets=day.ex.reduce((n,e)=>n+e.s,0);
-  return `<section class="today-workout hero type-${esc(day.type)}" aria-label="${t("Up next")}">${heroPlate(TYPE_LABEL[day.type]?day.type:"other")}<div class="hero-row"><p class="eyebrow">${activeSchedule()?t("Up next in {plan}",{plan:planStepLabel()}):t("Up next")}</p>${typeTag(day.type)}</div><h2>${esc(day.name)}</h2><div class="hero-stats"><span>${t("<b>{n}</b>exercises",{n:day.ex.length})}</span><span>${t("<b>{n}</b>sets",{n:sets})}</span><span>${t("<b>~{n}</b>minutes",{n:Math.round(sets*2.5/5)*5})}</span></div><ul class="hero-thumbs" aria-label="${t("Exercises in {name}",{name:esc(day.name)})}">${day.ex.slice(0,5).map(e=>`<li>${exerciseThumbnail(e.n)}</li>`).join('')}${day.ex.length>5?`<li class="more">+${day.ex.length-5}</li>`:''}</ul><button class="btn primary" data-act="homestart" data-id="${esc(day.id)}">${t("Start workout")} ${icon('arrow')}</button><button class="btn ghost" data-act="opensheet" data-sheet="swap">${icon('swap')} ${t("Swap workout")}</button>${weekSwapButton()}</section>`;
+  return `<section class="today-workout hero type-${esc(day.type)}" aria-label="${t("Up next")}">${heroPlate(TYPE_LABEL[day.type]?day.type:"other")}<div class="hero-row"><p class="eyebrow hero-plan">${heroPlanLine(false)}</p>${typeTag(day.type)}</div><h2>${esc(day.name)}</h2><div class="hero-stats"><span>${t("<b>{n}</b>exercises",{n:day.ex.length})}</span><span>${t("<b>{n}</b>sets",{n:sets})}</span><span>${t("<b>~{n}</b>minutes",{n:Math.round(sets*2.5/5)*5})}</span></div>${heroThumbs(day)}<button class="btn primary" data-act="homestart" data-id="${esc(day.id)}">${t("Start workout")} ${icon('arrow')}</button><div class="hero-more"><button class="btn small ghost" data-act="opensheet" data-sheet="swap">${icon('swap')} ${t("Swap workout")}</button>${weekSwapButton()}</div></section>`;
  }
- if(activeSchedule())return `<section class="today-workout hero is-rest" aria-label="${t("Recovery day")}">${heroPlate("rest")}<p class="eyebrow">${t("Recovery day in {plan}",{plan:planStepLabel()})}</p><h2>${t("Time to recover")}</h2><p class="muted">${t("Rest is part of your plan. You can still train whenever you are ready.")}</p><button class="btn primary" data-act="opensheet" data-sheet="swap">${t("Choose a workout")}</button>${weekSwapButton()}${activeSchedule().mode==='cycle'?`<button class="btn ghost" data-act="skipscheduled">${t("Mark rest complete")}</button>`:''}</section>`;
+ if(activeSchedule())return `<section class="today-workout hero is-rest" aria-label="${t("Recovery day")}">${heroPlate("rest")}<p class="eyebrow hero-plan">${heroPlanLine(true)}</p><h2>${t("Time to recover")}</h2><p class="muted">${t("Rest is part of your plan. You can still train whenever you are ready.")}</p><button class="btn primary" data-act="opensheet" data-sheet="swap">${t("Choose a workout")}</button><div class="hero-more">${weekSwapButton()}${activeSchedule().mode==='cycle'?`<button class="btn small ghost" data-act="skipscheduled">${icon('check')} ${t("Mark rest complete")}</button>`:''}</div></section>`;
  const ppl=S.schedules.some(s=>s.id==="starter-ppl");
  // One clear start for a newcomer; everything else is a tap away but out of the way.
  return `<section class="today-workout hero is-choose" aria-label="${t("Choose how you train")}"><h2>${t("Choose how you train")}</h2><p class="muted">${S.sessions.length?t("Pick a workout for today, or set up a plan to follow."):t("New to the gym? Start with one full-body workout. You can change anything later.")}</p>

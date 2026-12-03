@@ -328,7 +328,7 @@ export function exerciseImageFor(name){
 }
 export function exerciseThumbnail(name){
  const photo=exerciseImageFor(name);
- return photo?`<img class="exercise-thumbnail" src="./assets/exercises/${photo.id}.jpg" alt="${photo.note?t("{name} (related movement)",{name:esc(photo.name)}):esc(photo.name)}" width="64" height="64" loading="lazy" decoding="async">`:`<span class="exercise-photo-unavailable">${t("No photo")}</span>`;
+ return photo?`<img class="exercise-thumbnail" src="./assets/exercises/${photo.id}.jpg" alt="${photo.note?t("{name} (related movement)",{name:esc(photo.name)}):esc(photo.name)}" width="64" height="64" loading="lazy" decoding="async">`:`<span class="exercise-photo-unavailable" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/></svg></span>`;
 }
 export function exerciseVideoSearchUrl(name){
  const query=String(name||"").trim().replace(/\s+/g," ");
