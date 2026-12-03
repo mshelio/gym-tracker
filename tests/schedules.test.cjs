@@ -213,6 +213,11 @@ async function settle(){for(let i=0;i<10;i++) await Promise.resolve()}
   assert(hugeChart.includes('with 120000 points'));
   assert((hugeChart.match(/<circle /g)||[]).length<=240);
   assert(hugeChart.length<50000);
+  // The chart is drawn at phone width, so its 12px labels are not scaled below 12px there,
+  // and the latest value is written next to the last point.
+  assert(Number(hugeChart.match(/viewBox="0 0 (\d+) /)[1])<=300);
+  assert(!/font-size="(?:[0-9]|1[01])"/.test(hugeChart));
+  assert(hugeChart.includes('class="chart-latest"'));
   // Dashboard can skip materializing individual set points without changing totals.
   const fullAnalytics=a.analyticsSummary(big,{unit:"kg"});
   const aggregateAnalytics=a.analyticsSummary(big,{unit:"kg",includeExercisePoints:false});

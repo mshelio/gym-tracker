@@ -29,3 +29,30 @@ for(const scheme of ['light','dark'])test(`field outlines reach 3:1 against thei
  expect(ratio(border,inside)).toBeGreaterThanOrEqual(3);
  expect(ratio(border,outside)).toBeGreaterThanOrEqual(3);
 });
+
+for(const scheme of ['light','dark'])test(`an empty consistency day has an outline that reaches 3:1 in ${scheme}`,async({page})=>{
+ await page.emulateMedia({colorScheme:scheme});
+ await page.goto('/gym-tracker/');
+ await page.locator('nav.tabs [data-tab=progress]').click();
+ const cell=page.locator('.activity-cell:not(.trained)').first();
+ await expect(cell).toBeVisible();
+ const {outline,behind}=await cell.evaluate(el=>{
+  const solid=node=>{for(let n=node;n;n=n.parentElement){const c=getComputedStyle(n).backgroundColor;if(!/rgba\(.*,\s*0\)$|transparent/.test(c))return c;}return 'rgb(255, 255, 255)';};
+  return {outline:getComputedStyle(el).boxShadow.match(/rgba?\([^)]+\)/)[0],behind:solid(el)};
+ });
+ expect(ratio(outline,behind)).toBeGreaterThanOrEqual(3);
+});
+
+test('asymmetric paddings mirror in a right-to-left layout',async({page})=>{
+ await page.goto('/gym-tracker/');
+ const pads=()=>page.locator('.template-card').first().evaluate(el=>{const s=getComputedStyle(el);return [s.paddingLeft,s.paddingRight];});
+ await page.locator('nav.tabs [data-tab=plan]').click();
+ await page.locator('.subnav [data-destination=library]').click();
+ expect(await pads()).toEqual(['18px','14px']);
+ await page.evaluate(()=>localStorage.setItem('gt-language','ar'));
+ await page.reload();
+ await expect(page.locator('html')).toHaveAttribute('dir','rtl');
+ await page.locator('nav.tabs [data-tab=plan]').click();
+ await page.locator('.subnav [data-destination=library]').click();
+ expect(await pads()).toEqual(['14px','18px']);
+});

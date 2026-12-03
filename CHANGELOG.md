@@ -4,6 +4,7 @@
 
 ### Fixed
 - Accessibility: pinch-zoom is no longer blocked. Fields, dropdowns, outlined buttons and chips have outlines that reach 3:1 contrast in both themes. The smallest text is now 12px, and range chips, muscle chips and several small controls are at least 44px tall.
+- Accessibility: trend charts are drawn at phone width, so their axis labels are a full 12px on a phone, and the latest value is written next to the last point. Empty days in the Consistency grid have a visible outline. The Progress summary marks good news with a tick and things to watch with a triangle, in status colours rather than the workout colours. Paddings that were set per side now mirror in Arabic.
 
 ### Changed
 - Long lists are easier to scan. In the exercise library each exercise is one line (name, main muscle and equipment) that opens on tap to show its muscles, the edit link, the video search and the photo. History is grouped under month headings with a session count. Plan → Workouts lists the workouts your active schedule uses first, then the others.

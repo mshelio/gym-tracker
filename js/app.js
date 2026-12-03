@@ -1272,18 +1272,21 @@ function cachedRecords(sessions,exercise,unit){
 function chartSVG(points, color, unit){
   if (points.length < 2) return `<div class="empty">${t("Log this at least twice to see a trend line.")}</div>`;
   const displayed=sampleChartPoints(points);
-  const W=600,H=230,P={l:44,r:14,t:16,b:30};
+  // Drawn at phone width so the 12px labels are not scaled down on a phone.
+  const W=300,H=180,P={l:36,r:12,t:22,b:28};
   // Bounded-memory extrema: spread Math.min/Math.max fails for large histories.
   let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
   for(const p of points){if(p.x<x0)x0=p.x;if(p.x>x1)x1=p.x;if(p.y<y0)y0=p.y;if(p.y>y1)y1=p.y;}
   const pad=(y1-y0)*0.12 || 2; y0-=pad; y1+=pad;
   const X=x=>P.l+((x-x0)/((x1-x0)||1))*(W-P.l-P.r), Y=y=>H-P.b-((y-y0)/((y1-y0)||1))*(H-P.t-P.b);
   const path=displayed.map((p,i)=>`${i?"L":"M"}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ");
-  const dots=displayed.map(p=>`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4" fill="${color}" stroke="var(--surface)" stroke-width="2"><title>${new Date(p.x).toLocaleDateString(intlLocale())}:${round1(p.y)} ${unit}</title></circle>`).join("");
+  const dots=displayed.map(p=>`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="3" fill="${color}" stroke="var(--surface)" stroke-width="1.5"><title>${new Date(p.x).toLocaleDateString(intlLocale())}:${round1(p.y)} ${unit}</title></circle>`).join("");
   const grid=[0,0.5,1].map(t=>{const v=y0+(y1-y0)*t;const y=Y(v);return `<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${P.l-6}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--muted)">${Math.round(v)}</text>`;}).join("");
+  const end=points.at(-1),endY=Y(end.y);
+  const latest=`<text class="chart-latest" x="${X(end.x).toFixed(1)}" y="${(endY<P.t+14?endY+18:endY-9).toFixed(1)}" text-anchor="end" font-size="13" font-weight="700" fill="var(--ink)">${round1(end.y)}</text>`;
   const d0=new Date(x0).toLocaleDateString(intlLocale(),{day:"numeric",month:"short"}), d1=new Date(x1).toLocaleDateString(intlLocale(),{day:"numeric",month:"short"});
   return `<div class="chart"><svg dir="ltr" viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="${t("Trend chart: {unit} with {n} points, from {from} to {to}",{unit:esc(unit),n:points.length,from:esc(d0),to:esc(d1)})}">${grid}
-    <path d="${path}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${dots}
+    <path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${dots}${latest}
     <text x="${P.l}" y="${H-8}" font-size="12" fill="var(--muted)">${d0}</text><text x="${W-P.r}" y="${H-8}" font-size="12" text-anchor="end" fill="var(--muted)">${d1}</text></svg></div>`;
 }
 const compactNumber=n=>lang()!=="en"?fmtNum(n>=10000?Math.round(n/100)*100:Math.round(n),n>=10000?{notation:"compact",maximumFractionDigits:1}:undefined):n>=10000?(Math.round(n/100)/10)+"k":String(Math.round(n));
