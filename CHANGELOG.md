@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- In the light theme the muscle figure no longer fades into the page: resting muscles are a darker grey, and the body has a darker, thicker outline. The dark theme is unchanged.
 - Accessibility: pinch-zoom is no longer blocked. Fields, dropdowns, outlined buttons and chips have outlines that reach 3:1 contrast in both themes. The smallest text is now 12px, and range chips, muscle chips and several small controls are at least 44px tall.
 - Accessibility: trend charts are drawn at phone width, so their axis labels are a full 12px on a phone, and the latest value is written next to the last point. Empty days in the Consistency grid have a visible outline. The Progress summary marks good news with a tick and things to watch with a triangle, in status colours rather than the workout colours. Paddings that were set per side now mirror in Arabic.
 

@@ -125,3 +125,10 @@
 .muscle-map__activation.is-target,:root[data-theme="dark"] .muscle-map__activation.is-target{stroke:var(--heat);stroke-width:9}
 @media(forced-colors:active){.muscle-map__activation--recovering{fill:Mark}.muscle-map__activation.is-target{stroke:Highlight}}
 @media(max-width:340px){.today-muscles{grid-template-columns:minmax(0,112px) minmax(0,1fr);gap:12px}}
+
+/* Light theme: the resting greys were close to the page background and the figure faded into it.
+   Inside the figures, resting muscles take a mid grey, skin a lighter one, and the body outline
+   uses the 3:1 control colour. Dark theme keeps its own values. */
+:root:not([data-theme="dark"]) :is(.muscle-map__view,.muscle-map__exercise-figures) svg{--surface-2:#b6bcb3}
+:root:not([data-theme="dark"]) .muscle-map__anatomy-base{fill:#d2d6cf}
+:root:not([data-theme="dark"]) .muscle-map__outline{stroke:var(--control);stroke-width:7}
