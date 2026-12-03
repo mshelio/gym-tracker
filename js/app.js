@@ -79,7 +79,12 @@ const withCurrentIds=list=>list.map(c=>Array.isArray(c?.ex)?{...c,ex:c.ex.map(e=
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
 let toastTimer;
-function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),2200); }
+function toast(msg,action){
+ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastTimer);
+ const withAction=!!(action&&document.createElement); t.classList?.toggle?.("has-action",withAction);
+ if(withAction){const b=document.createElement("button");b.type="button";b.textContent=action.label;b.addEventListener("click",()=>{t.classList.remove("show");action.run();});t.append(b);}
+ toastTimer=setTimeout(()=>t.classList.remove("show"),withAction?7000:2200);
+}
 /* ---------- browser storage ---------- */
 const preferences = () => ({...(S.defaultUnit?{defaultUnit:S.defaultUnit}:{}),globalRestSeconds:S.globalRestSeconds||90,progressionEnabled:S.progressionEnabled!==false,bodyUnit:S.bodyUnit || "kg",selectedWorkoutId:S.dayId || null,progressExercise:S.progressEx || null,activeScheduleId:S.activeScheduleId || null,exerciseDefaults:S.exerciseDefaults||{}});
 const settingKey=(e,i,group="",dayId=S.dayId)=>exerciseKey(e.name,e.exerciseId||("legacy:"+dayId+":"+(group==="x"?"extra:":"planned:")+i));
@@ -114,10 +119,11 @@ function saveDrafts(){
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")void flushDrafts();});
 window.addEventListener("pagehide",()=>{void flushDrafts();});
 function setStatus(t){ $("#status").textContent = t; }
+function savedStatus(){ setStatus(t("Saved on this device")); const el=$("#status"); if(el?.dataset)el.dataset.storage=getMode(); }
 async function initStore(){
   S.mode = "local";
   const l = await initialize(); loadDrafts(l); S.sessions = sortSessions(l.sessions); S.calendarEvents=validateCalendarEvents(l.calendarEvents||[]); S.body = sortBody(l.body); S.custom = withCurrentIds(l.custom.filter(c => !BASE_DAY[c.id])); S.ready = true;
-  S.defaultUnit=l.preferences.defaultUnit;S.schedules=l.schedules;S.activeScheduleId=l.preferences.activeScheduleId;ensureSchedules();S.bodyUnit=l.preferences.bodyUnit=== "lb" ? "lb":"kg";S.progressEx=l.preferences.progressExercise || null;S.exerciseDefaults=l.preferences.exerciseDefaults||{};S.progressionEnabled=l.preferences.progressionEnabled!==false;S.globalRestSeconds=Number.isInteger(l.preferences.globalRestSeconds)&&l.preferences.globalRestSeconds>=15&&l.preferences.globalRestSeconds<=600?l.preferences.globalRestSeconds:90;setStatus(getMode()==="idb" ? t("Saved to IndexedDB") : t("Saved on this device")); S.dayId = getDay(l.preferences.selectedWorkoutId)?.id || nextDayId();
+  S.defaultUnit=l.preferences.defaultUnit;S.schedules=l.schedules;S.activeScheduleId=l.preferences.activeScheduleId;ensureSchedules();S.bodyUnit=l.preferences.bodyUnit=== "lb" ? "lb":"kg";S.progressEx=l.preferences.progressExercise || null;S.exerciseDefaults=l.preferences.exerciseDefaults||{};S.progressionEnabled=l.preferences.progressionEnabled!==false;S.globalRestSeconds=Number.isInteger(l.preferences.globalRestSeconds)&&l.preferences.globalRestSeconds>=15&&l.preferences.globalRestSeconds<=600?l.preferences.globalRestSeconds:90;savedStatus(); S.dayId = getDay(l.preferences.selectedWorkoutId)?.id || nextDayId();
   const draftsBefore=JSON.stringify(S.drafts);
   const migratedClocks=Object.keys(S.drafts).filter(id=>getDay(id)&&!S.drafts[id].workoutTimer);
   Object.keys(S.drafts).filter(id=>getDay(id)).forEach(id=>getDraft(id));
@@ -625,8 +631,8 @@ function viewExercises(){
 }
 function viewSettings(){
  const theme=document.documentElement?.dataset?.themePreference||"system";
- return `<section class="section settings-form" aria-label="${t("Training settings")}"><h2 class="eyebrow">${t("Preferences")}</h2><label class="setting-row"><span>${t("Appearance")}</span><select id="theme-preference" aria-label="${t("Color theme")}">${['system','light','dark'].map(th=>`<option value="${th}" ${theme===th?'selected':''}>${th==='system'?t("Auto"):th==='light'?t("Light"):t("Dark")}</option>`).join('')}</select></label><label class="setting-row"><span>${t("Language")}</span><select id="language-preference" data-key="language-preference" aria-label="${t("Language")}">${[['auto',t("Auto")],['en','English'],['fr','Français'],['ar','العربية']].map(([v,label])=>`<option value="${v}" ${languagePreference()===v?'selected':''} ${v==='auto'?'':`lang="${v}"`}>${label}</option>`).join('')}</select></label><label class="setting-row"><span>${t("Default weight unit")}</span><select data-setting="unit">${['kg','lb'].map(u=>`<option ${(S.defaultUnit||DEFAULT_UNIT)===u?'selected':''}>${u}</option>`).join('')}</select></label><p class="muted setting-help">${t("Used for new sessions. Existing sets keep their units.")}</p><label class="setting-row"><span>${t("Default rest time")}</span><select data-setting="rest">${[...new Set([30,60,90,120,180,240,300,S.globalRestSeconds])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${S.globalRestSeconds===n?'selected':''}>${t("{n} seconds",{n})}</option>`).join('')}</select></label><label class="setting-row check-setting"><span>${t("Show progression suggestions")}</span><input type="checkbox" data-act="progressiontoggle" ${S.progressionEnabled===false?'':'checked'}></label></section>
- <section class="section settings-data"><h2 class="eyebrow">${t("Your data")}</h2>${backupStatus()}<p class="muted">${t("Workouts are stored only in this browser.")} ${t("{n} sessions",{n:S.sessions.length})} · ${t("{n} custom workouts",{n:S.custom.length})} · ${t("{n} body entries",{n:S.body.length})}.</p><button class="btn" data-destination="data">${icon('download')} ${esc(t("Data & Backups"))}</button></section>
+ return `<section class="section settings-form" aria-label="${t("Training settings")}"><h2 class="eyebrow">${t("Preferences")}</h2><label class="setting-row"><span>${t("Appearance")}</span><select id="theme-preference" aria-label="${t("Color theme")}">${['system','light','dark'].map(th=>`<option value="${th}" ${theme===th?'selected':''}>${th==='system'?t("Auto"):th==='light'?t("Light"):t("Dark")}</option>`).join('')}</select></label><label class="setting-row"><span>${t("Language")}</span><select id="language-preference" data-key="language-preference" aria-label="${t("Language")}">${[['auto',t("Auto")],['en','English'],['fr','Français'],['ar','العربية']].map(([v,label])=>`<option value="${v}" ${languagePreference()===v?'selected':''} ${v==='auto'?'':`lang="${v}"`}>${label}</option>`).join('')}</select></label><label class="setting-row"><span>${t("Default weight unit")}</span><select data-setting="unit">${['kg','lb'].map(u=>`<option ${(S.defaultUnit||DEFAULT_UNIT)===u?'selected':''}>${u}</option>`).join('')}</select></label><p class="muted setting-help">${t("Used for new sessions. Existing sets keep their units.")}</p><label class="setting-row"><span>${t("Default rest time")}</span><select data-setting="rest">${[...new Set([30,60,90,120,180,240,300,S.globalRestSeconds])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${S.globalRestSeconds===n?'selected':''}>${n<60?t("{n} s",{n}):n%60?t("{m} min {s} s",{m:Math.floor(n/60),s:n%60}):t("{n} min",{n:n/60})}</option>`).join('')}</select></label><label class="setting-row check-setting"><span>${t("Show progression suggestions")}</span><input type="checkbox" data-act="progressiontoggle" ${S.progressionEnabled===false?'':'checked'}></label></section>
+ <section class="section settings-data"><h2 class="eyebrow">${t("Your data")}</h2>${backupStatus()}<p class="muted">${t("Your log is saved on this device, in this browser only.")} ${t("{n} sessions",{n:S.sessions.length})} · ${t("{n} custom workouts",{n:S.custom.length})} · ${t("{n} body entries",{n:S.body.length})}.</p><button class="btn" data-destination="data">${icon('download')} ${esc(t("Data & Backups"))}</button></section>
  <section class="section settings-updates" aria-labelledby="updates-heading"><h2 class="eyebrow" id="updates-heading">${t("App updates")}</h2><p class="muted">${t("The app updates itself when it can. Check now to get the newest version straight away. Your workouts and drafts stay on this device.")}</p><div class="row-actions"><button type="button" class="btn" data-check-updates>${icon('download')} ${t("Check for updates")}</button></div><p class="update-status muted" data-update-status role="status" aria-live="polite"></p><p class="muted small" data-app-version></p></section>
  <section class="section settings-help" aria-labelledby="help-heading"><h2 class="eyebrow" id="help-heading">${t("Help")}</h2><p class="muted">${t("See where everything is in ten short steps, or read the full guide.")}</p><div class="row-actions"><button type="button" class="btn" data-act="tourstart">${tallyMark(5)} ${t("Take the tour")}</button><a class="btn ghost" href="https://github.com/mshelio/gym-tracker/wiki" target="_blank" rel="noopener">${t("User guide")}</a></div></section>`;
 }
@@ -706,7 +712,7 @@ function translateShell(){
 }
 function changeLanguage(){
   translateShell();
-  if(S.ready)setStatus(getMode()==="idb"?t("Saved to IndexedDB"):t("Saved on this device"));
+  if(S.ready)savedStatus();
   render();
 }
 onLanguageChange(changeLanguage);
@@ -1299,7 +1305,7 @@ function analyticsFilterBar(filter){
  const workouts=[...new Map(S.sessions.map(s=>[s.dayId,s.dayName||s.dayId])).entries()];
  const active=filter.workout||filter.exercise||(!preset&&(filter.from||filter.to));
  return `<div class="filter-bar"><div class="range-chips" role="group" aria-label="${t("Date range")}">${[["28",t("4W")],["84",t("12W")],["365",t("1Y")],["all",t("All")]].map(([value,label])=>`<button type="button" class="range-chip" data-act="analyticsrange" data-range="${value}" aria-pressed="${preset===value}">${label}</button>`).join("")}</div>
- <details class="analytics-filters" ${analyticsFiltersOpen?"open":""}><summary>${icon('search')} ${active?t("Filters · Active"):t("Filters")}</summary><div class="analytics-controls" role="group" aria-label="${t("Analytics filters")}"><label class="field-label">${t("From")} <input type="date" data-analytics="from" value="${esc(filter.from||"")}"></label><label class="field-label">${t("To")} <input type="date" data-analytics="to" value="${esc(filter.to||"")}"></label><label class="field-label">${t("Workout")} <select data-analytics="workout"><option value="">${t("All workouts")}</option>${workouts.map(([id,name])=>`<option value="${esc(id)}" ${id===filter.workout?"selected":""}>${esc(name)}</option>`).join("")}</select></label><label class="field-label">${t("Exercise")} <select data-analytics="exercise"><option value="">${t("All exercises")}</option>${[...new Set(S.sessions.flatMap(x=>(x.exercises||[]).map(e=>e.name)))].sort().map(n=>`<option ${n===filter.exercise?"selected":""}>${esc(n)}</option>`).join("")}</select></label></div></details></div>`;
+ <details class="analytics-filters" ${analyticsFiltersOpen?"open":""}><summary>${icon('filter')} ${active?t("Filters · Active"):t("Filters")}</summary><div class="analytics-controls" role="group" aria-label="${t("Analytics filters")}"><label class="field-label">${t("From")} <input type="date" data-analytics="from" value="${esc(filter.from||"")}"></label><label class="field-label">${t("To")} <input type="date" data-analytics="to" value="${esc(filter.to||"")}"></label><label class="field-label">${t("Workout")} <select data-analytics="workout"><option value="">${t("All workouts")}</option>${workouts.map(([id,name])=>`<option value="${esc(id)}" ${id===filter.workout?"selected":""}>${esc(name)}</option>`).join("")}</select></label><label class="field-label">${t("Exercise")} <select data-analytics="exercise"><option value="">${t("All exercises")}</option>${[...new Set(S.sessions.flatMap(x=>(x.exercises||[]).map(e=>e.name)))].sort().map(n=>`<option ${n===filter.exercise?"selected":""}>${esc(n)}</option>`).join("")}</select></label></div></details></div>`;
 }
 function progressHighlights(sessions){
  const rows=strengthHighlights(sessions,S.bodyUnit||"kg");
@@ -1444,7 +1450,7 @@ function viewBody(){
   const bpts = visibleBody.filter(b=>num(b.weight)).map(b=>({x:new Date(b.date+"T12:00:00").getTime(), y:conv(b.weight, b.unit||DEFAULT_UNIT, bu)}));
   const wpts = visibleBody.filter(b=>num(b.waist)).map(b=>({x:new Date(b.date+"T12:00:00").getTime(), y:num(b.waist)}));
   const recent = visibleBody.slice().reverse().slice(0,8).map(b => `<li><span>${esc(fmtDate(b.date))}</span><span>${b.weight?esc(b.weight)+" "+(b.unit||DEFAULT_UNIT):""}${b.weight&&b.waist?" · ":""}${b.waist?t("{waist} cm waist",{waist:esc(b.waist)}):""}</span>
-    <button class="btn small danger" data-act="delbody" data-id="${esc(b.id)}" aria-label="${S.armedDelete===b.id?t("Confirm delete body entry {date}",{date:esc(fmtDate(b.date))}):t("Delete body entry {date}",{date:esc(fmtDate(b.date))})}">${S.armedDelete===b.id?t("Confirm delete entry"):t("Delete")}</button></li>`).join("");
+    <button class="btn small ghost" data-act="delbody" data-id="${esc(b.id)}" aria-label="${t("Delete body entry {date}",{date:esc(fmtDate(b.date))})}">${t("Delete")}</button></li>`).join("");
   return `<section id="progress-body" class="section progress-body" aria-labelledby="body-heading"><h2 id="body-heading" class="section-title">${t("Log a measurement")}</h2>
       <div class="form-row">
         <label class="field-label">${t("Date")}<input type="date" id="bDate" value="${today()}"></label>
@@ -1464,8 +1470,7 @@ function viewData(){
     <textarea id="exportOut" readonly hidden aria-label="${t("Exported JSON")}"></textarea><button class="btn" data-act="copyexport" id="copyBtn" hidden>${t("Copy JSON instead")}</button></div>
     <div class="section stack"><span class="panel-icon">${icon("upload")}</span><h2 class="section-title">${t("Restore a backup")}</h2><p class="muted">${t("Supports Gym Tracker backup versions 1 through 4. Restoring never requires an account or network connection.")}</p><p class="muted">${t("Choose a backup or paste its JSON. The complete file is validated before saving.")}</p><label class="file-label">${t("Choose backup file")}<input type="file" id="importFile" accept="application/json,.json" aria-label="${t("Choose JSON backup")}"></label>
     <label class="field-label">${t("Import mode")}<select id="importMode" aria-describedby="import-mode-help"><option value="merge">${t("Merge with existing data")}</option><option value="replace">${t("Replace all local app data")}</option></select></label><p id="import-mode-help" class="muted">${t("Merge combines records by ID. Replace deletes local records not included in the backup. Export your current data first.")}</p><p id="importResult" role="status" aria-live="polite" aria-atomic="true" hidden></p><textarea id="importText" placeholder="${t("Paste your backup JSON here…")}" aria-label="${t("Paste JSON backup")}"></textarea><button class="btn" data-act="import">${t("Review and import backup")}</button></div></div>
-    <div class="section program-details"><div><p class="eyebrow">${t("Default program")}</p><h2 class="section-title">${t("Your workouts, one simple file.")}</h2><p class="muted">${t("Loaded from <code>ppl-default-workouts.json</code> · {source}",{source:esc(programSource==="JSON file"?t("JSON file"):programSource==="Selected JSON file"?t("Selected JSON file"):programSource==="Saved program · file unavailable"?t("Saved program · file unavailable"):programSource)})}</p><p class="muted">${t("These are starter workouts. Use Plan {arrow} Schedule to choose your own order, rest days and weekly or repeating split.",{arrow:'<span class="dir-icon">→</span>'})}</p><div class="rotation">${ORDER.map(id=>`<span class="chip type-${BASE_DAY[id].type}">${esc(BASE_DAY[id].name)}</span>`).join('<span class="dir-icon">→</span>')}</div></div><div class="stack"><button class="btn" data-act="reloadprogram">${t("Reload program")}</button><label class="file-label">${t("Load program JSON")}<input type="file" id="programFile" accept="application/json,.json" aria-label="${t("Load default workout program")}"></label></div></div>
-    <p class="storage-footnote">${t("Saved on this device and browser. Use a JSON backup to transfer data; clearing browser data removes your log.")}</p>`;
+    <div class="section program-details"><div><p class="eyebrow">${t("Default program")}</p><h2 class="section-title">${t("Your workouts, one simple file.")}</h2><p class="muted">${t("Loaded from <code>ppl-default-workouts.json</code> · {source}",{source:esc(programSource==="JSON file"?t("JSON file"):programSource==="Selected JSON file"?t("Selected JSON file"):programSource==="Saved program · file unavailable"?t("Saved program · file unavailable"):programSource)})}</p><p class="muted">${t("These are starter workouts. Use Plan {arrow} Schedule to choose your own order, rest days and weekly or repeating split.",{arrow:'<span class="dir-icon">→</span>'})}</p><div class="rotation">${ORDER.map(id=>`<span class="chip type-${BASE_DAY[id].type}">${esc(BASE_DAY[id].name)}</span>`).join('<span class="dir-icon">→</span>')}</div></div><div class="stack"><button class="btn" data-act="reloadprogram">${t("Reload program")}</button><label class="file-label">${t("Load program JSON")}<input type="file" id="programFile" accept="application/json,.json" aria-label="${t("Load default workout program")}"></label></div></div>`;
 }
 function updateSessionMeter(){
   if (S.tab !== "log" || S.editing || S.scheduleEditing || S.manageSchedules || !S.ready) return;
@@ -1831,6 +1836,7 @@ $("#app").addEventListener("focusout", e => {
 });
 
 $("#app").addEventListener("change", async e => {
+  if(e.target.id==="importMode"){const b=$('[data-act="import"]');if(b&&b.dataset.armed){delete b.dataset.armed;b.textContent=t("Review and import backup");const r=$("#importResult");if(r)r.hidden=true;}return;}
   if(e.target.dataset.act==="reviewinclude"&&sessionReview){
    // Rebuild the review with or without the unticked sets, keeping the date and notes typed so far.
    const date=document.querySelector("#review-workout-date")?.value,notes=document.querySelector("#review-notes")?.value;
@@ -2131,17 +2137,32 @@ d.restTimer=seconds>0?timerTools.start(seconds):null;}saveDrafts();render();retu
     return;
   }
   if (act === "save") return saveSession(b);
-  if (act === "delsession" || act === "delbody") {
+  if (act === "delbody") {
+    const entry=S.body.find(x=>x.id===b.dataset.id);if(!entry)return;
+    try { await removeBody(entry.id); toast(t("Entry deleted"),{label:t("Undo"),run:async()=>{try{await putBody(entry);toast(t("Entry restored"));}catch{toast(t("Couldn't save. Try again."));}render();}}); } catch { toast(t("Couldn't delete. Try again.")); }
+    render(); return;
+  }
+  if (act === "delsession") {
     const id = b.dataset.id;
-    if (S.armedDelete !== id) { S.armedDelete = id; b.textContent = act==="delsession" ? t("Confirm delete session") : t("Confirm delete entry"); b.setAttribute?.("aria-label",b.textContent); toast(t("Press again to confirm deletion, or choose another action to cancel.")); return; }
+    if (S.armedDelete !== id) { S.armedDelete = id; b.textContent = t("Confirm delete session"); b.setAttribute?.("aria-label",b.textContent); toast(t("Press again to confirm deletion, or choose another action to cancel.")); return; }
     S.armedDelete = null;
-    try { act === "delsession" ? await removeSession(id) : await removeBody(id); toast(t("Deleted")); } catch { toast(t("Couldn't delete. Try again.")); }
+    try { await removeSession(id); toast(t("Deleted")); } catch { toast(t("Couldn't delete. Try again.")); }
     render(); return;
   }
   if (act === "addbody") return addBody();
   if (act === "export") return exportJSON();
   if (act === "copyexport") { const ta = $("#exportOut"); ta.select(); try { await navigator.clipboard.writeText(ta.value); toast(t("Copied")); } catch { document.execCommand && document.execCommand("copy"); toast(t("Copied")); } return; }
-  if (act === "import") { const mode=$("#importMode")?.value; if(mode==="replace"&&!window.confirm(t("Replace all local Gym Tracker data with this backup? Records missing from the file will be deleted. Export a backup first."))) { importFeedback(t("Import cancelled — existing data was not changed."),false); return; } return importJSON(); }
+  if (act === "import") {
+    const mode=$("#importMode")?.value;
+    if(mode==="replace"&&b.dataset.armed!=="1"){
+      b.dataset.armed="1";b.textContent=t("Replace all data");
+      const items=new Intl.ListFormat(intlLocale(),{style:"long",type:"conjunction"}).format([t("{n} sessions",{n:S.sessions.length}),t("{n} body entries",{n:S.body.length}),t("{n} custom workouts",{n:S.custom.length})]);
+      // Shown next to the form only; a toast would cover the button it asks you to press.
+      const el=$("#importResult");if(el){el.hidden=false;el.style.color="#aa413b";el.textContent=t("Replacing deletes what is on this device now ({items}) and loads the backup in its place. Press Replace all data to continue.",{items});}return;
+    }
+    delete b.dataset.armed;b.textContent=t("Review and import backup");
+    return importJSON();
+  }
 });
 
 let sessionSavePending=false;

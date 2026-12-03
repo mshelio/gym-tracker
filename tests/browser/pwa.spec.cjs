@@ -122,8 +122,9 @@ test('v4 backup restores saved draft into a separate browser profile',async({pag
   await restored.getByRole('button',{name:/Data & Backups/}).click();
   await restored.locator('#importText').fill(json);
   await restored.locator('#importMode').selectOption('replace');
-  restored.once('dialog',dialog=>dialog.accept());
+  // Replacing is confirmed by a second press on the same button.
   await restored.locator('[data-act="import"]').click();
+  await restored.getByRole('button',{name:'Replace all data',exact:true}).click();
   // Import commits asynchronously. Reloading before the success status races the IndexedDB write.
   await expect(restored.locator('#importResult')).toContainText('Replaced local data');
   await restored.locator('[data-act="export"]').click();

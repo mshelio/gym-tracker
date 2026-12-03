@@ -30,11 +30,11 @@ test('migrates legacy history and schedules once without removing localStorage',
   await page.addInitScript(v=>localStorage.setItem('ppl-tracker-v1',JSON.stringify(v)),legacy);
   await page.goto('/gym-tracker/');
   await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
-  await expect(page.locator('#status')).toContainText('IndexedDB');
+  await expect(page.locator('#status')).toHaveAttribute('data-storage','idb');
   await expect(page.locator('#app')).toContainText('1');
   const original=await page.evaluate(()=>localStorage.getItem('ppl-tracker-v1'));
   await page.reload();
-  await expect(page.locator('#status')).toContainText('IndexedDB');
+  await expect(page.locator('#status')).toHaveAttribute('data-storage','idb');
   expect(await page.evaluate(()=>localStorage.getItem('ppl-tracker-v1'))).toBe(original);
   const stored=await page.evaluate(async()=>{
     const req=indexedDB.open('gym-tracker',1);
@@ -48,7 +48,7 @@ test('migrates legacy history and schedules once without removing localStorage',
 test('idempotent startup does not reimport stale localStorage over IndexedDB',async ({page})=>{
   await page.addInitScript(()=>localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[],body:[],custom:[],schedules:[],preferences:{},drafts:{}})));
   await page.goto('/gym-tracker/');
-  await expect(page.locator('#status')).toContainText('IndexedDB');
+  await expect(page.locator('#status')).toHaveAttribute('data-storage','idb');
   await page.evaluate(async()=>{
     const req=indexedDB.open('gym-tracker',1),db=await new Promise(ok=>req.onsuccess=()=>ok(req.result));
     await new Promise((ok,no)=>{const tx=db.transaction('snapshots','readwrite');tx.objectStore('snapshots').put({sessions:[],body:[{id:'body-test',date:'2026-10-01',weight:55,waist:null,unit:'kg',createdAt:1}],custom:[],schedules:[],preferences:{},drafts:{}},'primary');tx.oncomplete=ok;tx.onabort=()=>no(tx.error);});
@@ -434,8 +434,9 @@ test('v4 import restores preferences, merge and replace obey defaults',async({pa
  original.preferences.progressionEnabled=false;
  await page.locator('#importText').fill(JSON.stringify(original));
  await page.locator('#importMode').selectOption('replace');
- page.once('dialog',dialog=>dialog.accept());
  await page.locator('[data-act="import"]').click();
+ await expect(page.locator('#importResult')).toContainText('Replacing deletes what is on this device now');
+ await page.getByRole('button',{name:'Replace all data',exact:true}).click();
  await expect(page.locator('#importResult')).toContainText('Replaced local data');
  await page.reload();await enterSession(page);
  await leaveSession(page);
@@ -448,7 +449,7 @@ test('date, workout and exercise filters scope both PR and volume metrics',async
  const fixture={sessions:[{id:'mixed',dayId:'pushA',dayName:'Push A',type:'push',date:'2026-10-12',createdAt:1,notes:'',exercises:[{name:'Bench',unit:'kg',sets:[{w:50,r:10,type:'working',completed:true}]},{name:'Row',unit:'kg',sets:[{w:100,r:10,type:'working',completed:true}]}]},{id:'old',dayId:'pullA',dayName:'Pull A',type:'pull',date:'2026-09-01',createdAt:2,notes:'',exercises:[{name:'Bench',unit:'kg',sets:[{w:200,r:10,type:'working',completed:true}]}]}],body:[],custom:[],drafts:{},schedules:[],preferences:{}};
  await page.addInitScript(v=>localStorage.setItem('ppl-tracker-v1',JSON.stringify(v)),fixture);
  await page.goto('/gym-tracker/');
- await expect(page.locator('#status')).toContainText('IndexedDB',{timeout:20000});
+ await expect(page.locator('#status')).toHaveAttribute('data-storage','idb',{timeout:20000});
  await page.getByRole('button',{name:/progress/i}).first().click();await openDetails(page,'[data-disclosure=analytics]');await openDetails(page,'[data-disclosure=muscles]');
  await openAnalyticsFilters(page);
  await page.locator('[data-analytics="from"]').fill('2026-10-01');
@@ -486,7 +487,7 @@ test('large history renders bounded accessible chart elements',async({page})=>{
  const fixture={sessions:Array.from({length:1200},(_,i)=>({id:'large-'+i,dayId:'pullA',dayName:'Pull A',type:'pull',date:'2026-10-12',createdAt:i,exercises:[{name:'Lat pulldown',unit:'kg',sets:[{w:50+i%20,r:10}]}]})),body:[],custom:[],drafts:{},preferences:{},schedules:[]};
  await page.addInitScript(v=>localStorage.setItem('ppl-tracker-v1',JSON.stringify(v)),fixture);
  await page.goto('/gym-tracker/');
- await expect(page.locator('#status')).toContainText('IndexedDB',{timeout:20000});
+ await expect(page.locator('#status')).toHaveAttribute('data-storage','idb',{timeout:20000});
  const started=Date.now();
  await page.getByRole('button',{name:/progress/i}).first().click();await openDetails(page,'[data-disclosure=analytics]');await openDetails(page,'[data-disclosure=muscles]');
  await expect(page.getByText('Training analytics')).toBeVisible({timeout:20000});
@@ -518,7 +519,7 @@ for(const count of [1000,10000]){
   },count);
   const navigationStart=Date.now();
   await page.goto('/gym-tracker/');
-  await expect(page.locator('#status')).toContainText('IndexedDB',{timeout:90000});
+  await expect(page.locator('#status')).toHaveAttribute('data-storage','idb',{timeout:90000});
   const hydratedMs=Date.now()-navigationStart;
   const renderStart=Date.now();
   await page.getByRole('button',{name:/progress/i}).first().click();await openDetails(page,'[data-disclosure=analytics]');await openDetails(page,'[data-disclosure=muscles]');
@@ -544,7 +545,7 @@ test('calendar events migrate to IndexedDB and survive reload without inferred m
  const event={id:'skip-1',date:'2026-03-30',type:'skipped',workoutId:'pullA',updatedAt:'2026-03-30T12:00:00Z'};
  await page.addInitScript(e=>localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[],body:[],custom:[],drafts:{},schedules:[],preferences:{},calendarEvents:[e]})),event);
  await page.goto('/gym-tracker/');
- await expect(page.locator('#status')).toContainText('IndexedDB',{timeout:20000});
+ await expect(page.locator('#status')).toHaveAttribute('data-storage','idb',{timeout:20000});
  const snapshot=()=>page.evaluate(async()=>new Promise((resolve,reject)=>{
   const r=indexedDB.open('gym-tracker',1);
   r.onerror=()=>reject(r.error);
@@ -556,7 +557,7 @@ test('calendar events migrate to IndexedDB and survive reload without inferred m
  await expect.poll(async()=>(await snapshot()).calendarEvents?.length).toBe(1);
  expect((await snapshot()).calendarEvents[0]).toEqual(event);
  await page.reload();
- await expect(page.locator('#status')).toContainText('IndexedDB');
+ await expect(page.locator('#status')).toHaveAttribute('data-storage','idb');
  expect((await snapshot()).calendarEvents).toEqual([event]);
  await expect(page.getByRole('heading',{name:'Choose how you train'})).toBeVisible();
 });
@@ -781,7 +782,7 @@ test('calendar month/week navigation, status labels and exact adherence survive 
  const calendarEvents=[{id:'cal-skipped',date:'2026-03-30',type:'skipped',workoutId:'pullA',updatedAt:'2026-03-30T12:00:00Z'}];
  await page.addInitScript(v=>localStorage.setItem('ppl-tracker-v1',JSON.stringify(v)),{sessions,calendarEvents,body:[],custom:[],drafts:{},schedules:[{id:'plan',name:'Weekly',mode:'weekly',days:['pullA',null,'pushA',null,'legsA',null,null],cursor:0}],preferences:{activeScheduleId:'plan'}});
  await page.goto('/gym-tracker/');
- await expect(page.locator('#status')).toContainText('IndexedDB',{timeout:20000});
+ await expect(page.locator('#status')).toHaveAttribute('data-storage','idb',{timeout:20000});
  await openNested(page,'history');await page.locator('[data-act="historymode"][data-mode="calendar"]').click();
  await expect(page.locator('.training-calendar')).toBeVisible();
  // Navigate to March 2026 without dependence on CI runner local date.
@@ -839,7 +840,7 @@ test('muscle analytics updates after session corrections and excludes warmups',a
  ]}],body:[],custom:[],drafts:{},preferences:{},schedules:[]};
  await page.addInitScript(v=>localStorage.setItem('ppl-tracker-v1',JSON.stringify(v)),fixture);
  await page.goto('/gym-tracker/');
- await expect(page.locator('#status')).toContainText('IndexedDB',{timeout:20000});
+ await expect(page.locator('#status')).toHaveAttribute('data-storage','idb',{timeout:20000});
  await page.getByRole('button',{name:/progress/i}).first().click();await openDetails(page,'[data-disclosure=analytics]');await openDetails(page,'[data-disclosure=muscles]');
  await expect(page.locator('.muscle-analytics')).toBeVisible();
  await expect(page.locator('.muscle-analytics')).toContainText('2');
