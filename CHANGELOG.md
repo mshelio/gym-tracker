@@ -8,6 +8,8 @@
 - Accessibility: trend charts are drawn at phone width, so their axis labels are a full 12px on a phone, and the latest value is written next to the last point. Empty days in the Consistency grid have a visible outline. The Progress summary marks good news with a tick and things to watch with a triangle, in status colours rather than the workout colours. Paddings that were set per side now mirror in Arabic.
 
 ### Changed
+- Progress: the 4W/12W/1Y/All pills are now one **Date range** menu inside the Training analytics card, with a line saying it also sets Recent strength and Muscle balance. On Lifts, the range and the exercise picker sit inside the lift card.
+- Progress: each section has a **What these numbers mean** disclosure that defines hard sets, volume (kg·reps) and estimated 1RM. Estimates and changes are rounded to one decimal place, session volume to a whole number, and the lift card no longer repeats its unit or the heaviest set.
 - Today's week strip shows workout days as dots in the workout's plate colour, and a workout day that passed without a session as a hollow ring, with a "Planned but not logged" note. The session count is no longer link-blue.
 - Today's **Swap workout** and **Rest today instead** (or **Train today instead** and **Mark rest complete**) sit side by side in one quiet row, each with its own icon. The line above the workout names the plan on its own, and a repeating plan reads "step 2 of 4 in <plan>".
 - Exercises without a photo show a plain dumbbell tile instead of "No photo", and Today's exercise strip shows only real photos. The muscle figure on Today is a little larger.

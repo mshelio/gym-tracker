@@ -1,0 +1,50 @@
+const {test,expect}=require('@playwright/test');
+
+// Ten weeks of push sessions with weights that give long decimals.
+const seed=page=>page.addInitScript(()=>{
+ if(localStorage.getItem('ppl-tracker-v1'))return;
+ localStorage.setItem('gt-welcome-v1','done');
+ const day=n=>new Date(Date.UTC(2026,11,3)-n*86400000).toISOString().slice(0,10);
+ const sessions=Array.from({length:10},(_,w)=>({id:'s'+w,date:day(w*7+1),dayId:'pushA',dayName:'Push A',type:'push',createdAt:w,notes:'',exercises:[{name:'Barbell bench press',unit:'kg',sets:[{w:60+(10-w)*1.25+0.83,r:8,type:'working',completed:true},{w:60,r:7,type:'working',completed:true}]}]}));
+ localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions,body:[],custom:[],drafts:{},schedules:[],preferences:{}}));
+});
+
+test('the date range is one menu inside the card it filters',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-03T10:00:00'));
+ await seed(page);
+ await page.goto('/gym-tracker/');
+ await page.locator('nav.tabs [data-tab=progress]').click();
+ const card=page.locator('.analytics-dashboard');
+ const range=card.getByRole('combobox',{name:'Date range'});
+ await expect(range).toHaveValue('all');
+ await expect(card.locator('.filter-scope')).toContainText('Recent strength and Muscle balance');
+ await expect(page.locator('.range-chip')).toHaveCount(0);
+ await range.selectOption('28');
+ await expect(card.getByRole('combobox',{name:'Date range'})).toHaveValue('28');
+ await expect(card.locator('.stat').first()).toContainText('4');
+ // Lifts keeps the range and the exercise picker in its card.
+ await page.locator('.subnav [data-destination=lifts]').click();
+ await expect(page.locator('.lift-hero').getByRole('combobox',{name:'Date range'})).toHaveValue('28');
+ await expect(page.locator('.lift-hero').getByRole('combobox',{name:'Exercise'})).toBeVisible();
+});
+
+test('Progress defines its terms and rounds estimates consistently',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-03T10:00:00'));
+ await seed(page);
+ await page.goto('/gym-tracker/');
+ await page.locator('nav.tabs [data-tab=progress]').click();
+ const terms=page.locator('.analytics-dashboard .glossary');
+ await terms.locator('summary').click();
+ await expect(terms).toContainText('Hard sets');
+ await expect(terms).toContainText('kg·reps');
+ const strength=page.locator('.strength-highlights');
+ await expect(strength.locator('.glossary')).toContainText('Estimated 1RM');
+ // No more than one decimal place in estimates and changes.
+ const values=await strength.locator('.lift-change').allInnerTexts();
+ for(const v of values)expect(v).not.toMatch(/\d\.\d\d/);
+ await expect(strength).not.toContainText(' · best');
+ await page.locator('.subnav [data-destination=lifts]').click();
+ await expect(page.locator('.lift-hero .eyebrow')).toHaveText('Best estimated 1RM');
+ await expect(page.locator('.lift-value b')).not.toHaveText(/\d\.\d\d/);
+ await expect(page.locator('.pr-summary')).not.toContainText('Heaviest set in range');
+});
