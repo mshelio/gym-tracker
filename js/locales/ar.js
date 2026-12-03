@@ -1099,6 +1099,8 @@ registerLanguage("ar", {
  "Weight × reps, added up over your sets, so it is shown in {unit}·reps.": "الوزن × التكرارات، مجموعًا على مجموعاتك، لذا يُعرض بوحدة {unit}·تكرار.",
  "The most you could probably lift for one rep, worked out from a set's weight and reps with the Epley formula. An estimate, not a tested maximum.": "أقصى وزن يُرجّح أن ترفعه مرة واحدة، محسوبًا من وزن المجموعة وتكراراتها بمعادلة إبلي. تقدير وليس حدًا أقصى مُختبرًا.",
  "{date}, best in range {value} {unit}": "{date}، الأفضل في الفترة {value} {unit}",
+ "Version {version}": "الإصدار {version}",
+ "Build {build}": "البناء {build}",
  "Back a step": "رجوع",
  "Choose your language": "اختر لغتك",
  "You can change this later in Settings.": "يمكنك تغييرها لاحقًا من الإعدادات.",

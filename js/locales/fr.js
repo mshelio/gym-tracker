@@ -1099,6 +1099,8 @@ registerLanguage("fr", {
  "Weight × reps, added up over your sets, so it is shown in {unit}·reps.": "Poids × répétitions, additionnés sur vos séries, donc affiché en {unit}·rép.",
  "The most you could probably lift for one rep, worked out from a set's weight and reps with the Epley formula. An estimate, not a tested maximum.": "Le poids que vous pourriez probablement soulever une fois, calculé à partir du poids et des répétitions d’une série avec la formule d’Epley. Une estimation, pas un maximum testé.",
  "{date}, best in range {value} {unit}": "{date}, meilleur sur la période {value} {unit}",
+ "Version {version}": "Version {version}",
+ "Build {build}": "Build {build}",
  "Back a step": "Retour",
  "Choose your language": "Choisissez votre langue",
  "You can change this later in Settings.": "Vous pourrez la changer plus tard dans Réglages.",

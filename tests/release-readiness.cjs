@@ -19,6 +19,7 @@ const changelog=fs.readFileSync(path.join(root,'CHANGELOG.md'),'utf8');
 // The README and changelog must name the same current release.
 const current=(changelog.match(/^## \[(v\d+\.\d+\.\d+)\]/m)||[])[1];
 assert(current,'changelog must start with a released version section');
+assert.equal((fs.readFileSync(path.join(root,'js/config.js'),'utf8').match(/APP_VERSION = "(v[\d.]+)"/)||[])[1],current,'APP_VERSION in js/config.js must match the latest CHANGELOG release');
 assert(readme.includes('current release is **'+current+'**'),'README must name the current release '+current);
 assert.match(changelog,/v1\.2\.0/);
 const draft=fs.readFileSync(path.join(root,'docs/releases/v1.3.0-draft.md'),'utf8');

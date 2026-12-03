@@ -1,5 +1,6 @@
 // Registration is additive; a failed worker never prevents local-first logging.
 import { t } from "./i18n.js";
+import { APP_VERSION } from "./config.js";
 const banner=document.createElement('div');
 banner.id='pwa-status';
 banner.setAttribute('role','status');
@@ -54,7 +55,9 @@ const updateStatus=text=>{const s=document.querySelector('[data-update-status]')
 const showVersion=async()=>{
  const v=document.querySelector('[data-app-version]');
  if(!v||v.dataset.filled)return;v.dataset.filled='1';
- try{const key=(await caches.keys()).find(k=>k.startsWith('gt-shell-'));v.textContent=key?t("Installed version: {version}",{version:key.slice(9)}):'';}catch{v.textContent='';}
+ let build='';try{build=((await caches.keys()).find(k=>k.startsWith('gt-shell-'))||'').slice(9);}catch{}
+ v.textContent=t("Version {version}",{version:APP_VERSION.replace(/^v/,'')});
+ if(build){const b=document.createElement('small');b.className='app-build';b.textContent=t("Build {build}",{build});v.append(b);}
 };
 new MutationObserver(showVersion).observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
 const waitForInstall=worker=>new Promise(resolve=>{

@@ -8,6 +8,10 @@
 - Accessibility: trend charts are drawn at phone width, so their axis labels are a full 12px on a phone, and the latest value is written next to the last point. Empty days in the Consistency grid have a visible outline. The Progress summary marks good news with a tick and things to watch with a triangle, in status colours rather than the workout colours. Paddings that were set per side now mirror in Arabic.
 
 ### Changed
+- Plan → Schedule: each day or step is a row with a chevron that opens the week or sequence editor, and **Manage schedules** moved from the card's header (where it wrapped) to below the plan.
+- Workout cards mark their type with a plate-coloured dot before the label instead of a coloured stripe down the side. Section headings use the body typeface, so each screen has one display headline.
+- Settings: the preference rows sit directly on the card, divided by lines, instead of cards inside a card. App updates shows "Version 1.4.0" with the build underneath, instead of a raw build code, and Your data lists its counts as a sentence.
+- Welcome: Arabic lines up with English and Français, languages not chosen are in a light grey that reads clearly, and the plan badges on step 3 use the plate colours. On phones, the tour card sits above the tab bar so the tabs it describes stay visible.
 - Progress: the 4W/12W/1Y/All pills are now one **Date range** menu inside the Training analytics card, with a line saying it also sets Recent strength and Muscle balance. On Lifts, the range and the exercise picker sit inside the lift card.
 - Progress: each section has a **What these numbers mean** disclosure that defines hard sets, volume (kg·reps) and estimated 1RM. Estimates and changes are rounded to one decimal place, session volume to a whole number, and the lift card no longer repeats its unit or the heaviest set.
 - Today's week strip shows workout days as dots in the workout's plate colour, and a workout day that passed without a session as a hollow ring, with a "Planned but not logged" note. The session count is no longer link-blue.
