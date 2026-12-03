@@ -371,11 +371,14 @@ test('copy last sets keeps ticked sets and warm-up types',async({page})=>{
 
 test('progression hints can be disabled without changing draft',async({page})=>{
  await page.goto('/gym-tracker/');await enterSession(page);
- await expect(page.locator('.progression-hint').first()).toContainText('No completed working sets');
+ // No history: one line per card, not a "no suggestion" panel as well.
+ const card=page.locator('details.ex').first();
+ await expect(card.locator('.workout-previous')).toContainText('No history yet');
+ await expect(card.locator('.progression-hint')).toHaveCount(0);
  await leaveSession(page);await page.getByRole('button',{name:'Settings',exact:true}).click();
  const toggle=page.locator('[data-act="progressiontoggle"]');
  await toggle.uncheck();
- await enterSession(page);await expect(page.locator('.progression-hint').first()).toContainText('disabled');
+ await enterSession(page);await expect(page.locator('.progression-hint')).toHaveCount(0);
  await page.waitForTimeout(500);await page.reload();await enterSession(page);
  await leaveSession(page);await page.getByRole('button',{name:'Settings',exact:true}).click();await expect(page.locator('[data-act="progressiontoggle"]')).not.toBeChecked();
 });

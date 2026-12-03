@@ -6,7 +6,7 @@ The app is organized around three questions, each owned by one tab. Anything tha
 | --- | --- | --- | --- |
 | Today | What do I do now? | This week (the only week view), next or in-progress workout, body weight and last session tiles, backup reminder; first-run starter choices when no plan is active | Swap workout, log body weight |
 | Plan | How do I train? | Schedule (active plan, sequence, skip/edit, manage schedules), Workouts (templates and starters), Exercises (searchable library) | — |
-| Progress | How am I doing? | Overview (totals, weekly volume, consistency, recent strength, muscle balance and body map), Lifts (trend and records), History (list or month/week calendar with day details), Body (measurements) | — |
+| Progress | How am I doing? | Overview (summary and insights, weekly volume, muscle balance and body map), Lifts (trend, records and recent strength), History (consistency, then a list or month/week calendar with day details), Body (measurements) | — |
 | Settings button | — | Appearance, default unit, default rest, progression suggestions, Data & Backups | — |
 
 Progress views share one filter bar: 4W, 12W, 1Y and All presets plus exact date, workout and exercise filters.

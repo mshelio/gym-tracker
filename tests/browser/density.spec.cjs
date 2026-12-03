@@ -1,5 +1,5 @@
 const {test,expect}=require('@playwright/test');
-const {enterSession,library,logSet,saveSession}=require('./flow-helpers.cjs');
+const {enterSession,library,logSet,saveSession,startTemplate}=require('./flow-helpers.cjs');
 
 test('exercise library rows are one line until opened',async({page})=>{
  await page.goto('/gym-tracker/');
@@ -44,6 +44,41 @@ test('History rows show one unit and name hard sets only when they differ',async
  const unit=text=>text.trim().split(/\s+/).pop();
  expect(unit(mixed)).toBe(unit(plain));
  expect(plain).toContain(unit(plain)==='lb'?'800':'363');
+});
+
+test('an exercise card leads with one suggestion; last time and best sit one tap down',async({page})=>{
+ await page.addInitScript(()=>{if(localStorage.getItem('ppl-tracker-v1'))return;localStorage.setItem('gt-welcome-v1','done');
+  const day=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
+  localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[3,10].map((n,k)=>({id:'r'+n,date:day(n),dayId:'pullA',dayName:'Pull A',type:'pull',createdAt:10-k,notes:'',exercises:[{name:'Barbell row',unit:'kg',sets:[{w:80-k*5,r:8,type:'working',completed:true},{w:80-k*5,r:7,type:'working',completed:true}]}]})),body:[],custom:[],schedules:[],drafts:{},preferences:{}}));});
+ await page.goto('/gym-tracker/');
+ await startTemplate(page,'Pull A');
+ const card=page.locator('details.ex',{hasText:'Barbell row'}).first();
+ if(await card.getAttribute('open')===null)await card.locator('summary').first().click();
+ await expect(card.locator('.progression-hint')).toBeVisible();
+ const more=card.locator('details.coach-more');
+ await expect(more.locator('summary')).toHaveText('Last time and your best');
+ await expect(card.locator('.workout-previous')).toBeHidden();
+ await expect(card.locator('.pr-target')).toBeHidden();
+ await more.locator('summary').click();
+ await expect(card.locator('.workout-previous')).toContainText('Last time');
+ await expect(card.locator('.pr-target')).toContainText('To beat your best');
+ // Stays open while the card re-renders.
+ await page.getByRole('button',{name:'Barbell row set 1 mark complete',exact:true}).click();
+ await expect(card.locator('.workout-previous')).toBeVisible();
+});
+
+test('Overview keeps the summary, volume and muscle balance; the rest lives on Lifts and History',async({page})=>{
+ await page.addInitScript(()=>{if(localStorage.getItem('ppl-tracker-v1'))return;localStorage.setItem('gt-welcome-v1','done');
+  localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[{id:'o1',date:new Date().toISOString().slice(0,10),dayId:'pushA',dayName:'Push A',type:'push',createdAt:1,notes:'',exercises:[{name:'Barbell bench press',unit:'kg',sets:[{w:60,r:8,type:'working',completed:true}]}]}],body:[],custom:[],drafts:{},schedules:[],preferences:{}}));});
+ await page.goto('/gym-tracker/');
+ await page.locator('nav.tabs [data-tab=progress]').click();
+ await expect(page.locator('#progress-training')).toBeVisible();
+ await expect(page.locator('#progress-muscles')).toBeVisible();
+ await expect(page.locator('.strength-highlights, .activity-overview')).toHaveCount(0);
+ await page.locator('.subnav [data-destination=lifts]').click();
+ await expect(page.locator('.strength-highlights')).toContainText('Barbell bench press');
+ await page.locator('.subnav [data-destination=history]').click();
+ await expect(page.locator('.activity-overview')).toBeVisible();
 });
 
 test('History can be narrowed to one workout',async({page})=>{

@@ -379,6 +379,12 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .finish-bottom p{display:flex;flex-direction:column;gap:2px;margin:0}
 .finish-bottom strong{font:800 condensed 22px/1.1 var(--display)}
 .finish-bottom .btn{min-height:52px;flex:1 1 180px}
+.coach-more>summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;list-style:none}
+.coach-more>summary::-webkit-details-marker{display:none}
+.coach-more>summary::after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+.coach-more[open]>summary{color:var(--ink)}
+.coach-more[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
+.coach-more>*+*{margin-top:8px}
 .workout-previous{font-size:14px;padding:10px 12px;border-radius:12px;background:var(--sunk);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
 .workout-previous .eyebrow{font-size:12px}
 .workout-previous small{color:var(--muted)}

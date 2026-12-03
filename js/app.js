@@ -947,11 +947,20 @@ function suggestionFor(e,definition){
 }
 const isAssisted=name=>resolveExerciseMetadata(name)?.equipment==="assisted";
 // The single weight suggestion per exercise; it never edits the draft unless the user taps Fill.
-function progressionHint(e,definition,group="",i=0){
- const result=suggestionFor(e,definition);
+function progressionHint(e,definition,group="",i=0,result=suggestionFor(e,definition)){
  const tv={weight:result.weight,unit:result.unit},assisted=isAssisted(e.name),title=result.weight==null?t("No load suggestion"):result.kind==="increase"?(assisted?t("Try {weight} {unit} assistance",tv):t("Try {weight} {unit}",tv)):(assisted?t("Stay at {weight} {unit} assistance",tv):t("Stay at {weight} {unit}",tv));
  const fillable=result.weight!=null&&e.sets.some(s=>s.completed!==true&&String(s.w??"").trim()==="");
  return `<div class="progression-hint suggestion kind-${esc(result.kind)}" role="status">${icon('trend')}<span><strong>${esc(title)}</strong><small>${esc(result.reason)}</small></span>${fillable?`<button type="button" class="btn small" data-act="applysuggestion" data-g="${group}" data-i="${i}" aria-label="${t("Fill {weight} {unit} into empty {name} sets",{weight:esc(result.weight),unit:esc(result.unit),name:esc(e.name)})}">${t("Fill")}</button>`:""}</div>`;
+}
+// One recommendation per exercise: the weight suggestion leads, and last time and the numbers
+// to beat sit one tap down so the sets stay near the top. A new best shows as it happens.
+function coachBlock(e,definition,g,i,lb,id){
+ const result=suggestionFor(e,definition),hint=result.weight!=null?progressionHint(e,definition,g,i,result):"";
+ const pr=prTargetLine(e,definition,i,g),hit=pr.includes("is-hit");
+ const lead=hint||lb.html,last=hint&&lb.last?lb.html:"",best=hit?"":pr;
+ if(!last&&!best)return lead+(hit?pr:"");
+ const key="coach-"+id,label=last&&best?t("Last time and your best"):last?t("Last time"):t("Your best");
+ return lead+(hit?pr:"")+`<details class="coach-more" data-disclosure="${key}" ${openDisclosures.has(key)?"open":""}><summary>${label}</summary>${last}${best}</details>`;
 }
 let exerciseQuery="",exerciseGroup="";
 function exerciseNameSuggestions(){
@@ -1155,7 +1164,7 @@ function exerciseCard(d,e,i,isOpen,group="base"){
    <summary class="focused-exercise-summary">${exerciseThumbnail(name)}<span class="focused-exercise-summary-title">${esc(name||t("Extra exercise"))}<small>${t("{done}/{total} sets",{done,total:de.sets.length})}${e?`, ${m==="time"?t("{lo}–{hi} seconds",{lo:e.lo,hi:e.hi}):m==="distance"?(du==="yd"?t("{lo}–{hi} yards",{lo,hi}):t("{lo}–{hi} meters",{lo,hi})):t("{lo}–{hi} reps",{lo:e.lo,hi:e.hi})}`:""}${superset}</small></span>${allDone?`<span class="done-badge" role="img" aria-label="${t("All sets done")}">${icon('check')}</span>`:`<span class="set-count ${done?"is-part":""}" aria-hidden="true">${done}/${de.sets.length}</span>`}<span class="ex-chevron" aria-hidden="true">${icon('down')}</span></summary>
    <div class="focused-exercise-body">
     <div class="exercise-head">${e?`<div class="target-block"><p class="target">${m==="time"?t("Target <b>{sets} × {lo}–{hi} sec</b> hold",{sets:e.s,lo:e.lo,hi:e.hi}):m==="distance"?(du==="yd"?t("Target <b>{sets} × {lo}–{hi} yd</b> each",{sets:e.s,lo,hi}):t("Target <b>{sets} × {lo}–{hi} m</b> each",{sets:e.s,lo,hi})):t("Target <b>{sets} × {lo}–{hi}</b>",{sets:e.s,lo:e.lo,hi:e.hi})}</p>${muscles?muscleTargetHTML(name):""}</div>`:isExtra?`<input type="text" class="ex-name" list="exercise-name-suggestions" aria-label="${t("Extra exercise name")}" placeholder="${t("Exercise name")}" data-f="xname" data-i="${i}" data-key="xname-${i}" value="${esc(name)}">`:`<p class="target">${t("Saved exercise · not in the current template")}</p>`}<button type="button" class="btn small ghost ex-options" data-act="opensheet" data-sheet="exercise" data-g="${g}" data-i="${i}" aria-label="${name?t("Exercise options for {name}",{name:esc(name)}):t("Exercise options for extra exercise")}">${icon('sliders')}<span>${t("Options")}</span></button></div>
-    ${name.trim()?lb.html+(m==="reps"?progressionHint(de,e,g,i)+prTargetLine(de,e,i,g):""):""}
+    ${name.trim()?(m==="reps"?coachBlock(de,e,g,i,lb,id):lb.html):""}
     <div class="colhead workout-set-heading" aria-hidden="true"><span>${t("Set")}</span><span>${esc(de.unit)}</span><span>${m==="reps"?t("Reps"):m==="time"?t("Sec"):du==="yd"?t("Yards"):t("Meters")}</span><span>${t("Done")}</span><span></span></div>
     <div class="sets">${setRows(i, g, name||t("Extra exercise"), de.sets, lb.last, lo, hi, de.unit, m, historicBest(de), du)}</div>
     <div class="row-actions two"><button class="btn small" data-act="addset" ${g?'data-g="x" ':''}data-i="${i}">${icon('plus')} ${t("Add set")}</button><button class="btn small" data-act="copyforward" ${g?'data-g="x" ':''}data-i="${i}" ${lb.last||isExtra?"":"disabled"}>${t("Fill from last time")}</button></div>
@@ -1301,9 +1310,10 @@ function viewHistory(){
   const monthOf=s=>String(s.date||"").slice(0,7),perMonth={};for(const s of shown)perMonth[monthOf(s)]=(perMonth[monthOf(s)]||0)+1;
   const monthHead=key=>{const [y,m]=key.split("-").map(Number),label=y&&m?new Date(y,m-1,1).toLocaleDateString(intlLocale(),{month:"long",year:"numeric"}):key;return `<h3 class="hist-month">${esc(label)} <span class="muted">${t("{n} sessions",{n:perMonth[key]})}</span></h3>`;};
   let lastMonth=null;
+  const consistency=historyWorkout?"":activityOverview();
   // The unit chosen in Settings, or, before one is chosen, the unit most sets were logged in.
   const historyUnit=S.defaultUnit||(()=>{let kg=0,lb=0;for(const x of S.sessions)for(const e of x.exercises||[])if(measureOf(e)==="reps"){if(exUnit(e,x)==="kg")kg+=(e.sets||[]).length;else lb+=(e.sets||[]).length;}return kg||lb?(kg>=lb?"kg":"lb"):DEFAULT_UNIT;})();
-  return toolbar+picker+`<div class="history-list" aria-labelledby="history-heading"><div class="hist-head" aria-hidden="true"><span></span><span>${t("Workout")}</span><span>${t("Date")}</span><span>${t("Sets")}</span><span>${t("Volume")}</span></div>` + shown.map(s => {
+  return toolbar+consistency+picker+`<div class="history-list" aria-labelledby="history-heading"><div class="hist-head" aria-hidden="true"><span></span><span>${t("Workout")}</span><span>${t("Date")}</span><span>${t("Sets")}</span><span>${t("Volume")}</span></div>` + shown.map(s => {
     const head=monthOf(s)!==lastMonth?monthHead(lastMonth=monthOf(s)):"";
     const gd = getDay(s.dayId); const day = { name: s.dayName || (gd && gd.name) || t("Workout"), type: (gd && gd.type) || s.type || "other" };
     const sets = (s.exercises||[]).reduce((a,e)=>a+(e.sets||[]).length,0);
@@ -1451,7 +1461,7 @@ function progressEmpty(text){
  return `<section class="section empty-start" aria-label="${t("Nothing to chart yet")}"><h2 class="display-title">${t("Nothing to chart yet")}</h2><p class="muted">${text}</p><button type="button" class="btn primary" data-destination="home">${t("Go to Today")}</button></section>`;
 }
 function viewProgress(){
-  if(!S.sessions.length)return progressEmpty(t("Log a workout and this page fills in with your weekly volume, strength changes and muscle balance."))+activityOverview();
+  if(!S.sessions.length)return progressEmpty(t("Log a workout and this page fills in with your weekly volume, strength changes and muscle balance."));
   const filter=S.analyticsFilter||{from:"",to:"",workout:"",exercise:""};
   const {filtered,summary}=cachedAnalytics(S.sessions,{...filter,unit:S.bodyUnit||"kg"});
   const weekPts=summary.weekly.map(w=>({x:Date.parse(w.week+"T12:00:00Z"),y:w.volume}));
@@ -1499,7 +1509,7 @@ function viewProgress(){
     <h4>${t("Primary hard-set trend")}</h4>${muscle.weekly.length?chartSVG(muscle.weekly.map(w=>({x:Date.parse(w.week+"T12:00:00Z"),y:w.primary.reduce((sum,m)=>sum+m.hardSets,0)})),"var(--accent-line)",t("primary hard sets")):""}
     <h4>${t("Weekly muscle training")}</h4>${muscle.weekly.length?muscle.weekly.map(w=>`<details><summary>${t("Week of {week}",{week:esc(w.week)})}</summary><table><tbody>${muscleRows(w.primary,t("Primary"))}${muscleRows(w.secondary,t("Secondary"))}${muscleRows([{...w.unknown,muscle:t("Unknown")}],t("Unclassified"))}</tbody></table></details>`).join(""):`<p class="empty">${t("No muscle-volume data in this range.")}</p>`}</details></details>
   </section>`;
-  return `${progressInsights()}${analyticsFilterBar(filter,"progress-range")}${analyticsHTML}${progressHighlights(filtered)}${muscleHTML}${glossary(["hard","volume","e1rm"],summary.unit)}${activityOverview()}`;
+  return `${progressInsights()}${analyticsFilterBar(filter,"progress-range")}${analyticsHTML}${muscleHTML}${glossary(["hard","volume","e1rm"],summary.unit)}`;
 }
 function viewLifts(){
   if(!S.sessions.length)return progressEmpty(t("Your strength trends appear here once you've logged a session."));
@@ -1520,7 +1530,7 @@ function viewLifts(){
   const change = first ? Math.round(((last-first)/first)*100) : 0;
   const record=(label,value,note)=>`<div class="pr-card"><span class="eyebrow">${label}</span><strong>${value}</strong>${note?`<small class="muted">${note}</small>`:""}</div>`;
   return `<section class="section lift-hero" aria-label="${t("Estimated one-rep max trend")}"><div class="lift-controls"><label class="field-label lift-picker">${t("Exercise")}<select aria-label="${t("Exercise")}" data-act="progressEx">${names.map(n=>`<option ${n===S.progressEx?"selected":""}>${esc(n)}</option>`).join("")}</select></label>${analyticsFilterBar(filter)}</div><p class="eyebrow">${t("Best estimated 1RM")}</p><div class="lift-value"><b>${tidyNumber(best)}</b><span>${esc(pu)}</span>${pts.length>1?`<span class="delta ${change>0?"up":change<0?"down":""}">${change>0?"▲ ":change<0?"▼ ":""}${t("{percent}% since first log",{percent:Math.abs(change)})}</span>`:""}</div>${chartSVG(pts, "var(--accent-line)", t("{unit} est. 1RM",{unit:pu}))}<p class="muted">${t("Estimated 1RM uses the Epley formula on your best set each session, so heavier weights and extra reps both count as progress. Sessions logged in a different unit are converted.")}</p></section>
-   <section class="pr-summary" aria-label="${t("Personal records")}"><h3>${t("Personal records")}</h3><div class="pr-grid">${record(t("Heaviest"),records.heaviest?String(Math.round(records.heaviest.value*100)/100)+" "+records.unit:"—","")}${record(t("Most reps"),records.mostReps?records.mostReps.value:"—","")}${record(t("Best estimated 1RM"),records.estimated1RM?tidyNumber(records.estimated1RM.value)+" "+records.unit:"—","")}${record(t("Best exercise-session volume"),records.sessionVolume&&!isAssisted(S.progressEx)?fmtNum(Math.round(records.sessionVolume.value))+" "+records.unit:"—","")}</div><p class="muted">${t("Calculated for the selected exercise in matching sessions. Warm-up sets are excluded; drop sets contribute to volume. Ties share the record; estimated 1RM is calculated, not measured.")}</p>${glossary(["e1rm","volume"],pu)}</section>`;
+   <section class="pr-summary" aria-label="${t("Personal records")}"><h3>${t("Personal records")}</h3><div class="pr-grid">${record(t("Heaviest"),records.heaviest?String(Math.round(records.heaviest.value*100)/100)+" "+records.unit:"—","")}${record(t("Most reps"),records.mostReps?records.mostReps.value:"—","")}${record(t("Best estimated 1RM"),records.estimated1RM?tidyNumber(records.estimated1RM.value)+" "+records.unit:"—","")}${record(t("Best exercise-session volume"),records.sessionVolume&&!isAssisted(S.progressEx)?fmtNum(Math.round(records.sessionVolume.value))+" "+records.unit:"—","")}</div><p class="muted">${t("Calculated for the selected exercise in matching sessions. Warm-up sets are excluded; drop sets contribute to volume. Ties share the record; estimated 1RM is calculated, not measured.")}</p></section>${progressHighlights(filtered)}${glossary(["e1rm","volume"],pu)}`;
 }
 function viewBody(){
   const filter=S.analyticsFilter||{from:"",to:"",workout:"",exercise:""};
@@ -2017,7 +2027,7 @@ $("#app").addEventListener("click", async e => {
    saveDrafts();S.dayId=nextDayId();navigateView("home");toast(t("Workout discarded"));return;
   }
   if(act==="snoozebackup"){try{localStorage.setItem("gt-backup-snooze",String(Date.now()+7*86400000));render();}catch{toast(t("Could not save reminder preference."));}return;}
-  if(act==="progresslift"){S.progressEx=b.dataset.name;if(S.tab==="lifts")render();else navigateView("lifts");return;}
+  if(act==="progresslift"){S.progressEx=b.dataset.name;if(S.tab==="lifts"){render();window.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});}else navigateView("lifts");return;}
   if(act==="reviewtoday"){const field=document.getElementById("review-workout-date");if(field)field.value=today();return;}
   if(act==="homecreate"){S.editing={id:uid("c"),name:"",type:"other",unit:S.defaultUnit||DEFAULT_UNIT,ex:[{n:"",s:3,lo:8,hi:12}]};navigateView("library");return;}
   if(act==="noschedule"){try{await saveScheduleList(S.schedules,null);render();toast(t("No active schedule. Choose workouts freely."));}catch(err){toast(err.message);}return;}

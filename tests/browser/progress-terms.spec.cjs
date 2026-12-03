@@ -42,12 +42,16 @@ test('Progress defines its terms and rounds estimates consistently',async({page}
  await expect(terms).toContainText('the total weight you moved, shown in kg');
  await expect(terms).toContainText('Estimated 1RM');
  await expect(page.locator('main')).not.toContainText('·reps');
+ // Overview stays short: recent strength lives on Lifts.
+ await expect(page.locator('.strength-highlights')).toHaveCount(0);
+ await page.locator('.subnav [data-destination=lifts]').click();
  const strength=page.locator('.strength-highlights');
+ await expect(strength.locator('.lift-change').first()).toBeVisible();
+ await expect(page.locator('.glossary')).toHaveCount(1);
  // No more than one decimal place in estimates and changes.
  const values=await strength.locator('.lift-change').allInnerTexts();
  for(const v of values)expect(v).not.toMatch(/\d\.\d\d/);
  await expect(strength).not.toContainText(' · best');
- await page.locator('.subnav [data-destination=lifts]').click();
  await expect(page.locator('.lift-hero .eyebrow')).toHaveText('Best estimated 1RM');
  await expect(page.locator('.lift-value b')).not.toHaveText(/\d\.\d\d/);
  await expect(page.locator('.pr-summary')).not.toContainText('Heaviest set in range');

@@ -36,6 +36,7 @@ for(const scheme of ['light','dark'])test(`an empty consistency day has an outli
   localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[{id:'a1',date:new Date().toISOString().slice(0,10),dayId:'pushA',dayName:'Push A',type:'push',createdAt:1,notes:'',exercises:[{name:'Barbell bench press',unit:'kg',sets:[{w:60,r:8,type:'working',completed:true}]}]}],body:[],custom:[],drafts:{},schedules:[],preferences:{}}));});
  await page.goto('/gym-tracker/');
  await page.locator('nav.tabs [data-tab=progress]').click();
+ await page.locator('.subnav [data-destination=history]').click();
  const cell=page.locator('.activity-cell:not(.trained):not(.future)').first();
  await expect(cell).toBeVisible();
  const {outline,behind}=await cell.evaluate(el=>{
