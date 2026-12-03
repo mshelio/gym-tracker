@@ -14,11 +14,13 @@ The current release is **v1.4.0**.
 
 The app has three tabs, each answering one question.
 
-- **Today**: what do I do now? This week at a glance, the next workout with one Start or Resume button, your body weight and your last session. On a rest day you can train anyway, and on a training day you can rest instead.
-- **Plan**: how do I train? Your schedule, your workouts and the exercise encyclopedia (over 200 exercises grouped by muscle, with photos).
-- **Progress**: how am I doing? A summary in plain words, lift charts and personal records, a muscle map with recovery estimates, history as a list or a **Calendar**, and body weight.
+- **Today**: what do I do now? This week at a glance (including workout days you missed), the next workout with one Start or Resume button, your body weight and your last session. On a rest day you can train anyway, and on a training day you can swap the workout or rest instead.
+- **Plan**: how do I train? Your schedule (tap a day to edit it), your workouts and the exercise encyclopedia (over 200 exercises grouped by muscle, with photos).
+- **Progress**: how am I doing? A summary in plain words, lift charts and personal records, a muscle map with recovery estimates, history as a list or a **Calendar**, and body weight. One date range menu sets the period, and each section explains its terms (hard sets, volume, estimated 1RM).
 
-Settings, behind the gear in the header, holds appearance (auto, light or dark), the language (English, Français or العربية, with Arabic laid out right to left), the default weight unit, the default rest time, progression suggestions, update checks and Data & Backups.
+Settings, behind the gear in the header, holds appearance (auto, light or dark), the language (English, Français or العربية, with Arabic laid out right to left), the default weight unit, the default rest time, progression suggestions, update checks with the version you're running, and Data & Backups.
+
+In a wide window the tabs move to a sidebar, History becomes a table and a workout's exercises sit in two columns.
 
 ## The first time you open it
 
@@ -33,7 +35,7 @@ Every choice can be changed later, and the tour can be replayed from **Settings 
 
 ## Training features
 
-- **Full-screen sessions** with a workout clock, a rest countdown after each set, and a review before saving.
+- **Full-screen sessions** with a workout clock you can pause, a rest countdown after each set, and a review before saving (reachable from the bottom once every set is done).
 - **Supersets** of two to four exercises, run round by round with a round counter.
 - **Drop sets** with your own percentage (10–40%) and one to three drops, plus reverse drops.
 - **Timed holds and distance sets** (seconds or meters) for planks, carries and cardio. They are kept out of 1RM and volume maths.
@@ -80,7 +82,7 @@ npm run test:browser          # Playwright: Chromium, Firefox, WebKit, mobile Ch
 node tests/pages-smoke.cjs    # checks the live GitHub Pages site
 ```
 
-After changing any file the app caches offline, run `node tests/version-sw.cjs` to regenerate the service worker revision. CI rejects a stale revision.
+After changing any file the app caches offline, run `node tests/version-sw.cjs` to regenerate the service worker revision. CI rejects a stale revision. When you cut a release, set `APP_VERSION` in `js/config.js` to match the newest release in the changelog; `node tests/release-readiness.cjs` checks it.
 
 ### Project files
 

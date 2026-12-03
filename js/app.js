@@ -549,7 +549,7 @@ function todayMuscles(day,restDay=false){
  },{prefix:"today",label:`${plan} ${rest}`.trim()});
  return `<section class="today-muscles" aria-label="${t("Muscle recovery")}">${figure}<div class="today-muscles__text"><h2>${planned.size?t("What today trains"):t("Recovery")}</h2>${plan?`<p>${plan}</p>`:""}${warn?`<p class="today-muscles__warn">${warn}</p>`:""}<p class="muted">${rest}</p><ul class="today-muscles__key" aria-hidden="true">${planned.size?`<li class="is-today">${t("Today")}</li>`:""}${recovering.length?`<li class="is-recovering">${t("Recovering, fades as it recovers")}</li>`:""}</ul><button class="link-btn" data-destination="progress">${t("See muscle balance")}</button></div></section>`;
 }
-// Copyright and contact at the end of every screen except the live workout.
+// Copyright and contact, at the end of Settings.
 function siteFooter(){
  return `<footer class="site-footer" aria-label="${t("About this app")}">
   <div class="footer-top">
@@ -745,7 +745,7 @@ function render(){
   const restDraft=restOverlayOpen?timerContext().draft:null;
   // Build the complete view before applying full-screen navigation styles. If
   // a render fails, the previous screen and its navigation remain available.
-  app.innerHTML=`<div class="view view-${S.tab}"${modal?' inert aria-hidden="true"':''}>${intro}${viewFor(S.tab)}${resumeBar()}${S.tab==="log"?"":siteFooter()}</div>${sheetMarkup()}${restDraft?restOverlayMarkup(restDraft):""}`;
+  app.innerHTML=`<div class="view view-${S.tab}"${modal?' inert aria-hidden="true"':''}>${intro}${viewFor(S.tab)}${resumeBar()}${S.tab==="more"?siteFooter():""}</div>${sheetMarkup()}${restDraft?restOverlayMarkup(restDraft):""}`;
   updateSessionMeter();
   applyExerciseFilter();
   if (key) { const el = app.querySelector(`[data-key="${CSS.escape(key)}"]`); if (el) { el.focus({preventScroll:true}); try { if (selStart != null) el.setSelectionRange(selStart, selStart); } catch {} } }
@@ -1248,7 +1248,7 @@ function viewHistory(){
   const monthOf=s=>String(s.date||"").slice(0,7),perMonth={};for(const s of shown)perMonth[monthOf(s)]=(perMonth[monthOf(s)]||0)+1;
   const monthHead=key=>{const [y,m]=key.split("-").map(Number),label=y&&m?new Date(y,m-1,1).toLocaleDateString(intlLocale(),{month:"long",year:"numeric"}):key;return `<h3 class="hist-month">${esc(label)} <span class="muted">${t("{n} sessions",{n:perMonth[key]})}</span></h3>`;};
   let lastMonth=null;
-  return toolbar+picker+`<div class="history-list" aria-labelledby="history-heading">` + shown.map(s => {
+  return toolbar+picker+`<div class="history-list" aria-labelledby="history-heading"><div class="hist-head" aria-hidden="true"><span></span><span>${t("Workout")}</span><span>${t("Date")}</span><span>${t("Sets")}</span><span>${t("Volume")}</span></div>` + shown.map(s => {
     const head=monthOf(s)!==lastMonth?monthHead(lastMonth=monthOf(s)):"";
     const gd = getDay(s.dayId); const day = { name: s.dayName || (gd && gd.name) || t("Workout"), type: (gd && gd.type) || s.type || "other" };
     const sets = (s.exercises||[]).reduce((a,e)=>a+(e.sets||[]).length,0);
@@ -1259,7 +1259,7 @@ function viewHistory(){
     const vol = Math.round((s.exercises||[]).reduce((a,e)=>a+(e.sets||[]).reduce((b,x)=>b+(conv(x.w||0, exUnit(e,s), vu)||0)*(num(x.r)||0),0),0));
     const rows = (s.exercises||[]).map(e => `<tr><td>${esc(e.name)}</td><td>${(e.sets||[]).map(x=>`${esc(x.w ?? 0)}×${esc(x.r)}${x.type&&x.type!=="working"?" ["+esc(x.type)+"]":""}${x.toFailure?" · "+t("failure"):""}${x.restSeconds!=null?" · "+t("{seconds}s rest",{seconds:x.restSeconds}):""}`).join(", ")} ${exUnit(e,s)}</td></tr>`).join("");
     const armed = S.armedDelete === s.id;
-    return `${head}<details data-session-id="${esc(s.id)}" class="hist type-${esc(day.type)}"><summary><span class="hist-stripe" aria-hidden="true"></span><span class="hist-main"><strong>${esc(day.name)}</strong><span class="muted">${esc(fmtDate(s.date))}</span></span><span class="meta">${new Intl.ListFormat(intlLocale(),{style:"short",type:"unit"}).format(counts)}<br>${vol.toLocaleString(intlLocale())} ${vu}</span></summary>
+    return `${head}<details data-session-id="${esc(s.id)}" class="hist type-${esc(day.type)}"><summary><span class="hist-stripe" aria-hidden="true"></span><span class="hist-main"><strong>${esc(day.name)}</strong><span class="muted hist-date">${esc(fmtDate(s.date))}</span></span><span class="meta"><span class="hist-sets">${new Intl.ListFormat(intlLocale(),{style:"short",type:"unit"}).format(counts)}</span><span class="hist-vol">${vol.toLocaleString(intlLocale())} ${vu}</span></span></summary>
       <div class="body"><div class="responsive-table" tabindex="0" role="region" aria-label="${t("Exercise sets in saved session")}"><table><thead><tr><th scope="col">${t("Exercise")}</th><th scope="col">${t("Logged sets")}</th></tr></thead><tbody>${rows}</tbody></table></div>
       ${s.notes ? `<p class="muted">${esc(s.notes)}</p>` : ""}
       <div class="row-actions"><button class="btn small" data-act="historyedit" data-id="${esc(s.id)}">${t("Edit session")}</button><button class="btn small danger" data-act="delsession" data-id="${esc(s.id)}" aria-label="${armed?t("Confirm delete session {name} on {date}",{name:esc(day.name),date:esc(fmtDate(s.date))}):t("Delete session {name} on {date}",{name:esc(day.name),date:esc(fmtDate(s.date))})}">${armed ? t("Confirm delete session") : t("Delete session")}</button></div></div></details>`;
