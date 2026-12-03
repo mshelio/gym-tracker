@@ -11,6 +11,10 @@
 - The date range and Filters sit once at the top of the page, above the sections they set, instead of inside Training analytics with a sentence explaining their reach. "What these numbers mean" appears once, near the end, instead of in three cards.
 - Bars, muscle-balance meters, consistency days and strength gains are drawn in ink rather than cobalt, so colour is left for workouts and warnings.
 - Consistency starts on a Monday, labels its rows (Mon, Wed, Fri, Sun) and doesn't show days still to come. It is hidden until you've logged a session.
+- A shorter first run. The welcome counts its last screen too ("1 of 4" to "4 of 4"), and the walkthrough has five steps instead of ten (Today, your plan, Progress, Settings with backups, and your first workout), each describing only what's on screen.
+- Today's week no longer marks workout days before you started using the app as "planned, not logged". The start is the day you finished the welcome, or your first logged session if that's earlier.
+- The backup reminder on Today waits until you've logged three sessions, instead of appearing on day one.
+- Workouts without a Push, Pull or Legs type (Full body, for example) no longer carry an "Other" label.
 - History is a plain list: rows divided by lines, with a small workout-colour dot in place of a card with a coloured stripe. A set's notes read "60×8 (failure, 90s rest)" rather than being joined with dots, and a few other dot-joined lists use commas.
 
 ### Fixed

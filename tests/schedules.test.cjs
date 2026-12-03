@@ -403,6 +403,9 @@ async function settle(){for(let i=0;i<10;i++) await Promise.resolve()}
   assert.equal(deniedCalls,1);assert(denied.api.viewData().includes('Your browser may clear this data. Export backups regularly.'));assert.equal(denied.api.backupInfo().days,14);
   const dd=denied.api.getDraft(denied.api.S.dayId);dd.ex[0].sets[0]={w:'50',r:'10',completed:true};await denied.api.saveSession({});await settle();assert.equal(denied.api.S.sessions.length,1);assert.equal(deniedCalls,2);
   const dd2=denied.api.getDraft(denied.api.S.dayId);dd2.ex[0].sets[0]={w:'50',r:'10',completed:true};await denied.api.saveSession({});await settle();assert.equal(denied.api.S.sessions.length,2);assert.equal(deniedCalls,2);
+  // The reminder waits for three sessions.
+  denied.storage['gt-last-export']=String(Date.now()-20*86400000);assert.equal(denied.api.backupInfo().due,false);
+  const dd3=denied.api.getDraft(denied.api.S.dayId);dd3.ex[0].sets[0]={w:'50',r:'10',completed:true};await denied.api.saveSession({});await settle();assert.equal(denied.api.S.sessions.length,3);
   denied.storage['gt-last-export']=granted.storage['gt-last-export']=String(Date.now()-20*86400000);assert.equal(denied.api.backupInfo().due,true);assert.equal(granted.api.backupInfo().due,false);
   let alreadyCalls=0;const already=setup({navigatorStorage:{persisted:async()=>true,persist:async()=>{alreadyCalls++;return true;}}});await settle();await settle();assert.equal(alreadyCalls,0);assert(already.api.viewData().includes('Storage: protected'));
   const throwingStorage=setup({navigatorStorage:{persisted(){throw Error('nope')},persist(){throw Error('nope')}}});await settle();assert.equal(throwingStorage.api.S.ready,true);assert(!throwingStorage.api.viewData().includes('storage-status'));

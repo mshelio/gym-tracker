@@ -16,7 +16,7 @@ The app has three tabs, each answering one question.
 
 - **Today**: what do I do now? This week at a glance (including workout days you missed), the next workout with one Start or Resume button, your body weight and your last session. On a rest day you can train anyway, and on a training day you can swap the workout or rest instead.
 - **Plan**: how do I train? Your schedule (tap a day to edit it), your workouts and the exercise encyclopedia (over 200 exercises grouped by muscle, with photos).
-- **Progress**: how am I doing? A summary in plain words, lift charts and personal records, a muscle map with recovery estimates, history as a list or a **Calendar**, and body weight. One date range menu sets the period, and each section explains its terms (hard sets, volume, estimated 1RM).
+- **Progress**: how am I doing? A summary in plain words, lift charts and personal records, a muscle map with recovery estimates, history as a list or a **Calendar**, and body weight. One date range menu at the top sets the period for everything below it, volume is shown in plain kilograms or pounds (the total weight you moved), and one "What these numbers mean" note defines hard sets, volume and estimated 1RM.
 
 Settings, behind the gear in the header, holds appearance (auto, light or dark), the language (English, Français or العربية, with Arabic laid out right to left), metric or imperial units, the default rest time, progression suggestions, update checks with the version you're running, and Data & Backups.
 
@@ -29,7 +29,7 @@ A new user gets a short welcome before anything else:
 1. **Choose your language**: English, Français or العربية. The screen translates as soon as you tap one.
 2. **Metric or imperial**: kilograms and meters, or pounds and yards, for your lifts, distances and body weight.
 3. **A starting plan**: full body three days a week, upper and lower four days a week, Push / Pull / Legs, or set it up yourself. The plan starts on the day you set it up, so Today opens on a workout. You can also restore a backup here if you're moving from another phone.
-4. **A ten-step walkthrough**, about two minutes, which you can skip. It covers Today, the schedule, workouts, the exercise list, the progress overview, lifts and records, history, Settings and backups, and ends on your first workout.
+4. **A five-step walkthrough**, about a minute, which you can skip. It covers Today, your plan, Progress, and Settings with backups, and ends on your first workout. Each step points at something on screen.
 
 Every choice can be changed later, and the tour can be replayed from **Settings → Help → Take the tour**. If you already have workouts in the app, you never see the welcome.
 
@@ -61,7 +61,7 @@ After the first visit it works offline. To get a new version, open **Settings �
 
 Everything you log is saved in your browser's IndexedDB on this device. Nothing is sent to GitHub or anywhere else. That also means your log doesn't follow you to another phone or browser by itself, and clearing site data deletes it.
 
-Export a backup regularly from **Settings → Data & Backups → Export app data (.json)**. Backups use the version 4 format, and backups from every earlier version (v1–v4) still import. The app reminds you when it's been a while. See [Backups and your data](https://github.com/mshelio/gym-tracker/wiki/Backups-and-your-data).
+Export a backup regularly from **Settings → Data & Backups → Export app data (.json)**. Backups use the version 4 format, and backups from every earlier version (v1–v4) still import. Once you've logged three sessions, Today reminds you when it's been a while. See [Backups and your data](https://github.com/mshelio/gym-tracker/wiki/Backups-and-your-data).
 
 ## Run it yourself
 

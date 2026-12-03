@@ -17,6 +17,11 @@ test('the week strip tells unlogged days from days still to come',async({page})=
  await expect(page.locator('.week-day').nth(0)).toHaveAttribute('aria-label',/planned, not logged/);
  await expect(page.locator('.week-day').nth(4)).toHaveAttribute('aria-label',/: planned$/);
  await expect(page.locator('.week-note')).toContainText('Planned but not logged');
+ // Days before this device started using the app were never missed.
+ await page.evaluate(()=>localStorage.setItem('gt-started','2026-12-02'));
+ await page.reload();
+ await expect(page.locator('.week-day.is-unlogged')).toHaveCount(1);
+ await expect(page.locator('.week-day').nth(0)).toHaveAttribute('aria-label',/: planned$/);
  // Dots carry the workout's plate colour.
  await expect(page.locator('.week-day').nth(4).locator('.week-dot')).toHaveClass(/plate-push/);
  // The session count is not styled like a link.

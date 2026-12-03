@@ -9,11 +9,11 @@ const title=page=>page.locator('#welcome-title');
 const next=page=>welcome(page).getByRole('button',{name:'Continue',exact:true});
 const tourCard=page=>page.locator('#tour-layer .tour-card');
 
-test('first run: language, unit and plan, then the ten-step tour', { tag: ['@cross-engine'] },async({page})=>{
+test('first run: language, unit and plan, then the five-step tour', { tag: ['@cross-engine'] },async({page})=>{
  await page.goto('/gym-tracker/');
  await expect(welcome(page)).toBeVisible();
  await expect(title(page)).toHaveText('Choose your language');
- await expect(welcome(page)).toContainText('1 of 3');
+ await expect(welcome(page)).toContainText('1 of 4');
  await expect(page.locator('nav.tabs')).toBeHidden();
 
  // Choosing a language translates the screen in place, and switching back works.
@@ -42,26 +42,24 @@ test('first run: language, unit and plan, then the ten-step tour', { tag: ['@cro
  await next(page).click();
 
  await expect(title(page)).toHaveText('The bar is loaded');
+ await expect(welcome(page)).toContainText('4 of 4');
  await welcome(page).getByRole('button',{name:'Show me around'}).click();
  await expect(welcome(page)).toHaveCount(0);
 
- // The plan starts on the day it was set up, so Today offers the workout.
+ // The plan starts on the day it was set up, so Today offers the workout, and no day before it counts as unlogged.
  await expect(page.locator('.today-workout h2')).toHaveText('Full body');
+ await expect(page.locator('.week-day.is-unlogged')).toHaveCount(0);
+ await expect(page.locator('.backup-reminder')).toHaveCount(0);
  const card=tourCard(page);
  const steps=[
   ['home','Start from Today','.today-workout','Next: Schedule'],
-  ['plan','Your week, planned','.plan-overview','Next: Workouts'],
-  ['library','Build your workouts','#app .view-library > section','Next: Exercises'],
-  ['exercises','Look up any exercise','.exercise-search-panel','Next: Progress'],
-  ['progress',"See what's improving",'.empty-start','Next: Lifts'],
-  ['lifts','Lifts and personal records','#app .view-lifts .empty-start','Next: History'],
-  ['history',"Every session you've logged",'.history-toolbar','Next: Settings'],
-  ['more','Make it yours','.settings-form','Next: Backups'],
-  ['more','Keep a backup','.settings-data','Next: Your first workout'],
+  ['plan','Your week, planned','.plan-overview','Next: Progress'],
+  ['progress',"See what's improving",'.empty-start','Next: Settings'],
+  ['more','Make it yours','.settings-form','Next: Your first workout'],
   ['home','Your first workout','.today-workout','Start training'],
  ];
  for(const [i,[view,heading,target,label]] of steps.entries()){
-  await expect(card).toContainText(`${i+1} of 10`);
+  await expect(card).toContainText(`${i+1} of 5`);
   await expect(card.locator('.tally path.is-lit')).toHaveCount(i+1);
   await expect(card.locator('#tour-title')).toHaveText(heading);
   await expect(page.locator(`#app .view-${view}`)).toBeVisible();
