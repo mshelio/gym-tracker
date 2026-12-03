@@ -109,6 +109,7 @@ nav.tabs button[aria-current=page]{color:var(--accent-text)}
 .page-intro>div{display:flex;flex-direction:column;gap:6px;min-width:0}
 .page-intro h1{font-family:var(--display);font-stretch:condensed;font-weight:800;font-size:48px;line-height:.92}
 .empty{border:1.5px dashed var(--line-strong);border-radius:var(--radius);padding:24px 18px;text-align:center;color:var(--muted);font-size:14px;margin:0}
+.empty>p+.btn{margin-top:14px}
 .empty h2{color:var(--ink);font-family:var(--display);font-stretch:condensed;font-size:28px;margin-bottom:10px}
 .load-error{max-width:520px;margin:40px auto;display:grid;gap:14px;justify-items:center}
 .toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 22px + var(--safe-b));transform:translate(-50%,8px);z-index:70;max-width:min(92vw,420px);width:max-content;background:var(--ink);color:var(--bg);font-weight:600;font-size:14px;padding:13px 18px;border-radius:14px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;text-align:center}

@@ -301,13 +301,13 @@ test('the review checkbox includes sets that have reps but no tick',async({page}
  await logSet(page,'Barbell row',1,{w:60,r:8});
  await setWeight(page,2).fill('60');await setReps(page,2).fill('6');
  await page.getByRole('button',{name:'Finish workout',exact:true}).click();
- await page.getByLabel('How did it feel? (optional)').fill('Felt strong');
+ await page.getByLabel('Notes (optional)').fill('Felt strong');
  const include=page.getByRole('checkbox',{name:'Include them'});
  await include.check();
  await expect(include).toBeChecked();await expect(include).toBeFocused();
  await expect(page.locator('.session-review .stat').first()).toContainText('2');
  await expect(page.locator('.session-review-list')).toContainText('60 × 8, 60 × 6');
- await expect(page.getByLabel('How did it feel? (optional)')).toHaveValue('Felt strong');
+ await expect(page.getByLabel('Notes (optional)')).toHaveValue('Felt strong');
  await include.uncheck();await expect(page.locator('.session-review-list')).not.toContainText('60 × 6');
  await include.check();
  await page.getByRole('button',{name:'Save session',exact:true}).click();

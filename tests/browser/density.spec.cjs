@@ -97,6 +97,20 @@ test('waist is entered and shown in inches under Imperial, and stored in centime
  await expect(page.locator('main')).toContainText('33.5 in waist');
 });
 
+test('an empty History points back to Today, and rest lengths read the same in Settings and the session',async({page})=>{
+ await page.goto('/gym-tracker/');
+ await page.locator('nav.tabs [data-tab=progress]').click();
+ await page.locator('.subnav [data-destination=history]').click();
+ await page.locator('.empty').getByRole('button',{name:'Go to Today'}).click();
+ await expect(page.locator('nav.tabs [data-tab=home]')).toHaveAttribute('aria-current','page');
+ await page.getByRole('button',{name:'Settings',exact:true}).click();
+ await expect(page.locator('[data-setting=rest] option[value="90"]')).toHaveText('1 min 30 s');
+ await enterSession(page);
+ await page.getByRole('button',{name:'Session options',exact:true}).click();
+ await expect(page.locator('[data-act=restpreset] option[value="90"]')).toHaveText('1 min 30 s');
+ await expect(page.getByRole('dialog')).toContainText('Workout date');
+});
+
 test('History can be narrowed to one workout',async({page})=>{
  await page.addInitScript(()=>{if(!localStorage.getItem('ppl-tracker-v1'))localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[
   {id:'f1',date:'2026-10-03',dayId:'pullA',dayName:'Pull A',type:'pull',createdAt:3,notes:'',exercises:[{name:'Lat pulldown',unit:'kg',sets:[{w:50,r:10,type:'working',completed:true}]}]},

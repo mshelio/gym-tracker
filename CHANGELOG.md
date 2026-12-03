@@ -18,6 +18,9 @@
 - Workouts without a Push, Pull or Legs type (Full body, for example) no longer carry an "Other" label.
 - An exercise card leads with one suggestion ("Stay at 85 kg", with Fill). Last time and the weights to beat your best sit under **Last time and your best**, one tap down, so the sets start higher on the screen. A new best still shows as soon as you log it. With no history, the card says so once instead of also showing "No load suggestion".
 - Progress → Overview is the summary, weekly volume and muscle balance. Recent strength moved to Lifts, under the records, and Consistency to the top of History.
+- Rest lengths read the same in Settings and Session options ("1 min 30 s", not "90 seconds" in one place). The workout date and notes have the same labels on the review and in Session options: **Workout date** and **Notes**.
+- An empty History has a **Go to Today** button.
+- The welcome counts "Setup 1 of 4" and the walkthrough "Tour 1 of 5", so the count no longer seems to start over.
 - Every bottom sheet has a Close button (✕) in its header, so you don't have to know to tap outside or drag it down.
 - The Settings button turns solid while you're in Settings, like the current tab.
 - In Switch workout, "Up next" is a light blue fill, so it no longer looks the same as the keyboard focus outline.
