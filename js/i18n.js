@@ -31,7 +31,7 @@ const TABLES={en:{
  "{muscles} get the least work":{"one":"{muscles} gets the least work","other":"{muscles} get the least work"},
  "{counts} hard sets a week, against {top} for {muscle}.":{"one":"{counts} hard set a week, against {top} for {muscle}.","other":"{counts} hard sets a week, against {top} for {muscle}."},
  "{n} sessions a week":{"one":"{n} session a week","other":"{n} sessions a week"},
- "Weekly volume for {n} weeks; latest week {volume} {unit}·reps":{"one":"Weekly volume for {n} week; latest week {volume} {unit}·reps","other":"Weekly volume for {n} weeks; latest week {volume} {unit}·reps"},
+ "Weekly volume for {n} weeks; latest week {volume} {unit}":{"one":"Weekly volume for {n} week; latest week {volume} {unit}","other":"Weekly volume for {n} weeks; latest week {volume} {unit}"},
  "A superset can hold up to {n} exercises.":{"one":"A superset can hold up to {n} exercise.","other":"A superset can hold up to {n} exercises."},
  "Pick up to {n} muscles.":{"one":"Pick up to {n} muscle.","other":"Pick up to {n} muscles."},
  "{weight} {unit} added to {n} sets":{"one":"{weight} {unit} added to {n} set","other":"{weight} {unit} added to {n} sets"},

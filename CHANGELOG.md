@@ -6,6 +6,13 @@
 - Metric or imperial. The welcome asks "Metric or imperial?" (kilograms and meters, or pounds and yards) instead of kilograms or pounds, and Settings has a **Units** row in place of "Default weight unit". It sets the unit for new workouts; sets already logged keep theirs.
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
+### Changed
+- A calmer Progress overview. Volume is written in plain units ("9,660 kg lifted a week", "Volume (kg)") instead of "kg·reps", and its definition says what it is: the total weight you moved. Big numbers have thousands separators.
+- The date range and Filters sit once at the top of the page, above the sections they set, instead of inside Training analytics with a sentence explaining their reach. "What these numbers mean" appears once, near the end, instead of in three cards.
+- Bars, muscle-balance meters, consistency days and strength gains are drawn in ink rather than cobalt, so colour is left for workouts and warnings.
+- Consistency starts on a Monday, labels its rows (Mon, Wed, Fri, Sun) and doesn't show days still to come. It is hidden until you've logged a session.
+- History is a plain list: rows divided by lines, with a small workout-colour dot in place of a card with a coloured stripe. A set's notes read "60×8 (failure, 90s rest)" rather than being joined with dots, and a few other dot-joined lists use commas.
+
 ### Fixed
 - A set that can't be logged says why under its own row, and the field is marked: "Reps must be a whole number, 1 or more." for −5, instead of "Enter reps" in a toast at the top of the screen. Typing a correction clears it.
 - A weight far heavier than anything logged for that lift (or over 500 kg / 1,100 lb) is questioned once; tick again to log it anyway.

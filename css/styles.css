@@ -686,7 +686,7 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .lift-value b{font:700 condensed 60px/1 var(--display);font-variant-numeric:tabular-nums}
 .lift-value>span{color:var(--muted);font-size:18px}
 .lift-value .delta{margin-inline-start:auto;font-size:14px;font-weight:700}
-.lift-value .delta.up{color:var(--accent-text)}
+.lift-value .delta.up{color:var(--ink)}
 .lift-value .delta.down{color:var(--warn)}
 .pr-summary{display:flex;flex-direction:column;gap:10px}
 .pr-summary h3{font-family:var(--display);font-stretch:condensed;font-weight:800;font-size:22px}
@@ -696,20 +696,20 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .pr-card small{font-size:12px}
 .history-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .history-toolbar .seg{min-width:200px;background:var(--surface);border:1px solid var(--line)}
-.history-list{display:flex;flex-direction:column;gap:10px}
-.hist{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
-.hist>summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:70px;padding-block:10px 10px;padding-inline:0 14px;list-style:none}
+.history-list{display:flex;flex-direction:column;gap:0}
+.hist{position:relative;border-bottom:1px solid var(--line)}
+.hist>summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:64px;padding-block:10px;padding-inline:2px;list-style:none;cursor:pointer}
 .hist>summary::-webkit-details-marker{display:none}
-.hist-stripe{width:5px;align-self:stretch;background:var(--type,var(--other))}
+.hist-dot{width:10px;height:10px;border-radius:50%;background:var(--type,var(--other))}
 .hist-main{display:flex;flex-direction:column;min-width:0}
-.hist-main strong{font:800 condensed 22px/1.05 var(--display);overflow-wrap:anywhere}
+.hist-main strong{font:700 17px/1.25 var(--body);overflow-wrap:anywhere}
 .hist-main .muted{font-size:13px}
 .set-issue{display:flex;gap:6px;align-items:flex-start;margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:var(--danger-soft,rgba(200,40,40,.08));color:var(--danger,#b42318);font-size:14px;line-height:1.35;text-wrap:pretty}
 .set-issue svg{flex-shrink:0;width:16px;height:16px;margin-top:1px}
 .workout-set-row input[aria-invalid="true"]{border-color:var(--danger,#b42318);box-shadow:inset 0 0 0 1px var(--danger,#b42318)}
 .hist .meta{display:flex;flex-direction:column;text-align:end;font-size:12px;color:var(--muted)}
 .hist-head{display:none}
-.hist .body{padding:4px 14px 14px;display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line)}
+.hist .body{padding:4px 0 16px 24px;display:flex;flex-direction:column;gap:12px}
 .session-editor fieldset{border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .session-editor legend{font-weight:700;padding:0 6px}
 .edit-set-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:8px;align-items:end}
@@ -797,7 +797,6 @@ h1,h2,h3,.display-title,.section-title,.tile-title,.metric-value,.hero h2,.page-
 .focused-exercise[open]{border:1px solid var(--line-strong);border-radius:var(--radius)}
 .pick{border-radius:16px}
 .template-card{border-radius:16px}
-.hist{border-radius:16px}
 
 /* Buttons: the main action is a cobalt pill; everything else stays quiet. Pressing is quick, letting go springs back. */
 .btn,.icon-btn,.pick,.tile,.template-card,.chip-btn,.resume-bar,.set-complete,.set-more,.calendar-day,.strength-highlight{transition:transform .5s var(--ease-spring),background .15s,border-color .15s,color .15s}
@@ -875,8 +874,8 @@ progress::-webkit-progress-bar,progress::-webkit-progress-value,progress::-moz-p
 .analytics-dashboard .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
 .stat b{font-size:28px}
 .bar-chart{position:relative;height:150px;gap:6px;border-bottom:1px solid var(--line-strong);margin-top:6px}
-.bar{border-radius:6px 6px 0 0;background:color-mix(in srgb,var(--accent-line) 32%,var(--surface-2))}
-.bar.is-latest{background:var(--accent)}
+.bar{border-radius:6px 6px 0 0;background:color-mix(in srgb,var(--ink) 22%,var(--surface-2))}
+.bar.is-latest{background:var(--ink)}
 .bar-average{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed var(--muted);pointer-events:none}
 .bar-average i{position:absolute;right:0;bottom:3px;font-style:normal;font-size:12px;color:var(--muted);background:var(--surface);padding:0 4px;border-radius:4px}
 .balance{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
@@ -901,10 +900,14 @@ progress::-webkit-progress-bar,progress::-webkit-progress-value,progress::-moz-p
 .calendar-day[aria-pressed=true] .calendar-number{color:inherit}
 .calendar-grid{gap:6px}
 .meter{height:8px}
-.meter span{background:var(--accent)}
+.meter span{background:var(--ink)}
 .activity-cell{border-radius:5px;background:none;box-shadow:inset 0 0 0 1px var(--control)}
-.activity-cell.trained{background:var(--accent);box-shadow:none}
-.lift-change small.up{color:var(--pull-text)}
+.activity-cell.trained{background:var(--ink);box-shadow:none}
+.activity-cell.future{box-shadow:none}
+.activity-grid{grid-template-columns:auto repeat(12,minmax(0,1fr));align-items:center}
+.activity-day{font-size:11px;line-height:1;color:var(--muted);padding-inline-end:4px;white-space:nowrap}
+.lift-change small.up{color:var(--ink)}
+.progress-range{margin:4px 0 0}
 @media(max-width:360px){.balance{grid-template-columns:1fr}.balance .muscle-map__exercise-figures{max-width:170px;margin:0 auto}}
 
 /* Pieces js/motion.js adds for a moment and then removes. */
@@ -974,13 +977,13 @@ progress::-webkit-progress-bar,progress::-webkit-progress-value,progress::-moz-p
  /* History reads as a table: one row per session, one column per fact. */
  .history-list{gap:0;border:1px solid var(--line);border-radius:18px;background:var(--surface);overflow:hidden}
  .history-list .hist-month{padding:16px 16px 6px;margin:0}
- .hist-head{display:grid;grid-template-columns:5px minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,.9fr);gap:16px;padding-block:12px 10px;padding-inline:0 14px;border-bottom:1px solid var(--line);font-size:12px;font-weight:600;color:var(--muted)}
+ .hist-head{display:grid;grid-template-columns:10px minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,.9fr);gap:16px;padding-block:12px 10px;padding-inline:0 14px;border-bottom:1px solid var(--line);font-size:12px;font-weight:600;color:var(--muted)}
  .hist-head span:last-child{text-align:end}
  .history-list .hist{border:0;border-radius:0;border-bottom:1px solid var(--line);background:none}
  .history-list .hist:last-child{border-bottom:0}
- .history-list .hist>summary{grid-template-columns:5px minmax(0,1fr);gap:16px;min-height:54px;padding-block:8px}
+ .history-list .hist>summary{gap:16px;min-height:54px;padding-block:8px;padding-inline:14px}
  .history-list .hist-main,.history-list .hist .meta{display:contents}
- .history-list .hist>summary{grid-template-columns:5px minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,.9fr)}
+ .history-list .hist>summary{grid-template-columns:10px minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,.9fr)}
  .history-list .hist-main strong{font:700 17px/1.2 var(--body)}
  .history-list .hist-date,.history-list .hist-sets{font-size:14px;color:var(--muted);text-align:start}
  .history-list .hist-vol{font-size:14px;color:var(--ink);text-align:end;font-variant-numeric:tabular-nums}

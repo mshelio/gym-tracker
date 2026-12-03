@@ -306,7 +306,7 @@ test('the review checkbox includes sets that have reps but no tick',async({page}
  await include.check();
  await expect(include).toBeChecked();await expect(include).toBeFocused();
  await expect(page.locator('.session-review .stat').first()).toContainText('2');
- await expect(page.locator('.session-review-list')).toContainText('60 × 8 · 60 × 6');
+ await expect(page.locator('.session-review-list')).toContainText('60 × 8, 60 × 6');
  await expect(page.getByLabel('How did it feel? (optional)')).toHaveValue('Felt strong');
  await include.uncheck();await expect(page.locator('.session-review-list')).not.toContainText('60 × 6');
  await include.check();
@@ -528,14 +528,14 @@ for(const count of [1000,10000]){
   const stats=page.locator('.analytics-dashboard .stat b');
   await expect(stats.nth(0)).toHaveText(String(count));
   await expect(stats.nth(1)).toHaveText(String(count*2));
-  await expect(stats.nth(2)).toHaveText(String(count*940));
+  await expect(stats.nth(2)).toHaveText((count*940).toLocaleString('en-US'));
   const circles=await page.locator('.chart circle').count();
   expect(circles).toBeLessThanOrEqual(720);
   await expect(page.locator('.chart svg').first()).toHaveAttribute('tabindex','0');
  await openAnalyticsFilters(page);
   await page.locator('[data-analytics="exercise"]').selectOption('Lat pulldown');
   await expect(stats.nth(1)).toHaveText(String(count));
-  await expect(stats.nth(2)).toHaveText(String(count*740));
+  await expect(stats.nth(2)).toHaveText((count*740).toLocaleString('en-US'));
   console.log('analytics-benchmark',JSON.stringify({browser:browserName,sessions:count,hydratedMs,renderMs,circles}));
   expect(renderMs).toBeLessThan(count===10000?30000:15000);
  });

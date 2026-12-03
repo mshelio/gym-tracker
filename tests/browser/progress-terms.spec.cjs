@@ -9,18 +9,19 @@ const seed=page=>page.addInitScript(()=>{
  localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions,body:[],custom:[],drafts:{},schedules:[],preferences:{}}));
 });
 
-test('the date range is one menu inside the card it filters',async({page})=>{
+test('the date range is one menu above the sections it filters',async({page})=>{
  await page.clock.setFixedTime(new Date('2026-12-03T10:00:00'));
  await seed(page);
  await page.goto('/gym-tracker/');
  await page.locator('nav.tabs [data-tab=progress]').click();
  const card=page.locator('.analytics-dashboard');
- const range=card.getByRole('combobox',{name:'Date range'});
+ const range=page.locator('.progress-range').getByRole('combobox',{name:'Date range'});
  await expect(range).toHaveValue('all');
- await expect(card.locator('.filter-scope')).toContainText('Recent strength and Muscle balance');
+ await expect(page.getByRole('combobox',{name:'Date range'})).toHaveCount(1);
+ await expect(page.locator('.filter-scope')).toHaveCount(0);
  await expect(page.locator('.range-chip')).toHaveCount(0);
  await range.selectOption('28');
- await expect(card.getByRole('combobox',{name:'Date range'})).toHaveValue('28');
+ await expect(page.locator('.progress-range').getByRole('combobox',{name:'Date range'})).toHaveValue('28');
  await expect(card.locator('.stat').first()).toContainText('4');
  // Lifts keeps the range and the exercise picker in its card.
  await page.locator('.subnav [data-destination=lifts]').click();
@@ -33,12 +34,15 @@ test('Progress defines its terms and rounds estimates consistently',async({page}
  await seed(page);
  await page.goto('/gym-tracker/');
  await page.locator('nav.tabs [data-tab=progress]').click();
- const terms=page.locator('.analytics-dashboard .glossary');
+ // One set of definitions for the page, in plain units.
+ await expect(page.locator('.glossary')).toHaveCount(1);
+ const terms=page.locator('.glossary');
  await terms.locator('summary').click();
  await expect(terms).toContainText('Hard sets');
- await expect(terms).toContainText('kg·reps');
+ await expect(terms).toContainText('the total weight you moved, shown in kg');
+ await expect(terms).toContainText('Estimated 1RM');
+ await expect(page.locator('main')).not.toContainText('·reps');
  const strength=page.locator('.strength-highlights');
- await expect(strength.locator('.glossary')).toContainText('Estimated 1RM');
  // No more than one decimal place in estimates and changes.
  const values=await strength.locator('.lift-change').allInnerTexts();
  for(const v of values)expect(v).not.toMatch(/\d\.\d\d/);

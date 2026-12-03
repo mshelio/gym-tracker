@@ -35,7 +35,7 @@ test('session progress counts completed sets and progress shows real activity',a
  await expect(meter).toHaveAttribute('value','1');
  await page.getByRole('button',{name:'Minimize workout',exact:true}).click();
  await page.locator('nav.tabs [data-tab=progress]').click();
- await expect(page.locator('.activity-cell')).toHaveCount(84);
- await expect(page.locator('.activity-cell.trained')).toHaveCount(0);
- await expect(page.locator('.activity-overview')).toContainText('0 sessions');
+ // Nothing saved yet, so no empty consistency grid either.
+ await expect(page.locator('.empty-start')).toBeVisible();
+ await expect(page.locator('.activity-overview')).toHaveCount(0);
 });
