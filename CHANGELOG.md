@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Fixed
+- A set that can't be logged says why under its own row, and the field is marked: "Reps must be a whole number, 1 or more." for −5, instead of "Enter reps" in a toast at the top of the screen. Typing a correction clears it.
+- A weight far heavier than anything logged for that lift (or over 500 kg / 1,100 lb) is questioned once; tick again to log it anyway.
+- Finish names the set that needs fixing ("Check Barbell row set 1: …") and opens it, instead of focusing the first field on the page.
+- History shows volume in the unit chosen in Settings, or, before one is chosen, the unit most sets were logged in, instead of falling back to pounds: a kilogram lifter no longer sees "3,307 lb" on a card whose sets are in kg. Timed and distance sets no longer add to it.
+- "1 set logged" and "1 exercise" on the review and finish screens, not "1 sets" and "1 exercises".
+- Numbers in sentences have thousands separators in English too (48,221).
+- The review screen shows "Use today" only when the date isn't today, with the date written like the rest of the app.
+
 ## [v1.5.0] — 2026-12-03
 
 A first-run welcome and walkthrough, French and Arabic, and a pass over every screen from a design critique: quicker set logging, clearer Progress, empty screens that say what to do, accessibility fixes and a wider layout on desktop. Backups stay version 4, and v1–v4 backups still import. Release notes: [v1.5.0](https://github.com/mshelio/gym-tracker/releases/tag/v1.5.0).

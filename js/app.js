@@ -668,10 +668,10 @@ function viewSessionReview(){
  const units=[...new Set(sessionReview.exercises.map(e=>e.unit))];
  const volume=units.length===1?Math.round(sessionReview.exercises.reduce((n,e)=>measureOf(e)!=="reps"?n:n+e.sets.reduce((m,x)=>m+x.w*x.r,0),0)):null;
  return `<section class="session-review" aria-labelledby="review-heading"><button class="link-btn back-btn" data-act="backtosession">${icon('back')} ${t("Keep training")}</button><h1 id="review-heading" class="eyebrow-heading">${t("Review session")}</h1><p class="muted">${t("Clock paused at {time}",{time:timerLabel(timerTools.workoutElapsed(draft.workoutTimer))})}</p><h2 class="display-title">${esc(sessionReview.dayName)}</h2>
- <div class="stats"><div class="stat"><b>${count}</b><small>${t("sets logged")}</small></div><div class="stat"><b>${sessionReview.exercises.length}</b><small>${t("exercises")}</small></div>${volume!=null?`<div class="stat"><b>${volume.toLocaleString(intlLocale())}</b><small>${t("{unit} volume",{unit:esc(units[0])})}</small></div>`:''}</div>
+ <div class="stats"><div class="stat"><b>${count}</b><small>${t("sets logged",{n:count})}</small></div><div class="stat"><b>${sessionReview.exercises.length}</b><small>${t("exercises",{n:sessionReview.exercises.length})}</small></div>${volume!=null?`<div class="stat"><b>${volume.toLocaleString(intlLocale())}</b><small>${t("{unit} volume",{unit:esc(units[0])})}</small></div>`:''}</div>
  ${pending>0?`<p class="notice" id="review-pending" role="status">${icon('info')} ${t("{n} sets have reps but aren't ticked.",{n:pending})}${sessionReview.forcedInclude?` ${t("Nothing is ticked, so they're included.")}`:""}</p><label class="toggle-row"><span>${t("Include them")}</span><input type="checkbox" id="review-include-unticked" data-act="reviewinclude" aria-describedby="review-pending" ${sessionReview.includeUnticked?"checked":""} ${sessionReview.forcedInclude?"disabled":""}></label>`:''}
  ${leftOut.length?`<p class="notice warn" role="status">${icon('info')} ${t("{items} will be left out.",{items:listWords(leftOut)})}</p>`:''}${sessionOverview(sessionReview)}
- <div class="review-fields"><label class="field-label session-date">${t("Workout date")}<input type="date" id="review-workout-date" value="${esc(sessionReview.date)}"></label>${sessionReview.date!==today()?`<p class="muted">${t("This draft is dated earlier or later than today. Check the date before saving.")}</p>`:''}<button class="btn small ghost" data-act="reviewtoday">${t("Use today ({date})",{date:esc(today())})}</button><label class="field-label">${t("How did it feel? (optional)")}<textarea id="review-notes" rows="2" placeholder="${t("Energy, sleep, a new best…")}">${esc(draft.notes||'')}</textarea></label></div>
+ <div class="review-fields"><label class="field-label session-date">${t("Workout date")}<input type="date" id="review-workout-date" value="${esc(sessionReview.date)}"></label>${sessionReview.date!==today()?`<p class="muted">${t("This draft is dated earlier or later than today. Check the date before saving.")}</p>`:''}${sessionReview.date!==today()?`<button class="btn small ghost" data-act="reviewtoday">${t("Use today ({date})",{date:esc(fmtDate(today()))})}</button>`:""}<label class="field-label">${t("How did it feel? (optional)")}<textarea id="review-notes" rows="2" placeholder="${t("Energy, sleep, a new best…")}">${esc(draft.notes||'')}</textarea></label></div>
  <p id="session-validation" class="notice warn" role="alert" hidden></p><div class="bottom-actions"><button class="btn primary" data-act="save">${t("Save session")}</button><p class="muted">${scheduleAdvanceHint(S.dayId)}</p></div></section>`;
 }
 // newRecords() stores English labels; show them in the interface language.
@@ -681,7 +681,7 @@ function viewSessionSummary(){
  const meta=savedSummaryMeta||{},sets=savedSummary.exercises.reduce((n,e)=>n+e.sets.length,0);
  return `<section class="session-summary" aria-labelledby="summary-heading"><span class="summary-burst">${barbell("summary-barbell")}</span><p class="eyebrow">${t("{name}, {date}, saved",{name:esc(savedSummary.dayName),date:esc(fmtDate(savedSummary.date))})}</p><h1 id="summary-heading" class="display-title">${t("Workout complete")}</h1>
  ${meta.records?.length?`<section class="section pr-list" aria-label="${t("New personal records")}"><p><span class="tag tag-pr">${t("{n} PRs",{n:meta.records.length})}</span> ${t("New personal records")}</p>${meta.records.map(r=>`<div class="pr-row"><span>${esc(r.name)}</span><span><b>${r.value} ${esc(r.unit)}</b> <small class="muted">${r.previous!=null?t("{label}, was {previous}",{label:esc(recordLabel(r.label)),previous:r.previous}):esc(recordLabel(r.label))}</small></span></div>`).join('')}</section>`:''}
- <div class="summary-stats">${meta.elapsed?`<div><b>${timerLabel(meta.elapsed)}</b><small>${t("duration")}</small></div>`:''}<div><b>${sets}</b><small>${t("sets")}</small></div><div><b>${savedSummary.exercises.length}</b><small>${t("exercises")}</small></div></div>
+ <div class="summary-stats">${meta.elapsed?`<div><b>${timerLabel(meta.elapsed)}</b><small>${t("duration")}</small></div>`:''}<div><b>${sets}</b><small>${t("sets",{n:sets})}</small></div><div><b>${savedSummary.exercises.length}</b><small>${t("exercises",{n:savedSummary.exercises.length})}</small></div></div>
  ${sessionOverview(savedSummary)}${meta.next?`<p class="muted next-up">${icon('calendar')} ${t("Up next in {schedule}: <b>{label}</b>",{schedule:esc(meta.next.schedule),label:esc(meta.next.label)})}</p>`:''}
  <div class="bottom-actions two"><button class="btn" data-destination="history">${t("View history")}</button><button class="btn primary" data-destination="home">${t("Back to Today")}</button></div></section>`;
 }
@@ -858,21 +858,48 @@ document.addEventListener("visibilitychange",updateTimers);
 const SET_TYPE_BADGE={warmup:"W",drop:"D","reverse-drop":"R"},setTypeBadge=type=>type==="warmup"?t("W"):type==="drop"?t("D"):type==="reverse-drop"?t("R"):"",measureWordText=m=>m==="time"?t("seconds"):m==="distance"?t("meters"):t("reps");
 // A hold timer counts up for a timed set. It lives outside the DOM and is based on timestamps.
 let holdTimer=null,prJustHit="";
+// One set's problem, shown under its row: {key,g,i,j,field,message,confirm?}. confirm holds a weight the
+// user may log anyway by ticking again.
+let setIssue=null;
+const setKey=(g,i,j)=>`${g||""}-${i}-${j}`;
+function setProblem(set,e,{ticking=false}={}){
+ const m=measureOf(e),r=String(set.r??"").trim();
+ if(!validWeightText(set.w))return {field:"w",message:t("Weight must be a number, 0 or more.")};
+ if(r&&(num(r)==null||!Number.isInteger(num(r))||num(r)<0))return {field:"r",message:m==="time"?t("Seconds must be a whole number, 1 or more."):m==="distance"?t("Meters must be a whole number, 1 or more."):t("Reps must be a whole number, 1 or more.")};
+ if(ticking&&!(num(r)>0))return {field:"r",message:m==="time"?t("Enter seconds before completing a set."):m==="distance"?t("Enter meters before completing a set."):t("Enter reps before completing a set.")};
+ return null;
+}
+// Far heavier than this lift's best, or than anyone lifts: most likely a typo.
+function unlikelyWeight(set,e){
+ const w=num(set.w);if(!(w>0))return false;
+ const kg=e.unit==="kg",best=historicBest(e)?.heaviest;
+ return w>(kg?500:1100)||(best>0&&w>best*1.5+(kg?20:45));
+}
+function showSetIssue(issue){
+ setIssue=issue;workoutExpanded.add((issue.g==="x"?"extra-":"base-")+issue.i);render();
+ const field=document.querySelector(`#app [data-key="${issue.g||""}${issue.field}-${issue.i}-${issue.j}"]`);
+ if(field){for(let el=field.parentElement;el;el=el.parentElement)if(el.tagName==="DETAILS")el.open=true;field.focus();field.scrollIntoView?.({block:"center"});}
+}
+function clearSetIssue(){
+ if(!setIssue)return;setIssue=null;document.getElementById("set-issue")?.remove();
+ document.querySelectorAll('#app [aria-describedby="set-issue"]').forEach(el=>{el.removeAttribute("aria-invalid");el.removeAttribute("aria-describedby");});
+}
 const holdSeconds=()=>holdTimer?Math.max(0,Math.floor((Date.now()-holdTimer.startedAt)/1000)):0;
 const isHolding=(g,i,j)=>holdTimer&&holdTimer.dayId===S.dayId&&holdTimer.g===g&&holdTimer.i===i&&holdTimer.j===j;
 function setRows(i, prefix, name, sets, last, lo, hi, unit, measure="reps", best=null){
   const word=measureWordText(measure),at=j=>({name:esc(name),n:j+1});
+  const issueAt=j=>setIssue?.key===setKey(prefix,i,j)?setIssue:null,invalid=(j,f)=>issueAt(j)?.field===f?' aria-invalid="true" aria-describedby="set-issue"':"";
   return sets.map((s, j) => {
     const ph = last && last.sets[j] ? { w: tidy(conv(last.sets[j].w ?? 0, last.unit, unit), unit), r: last.sets[j].r } : null;
     const badge = setTypeBadge(s.type) || (s.toFailure ? t("F") : "") || (s.prAttempt ? t("PR") : "");
     const drop=s.type==="drop"||s.type==="reverse-drop",holding=measure==="time"&&isHolding(prefix,i,j);
     const hold=measure==="time"&&s.completed!==true?`<button type="button" class="hold-btn ${holding?"is-running":""}" data-act="holdtimer" data-g="${prefix}" data-i="${i}" data-j="${j}" aria-label="${holding?t("Stop {name} set {n} timer",at(j)):t("Start {name} set {n} timer",at(j))}" aria-pressed="${!!holding}">${holding?`<span data-timer="hold" role="timer">${timerLabel(holdSeconds())}</span> ${t("Stop")}`:t("Start timer")}</button>`:"";
     return `<div class="setrow workout-set-row ${s.completed===true?"is-complete":""} ${isPRSet(s,best)?"is-pr":""} ${prJustHit===`${prefix}-${i}-${j}`?"pr-new":""} ${drop?"is-drop":""} ${hold?"has-hold":""}" role="group" aria-label="${drop?t("{name} set {n} (drop)",at(j)):t("{name} set {n}",at(j))}"><span class="setrow__label">${drop?`<span class="drop-arrow" aria-hidden="true">↳</span>`:""}${j+1}${badge?`<small class="set-badge" title="${esc(s.prAttempt&&!SET_TYPE_BADGE[s.type]&&!s.toFailure?t("PR attempt"):s.type==="warmup"?t("warmup"):s.type==="drop"?t("drop"):s.type==="reverse-drop"?t("reverse-drop"):s.type==="working"?t("working"):s.type||t("to failure"))}">${badge}</small>`:""}</span>
-      <input type="text" inputmode="decimal" autocomplete="off" aria-label="${unit === "kg" ? t("{name} set {n} weight in kilograms",at(j)) : t("{name} set {n} weight in pounds",at(j))}" data-f="w" data-g="${prefix}" data-i="${i}" data-j="${j}" data-key="${prefix}w-${i}-${j}" value="${esc(s.w)}" placeholder="${ph ? esc(ph.w) : measure==="reps"?" ":"+"+unit}">
-      <input type="number" inputmode="numeric" step="1" min="0" aria-label="${measure==="time"?t("{name} set {n} seconds",at(j)):measure==="distance"?t("{name} set {n} meters",at(j)):t("{name} set {n} reps",at(j))}" data-f="r" data-g="${prefix}" data-i="${i}" data-j="${j}" data-key="${prefix}r-${i}-${j}" value="${esc(s.r)}" placeholder="${ph ? esc(ph.r ?? "") : (lo ? (measure==="reps"?lo+"–"+hi:measure==="time"?t("{lo}–{hi} sec",{lo,hi}):t("{lo}–{hi} m",{lo,hi})) : word)}">
+      <input type="text" inputmode="decimal" autocomplete="off" aria-label="${unit === "kg" ? t("{name} set {n} weight in kilograms",at(j)) : t("{name} set {n} weight in pounds",at(j))}" data-f="w" data-g="${prefix}" data-i="${i}" data-j="${j}" data-key="${prefix}w-${i}-${j}"${invalid(j,"w")} value="${esc(s.w)}" placeholder="${ph ? esc(ph.w) : measure==="reps"?" ":"+"+unit}">
+      <input type="number" inputmode="numeric" step="1" min="0" aria-label="${measure==="time"?t("{name} set {n} seconds",at(j)):measure==="distance"?t("{name} set {n} meters",at(j)):t("{name} set {n} reps",at(j))}" data-f="r" data-g="${prefix}" data-i="${i}" data-j="${j}" data-key="${prefix}r-${i}-${j}"${invalid(j,"r")} value="${esc(s.r)}" placeholder="${ph ? esc(ph.r ?? "") : (lo ? (measure==="reps"?lo+"–"+hi:measure==="time"?t("{lo}–{hi} sec",{lo,hi}):t("{lo}–{hi} m",{lo,hi})) : word)}">
       <button type="button" class="set-complete" data-act="completeset" data-g="${prefix}" data-i="${i}" data-j="${j}" aria-label="${s.completed===true ? t("{name} set {n} mark incomplete",at(j)) : t("{name} set {n} mark complete",at(j))}" data-label-complete="${t("{name} set {n} mark complete",at(j))}" aria-pressed="${s.completed===true}" title="${s.completed===true?t("Mark set incomplete"):t("Complete set and start rest timer")}">${icon('check')}</button>
       <button type="button" class="set-more" data-act="opensheet" data-sheet="set" data-g="${prefix}" data-i="${i}" data-j="${j}" aria-label="${t("{name} set {n} options",at(j))}">${icon('moreV')}</button>${hold}
-    </div>`; }).join("");
+    </div>${issueAt(j)?`<p class="set-issue" id="set-issue" role="alert">${icon('info')} ${esc(issueAt(j).message)}</p>`:""}`; }).join("");
 }
 function lastBlock(name, e, unit, measure="reps"){
   const last = lastFor(name);
@@ -1248,15 +1275,17 @@ function viewHistory(){
   const monthOf=s=>String(s.date||"").slice(0,7),perMonth={};for(const s of shown)perMonth[monthOf(s)]=(perMonth[monthOf(s)]||0)+1;
   const monthHead=key=>{const [y,m]=key.split("-").map(Number),label=y&&m?new Date(y,m-1,1).toLocaleDateString(intlLocale(),{month:"long",year:"numeric"}):key;return `<h3 class="hist-month">${esc(label)} <span class="muted">${t("{n} sessions",{n:perMonth[key]})}</span></h3>`;};
   let lastMonth=null;
+  // The unit chosen in Settings, or, before one is chosen, the unit most sets were logged in.
+  const historyUnit=S.defaultUnit||(()=>{let kg=0,lb=0;for(const x of S.sessions)for(const e of x.exercises||[])if(measureOf(e)==="reps"){if(exUnit(e,x)==="kg")kg+=(e.sets||[]).length;else lb+=(e.sets||[]).length;}return kg||lb?(kg>=lb?"kg":"lb"):DEFAULT_UNIT;})();
   return toolbar+picker+`<div class="history-list" aria-labelledby="history-heading"><div class="hist-head" aria-hidden="true"><span></span><span>${t("Workout")}</span><span>${t("Date")}</span><span>${t("Sets")}</span><span>${t("Volume")}</span></div>` + shown.map(s => {
     const head=monthOf(s)!==lastMonth?monthHead(lastMonth=monthOf(s)):"";
     const gd = getDay(s.dayId); const day = { name: s.dayName || (gd && gd.name) || t("Workout"), type: (gd && gd.type) || s.type || "other" };
     const sets = (s.exercises||[]).reduce((a,e)=>a+(e.sets||[]).length,0);
-    // Every row shows volume in the default unit, so sessions can be compared down the list.
-    const vu = S.defaultUnit||DEFAULT_UNIT;
+    // Every row shows volume in one unit so sessions can be compared down the list, counting weighted rep sets only.
+    const lifts=(s.exercises||[]).filter(e=>measureOf(e)==="reps"),vu=historyUnit;
     const hard = hardSetCount([s]), counts = [t("{n} sets",{n:sets})];
     if(hard!==sets)counts.push(t("{n} hard sets",{n:hard}));
-    const vol = Math.round((s.exercises||[]).reduce((a,e)=>a+(e.sets||[]).reduce((b,x)=>b+(conv(x.w||0, exUnit(e,s), vu)||0)*(num(x.r)||0),0),0));
+    const vol = Math.round(lifts.reduce((a,e)=>a+(e.sets||[]).reduce((b,x)=>b+(conv(x.w||0, exUnit(e,s), vu)||0)*(num(x.r)||0),0),0));
     const rows = (s.exercises||[]).map(e => `<tr><td>${esc(e.name)}</td><td>${(e.sets||[]).map(x=>`${esc(x.w ?? 0)}×${esc(x.r)}${x.type&&x.type!=="working"?" ["+esc(x.type)+"]":""}${x.toFailure?" · "+t("failure"):""}${x.restSeconds!=null?" · "+t("{seconds}s rest",{seconds:x.restSeconds}):""}`).join(", ")} ${exUnit(e,s)}</td></tr>`).join("");
     const armed = S.armedDelete === s.id;
     return `${head}<details data-session-id="${esc(s.id)}" class="hist type-${esc(day.type)}"><summary><span class="hist-stripe" aria-hidden="true"></span><span class="hist-main"><strong>${esc(day.name)}</strong><span class="muted hist-date">${esc(fmtDate(s.date))}</span></span><span class="meta"><span class="hist-sets">${new Intl.ListFormat(intlLocale(),{style:"short",type:"unit"}).format(counts)}</span><span class="hist-vol">${vol.toLocaleString(intlLocale())} ${vu}</span></span></summary>
@@ -1834,7 +1863,7 @@ $("#app").addEventListener("input", e => {
    if(f==='setrest')(tg.dataset.g==='x'?d.extra:d.ex)[+tg.dataset.i].sets[+tg.dataset.j].restSeconds=n;else d[f]=n;
   }
   else if (f === "exrest") { const n=Number(tg.value);if(Number.isInteger(n)&&n>=15&&n<=600)(tg.dataset.g==="x"?d.extra:d.ex)[+tg.dataset.i].restSeconds=n;else toast(t("Rest interval must be 15–600 seconds.")); }
-   else if (f === "w" || f === "r" || f==="rir") {const set=(tg.dataset.g === "x" ? d.extra : d.ex)[+tg.dataset.i].sets[+tg.dataset.j];set[f]=f==="rir"?cleanRir(tg.value):tg.value;
+   else if (f === "w" || f === "r" || f==="rir") {const set=(tg.dataset.g === "x" ? d.extra : d.ex)[+tg.dataset.i].sets[+tg.dataset.j];if(setIssue?.key===setKey(tg.dataset.g,tg.dataset.i,tg.dataset.j))clearSetIssue();set[f]=f==="rir"?cleanRir(tg.value):tg.value;
     // Correcting a ticked set keeps it ticked; it only unticks once it has no reps, as completeset requires them.
     if(set.completed===true && f==="r" && !(num(set.r)>0)){set.completed=false;delete set.completedAt;const row=tg.closest?.(".setrow"),tick=row?.querySelector(".set-complete");row?.classList.remove("is-complete");if(tick){tick.setAttribute("aria-pressed","false");tick.setAttribute("aria-label",tick.dataset.labelComplete||tick.getAttribute("aria-label").replace(/mark incomplete$/,"mark complete"));tick.title=t("Complete set and start rest timer");}}}
   else if (f === "xname") d.extra[+tg.dataset.i].name = tg.value;
@@ -2078,7 +2107,10 @@ $("#app").addEventListener("click", async e => {
    if(String(entry.w??"").trim()===""&&String(entry.r??"").trim()===""){const ex=grp(),previous=lastFor(ex.name),last=previous?.sets[+b.dataset.j],shown=b.closest(".setrow")?.querySelector('[data-f="r"]')?.placeholder;
     // Only accept what the row is showing; a warm-up stays a warm-up, as with "Fill from last time".
     if(last&&num(last.r)>0&&shown===String(last.r)){entry.w=String(tidy(conv(last.w??0,previous.unit,ex.unit),ex.unit));entry.r=String(last.r);if(last.type&&last.type!=="working"&&(!entry.type||entry.type==="working"))entry.type=last.type;}}
-   if(!(num(entry.r)>0)){{const m=measureOf(grp());toast(m==="time"?t("Enter seconds before completing a set."):m==="distance"?t("Enter meters before completing a set."):t("Enter reps before completing a set."));}return;}entry.completed=true;entry.completedAt=new Date().toISOString();{const prBest=historicBest(grp());if(isPRSet(entry,prBest)){prJustHit=`${b.dataset.g||""}-${b.dataset.i}-${b.dataset.j}`;setTimeout(()=>{prJustHit="";},1500);}if(isPRSet(entry,prBest))toast(t("New PR! {weight} × {reps} beats your best of {bestWeight} × {bestReps}.",{weight:tidy(num(entry.w),grp().unit),reps:num(entry.r),bestWeight:tidy(prBest.weight,grp().unit),bestReps:prBest.reps}));}const d=getDraft(S.dayId);timerWorkoutId=S.dayId;const exercise=grp();let seconds=resolveRestSeconds({set:entry,exercise,draft:d,defaults:settingFor(exercise,+b.dataset.i,b.dataset.g),globalRestSeconds:S.globalRestSeconds});
+   {const g=b.dataset.g||"",i=+b.dataset.i,j=+b.dataset.j,key=setKey(g,i,j),problem=setProblem(entry,grp(),{ticking:true});
+    if(problem){showSetIssue({key,g,i,j,...problem});return;}
+    if(unlikelyWeight(entry,grp())&&!(setIssue?.key===key&&setIssue.confirm===String(entry.w))){showSetIssue({key,g,i,j,field:"w",confirm:String(entry.w),message:t("{weight} {unit} is far heavier than anything you've logged. Check it, or tick again to log it.",{weight:tidy(num(entry.w),grp().unit),unit:grp().unit})});return;}
+    setIssue=null;}entry.completed=true;entry.completedAt=new Date().toISOString();{const prBest=historicBest(grp());if(isPRSet(entry,prBest)){prJustHit=`${b.dataset.g||""}-${b.dataset.i}-${b.dataset.j}`;setTimeout(()=>{prJustHit="";},1500);}if(isPRSet(entry,prBest))toast(t("New PR! {weight} × {reps} beats your best of {bestWeight} × {bestReps}.",{weight:tidy(num(entry.w),grp().unit),reps:num(entry.r),bestWeight:tidy(prBest.weight,grp().unit),bestReps:prBest.reps}));}const d=getDraft(S.dayId);timerWorkoutId=S.dayId;const exercise=grp();let seconds=resolveRestSeconds({set:entry,exercise,draft:d,defaults:settingFor(exercise,+b.dataset.i,b.dataset.g),globalRestSeconds:S.globalRestSeconds});
 const index=+b.dataset.i,round=+b.dataset.j,group=b.dataset.g!=="x"?supersetGroup(d.ex,index):[index];
 if(entry.toFailure)entry.rir=0;
 if(group.length>1){
@@ -2214,6 +2246,7 @@ function newRecords(before,session){
 }
 async function saveSession(btn,{reviewOnly=false,includeUnticked}={}){
   if(sessionSavePending)return;
+  setIssue=null;
  const notice=document.querySelector('#session-validation');if(notice){notice.hidden=true;notice.textContent='';}
  document.querySelectorAll('#app [aria-invalid="true"][data-f]').forEach(input=>{input.removeAttribute?.('aria-invalid');if(input.getAttribute?.('aria-describedby')==='session-validation')input.removeAttribute?.('aria-describedby');});
   const day = getDay(S.dayId), d = getDraft(S.dayId);
@@ -2221,7 +2254,8 @@ async function saveSession(btn,{reviewOnly=false,includeUnticked}={}){
   if(!reviewOnly&&sessionReview&&reviewDate){if(!validDataDate(reviewDate.value)){reportSessionValidation(t("Pick a valid workout date."),reviewDate);return;}d.date=reviewDate.value;}
   const reviewNotes=document.querySelector("#review-notes");
   if(!reviewOnly&&sessionReview&&typeof reviewNotes?.value==="string")d.notes=reviewNotes.value;
-  if([...d.ex,...d.extra].some(e=>e.sets.some(x=>!validWeightText(x.w) || (String(x.r).trim() && (num(x.r)==null || !Number.isInteger(num(x.r)) || num(x.r)<0))))){reportSessionValidation(t("Use non-negative weights and whole-number reps."),document.querySelector("#app [data-f=w],#app [data-f=r]"));return;}
+  {let bad=null;[["",d.ex],["x",d.extra]].some(([g,list])=>list.some((e,i)=>e.sets.some((x,j)=>{const p=setProblem(x,e);if(p)bad={key:setKey(g,i,j),g,i,j,name:e.name,...p};return !!p;})));
+   if(bad){if(S.tab!=="log"){startWorkoutFor(S.dayId);navigateView("log");}showSetIssue(bad);const notice=document.querySelector('#session-validation');if(notice){notice.hidden=false;notice.textContent=t("Check {name} set {n}: {problem}",{name:bad.name||t("Extra exercise"),n:bad.j+1,problem:bad.message});}return;}}
   const named=[...d.ex, ...d.extra.filter(x => x.name.trim())];
   let include=includeUnticked ?? (!reviewOnly&&sessionReview?.includeUnticked===true),forcedInclude=false;
   const pending=named.reduce((n,e)=>n+e.sets.filter(s=>loggedSet(s,true)&&!loggedSet(s,false)).length,0);

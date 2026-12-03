@@ -15,6 +15,9 @@ const TABLES={en:{
  "about {n} hours":{"one":"about {n} hour","other":"about {n} hours"},
  "{n} sessions":{"one":"{n} session","other":"{n} sessions"},
  "{n} sets":{"one":"{n} set","other":"{n} sets"},
+ "sets":{"one":"set","other":"sets"},
+ "sets logged":{"one":"set logged","other":"sets logged"},
+ "exercises":{"one":"exercise","other":"exercises"},
  "{n} hard sets":{"one":"{n} hard set","other":"{n} hard sets"},
  "{n} empty sets":{"one":"{n} empty set","other":"{n} empty sets"},
  "{n} unticked sets":{"one":"{n} unticked set","other":"{n} unticked sets"},
@@ -73,7 +76,7 @@ export function fmtNum(value,options){
  if(!Number.isFinite(n))return String(value??'');
  try{return n.toLocaleString(intlLocale(),options);}catch{return String(n);}
 }
-const fmtVar=v=>typeof v==='number'&&current!=='en'?fmtNum(v,{maximumFractionDigits:2}):String(v??'');
+const fmtVar=v=>typeof v==='number'?fmtNum(v,{maximumFractionDigits:2}):String(v??'');
 export function t(key,vars){
  let entry=(current!=='en'?TABLES[current]?.[key]:undefined)??TABLES.en[key]??key;
  if(entry&&typeof entry==='object'){const n=vars?.n;entry=entry[pluralCategory(n)]??entry.other??key;}

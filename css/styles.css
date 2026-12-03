@@ -704,6 +704,9 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .hist-main{display:flex;flex-direction:column;min-width:0}
 .hist-main strong{font:800 condensed 22px/1.05 var(--display);overflow-wrap:anywhere}
 .hist-main .muted{font-size:13px}
+.set-issue{display:flex;gap:6px;align-items:flex-start;margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:var(--danger-soft,rgba(200,40,40,.08));color:var(--danger,#b42318);font-size:14px;line-height:1.35;text-wrap:pretty}
+.set-issue svg{flex-shrink:0;width:16px;height:16px;margin-top:1px}
+.workout-set-row input[aria-invalid="true"]{border-color:var(--danger,#b42318);box-shadow:inset 0 0 0 1px var(--danger,#b42318)}
 .hist .meta{display:flex;flex-direction:column;text-align:end;font-size:12px;color:var(--muted)}
 .hist-head{display:none}
 .hist .body{padding:4px 14px 14px;display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line)}

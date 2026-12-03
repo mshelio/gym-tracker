@@ -210,7 +210,7 @@ async function settle(){for(let i=0;i<10;i++) await Promise.resolve()}
   // Math.min(...xs)/Math.max(...ys), despite rendering being downsampled.
   const hugePoints=Array.from({length:120000},(_,i)=>({x:Date.UTC(2026,0,1)+i*60000,y:i%91}));
   const hugeChart=a.chartSVG(hugePoints,'red','kg');
-  assert(hugeChart.includes('with 120000 points'));
+  assert(hugeChart.includes('with 120,000 points'));
   assert((hugeChart.match(/<circle /g)||[]).length<=240);
   assert(hugeChart.length<50000);
   // The chart is drawn at phone width, so its 12px labels are not scaled below 12px there,

@@ -34,9 +34,17 @@ test('a decimal comma weight is saved as a decimal',async({page})=>{
 });
 test('a weight that is not a number is rejected instead of truncated',async({page})=>{
  await page.goto('/gym-tracker/');await enterSession(page);
- await logSet(page,'Barbell row',1,{w:'7a',r:8});
+ const weight=page.getByRole('textbox',{name:/Barbell row set 1 weight/});
+ await weight.fill('7a');await page.getByRole('spinbutton',{name:'Barbell row set 1 reps',exact:true}).fill('8');
+ // Ticking says what's wrong under the row and leaves the set open.
+ await page.getByRole('button',{name:'Barbell row set 1 mark complete',exact:true}).click();
+ await expect(page.locator('.set-issue')).toHaveText('Weight must be a number, 0 or more.');
+ await expect(weight).toHaveAttribute('aria-invalid','true');
+ // Finish names the set too.
+ await logSet(page,'Barbell row',2,{w:60,r:8});
  await page.getByRole('button',{name:'Finish workout',exact:true}).click();
- await expect(page.locator('#session-validation')).toHaveText('Use non-negative weights and whole-number reps.');
+ await expect(page.locator('#session-validation')).toHaveText('Check Barbell row set 1: Weight must be a number, 0 or more.');
+ await expect(page.getByRole('textbox',{name:/Barbell row set 1 weight/})).toHaveAttribute('aria-invalid','true');
  await expect(page.locator('.session-review')).toHaveCount(0);
  expect((await readSnapshot(page)).sessions).toHaveLength(0);
 });
