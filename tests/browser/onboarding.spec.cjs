@@ -56,10 +56,12 @@ test('first run: language, unit and plan, then the five-step tour', { tag: ['@cr
   ['plan','Your week, planned','.plan-overview','Next: Progress'],
   ['progress',"See what's improving",'.empty-start','Next: Settings'],
   ['more','Make it yours','.settings-form','Next: Your first workout'],
-  ['home','Your first workout','.today-workout','Start training'],
+  ['home','Your first workout','.today-workout','Got it'],
  ];
  for(const [i,[view,heading,target,label]] of steps.entries()){
   await expect(card).toContainText(`${i+1} of 5`);
+  if(view==='plan')await expect(card).toContainText('Tap a day to change it.');
+  if(view==='more')await expect(card).toContainText('only on this device');
   await expect(card.locator('.tally path.is-lit')).toHaveCount(i+1);
   await expect(card.locator('#tour-title')).toHaveText(heading);
   await expect(page.locator(`#app .view-${view}`)).toBeVisible();
@@ -116,10 +118,12 @@ test('Skip setup goes straight to the app and Settings can replay the tour',asyn
  await expect(page.locator('#app .view')).toBeVisible();
  await expect(welcome(page)).toHaveCount(0);
  await page.getByRole('button',{name:'Settings',exact:true}).click();
+ await expect(page.locator('.settings-help')).toContainText('five short steps');
  await page.getByRole('button',{name:/Take the tour/}).click();
  const card=tourCard(page);
  await expect(card.locator('#tour-title')).toHaveText('Start from Today');
  await card.getByRole('button',{name:'Next: Schedule'}).click();
+ await expect(card).toContainText('Choose a plan here and Today will suggest a workout.');
  await card.getByRole('button',{name:'Back',exact:true}).click();
  await expect(card.locator('#tour-title')).toHaveText('Start from Today');
  await page.keyboard.press('Escape');

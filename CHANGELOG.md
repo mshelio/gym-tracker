@@ -12,6 +12,7 @@
 - Bars, muscle-balance meters, consistency days and strength gains are drawn in ink rather than cobalt, so colour is left for workouts and warnings.
 - Consistency starts on a Monday, labels its rows (Mon, Wed, Fri, Sun) and doesn't show days still to come. It is hidden until you've logged a session.
 - A shorter first run. The welcome counts its last screen too ("1 of 4" to "4 of 4"), and the walkthrough has five steps instead of ten (Today, your plan, Progress, Settings with backups, and your first workout), each describing only what's on screen.
+- The tour's last button says **Got it** (it said "Start training" but only closed the tour), Settings → Help says five steps, the schedule step matches your plan (a weekly plan, a sequence, or none yet), and the Settings step says "this device" rather than "this phone".
 - Today's week no longer marks workout days before you started using the app as "planned, not logged". The start is the day you finished the welcome, or your first logged session if that's earlier.
 - The backup reminder on Today waits until you've logged three sessions, instead of appearing on day one.
 - Workouts without a Push, Pull or Legs type (Full body, for example) no longer carry an "Other" label.
