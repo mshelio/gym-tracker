@@ -81,6 +81,22 @@ test('Overview keeps the summary, volume and muscle balance; the rest lives on L
  await expect(page.locator('.activity-overview')).toBeVisible();
 });
 
+test('waist is entered and shown in inches under Imperial, and stored in centimetres',async({page})=>{
+ await page.addInitScript(()=>{if(localStorage.getItem('ppl-tracker-v1'))return;
+  localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[],body:[{id:'b1',date:'2026-10-01',weight:180,waist:86.36,unit:'lb',createdAt:1}],custom:[],drafts:{},schedules:[],preferences:{defaultUnit:'lb',bodyUnit:'lb'}}));});
+ await page.goto('/gym-tracker/');
+ await page.locator('nav.tabs [data-tab=progress]').click();
+ await page.locator('.subnav [data-destination=body]').click();
+ await expect(page.locator('main')).toContainText('34 in waist');
+ await expect(page.locator('main')).not.toContainText('cm');
+ await expect(page.getByText('Waist (in)')).toBeVisible();
+ await page.locator('#bDate').fill('2026-10-08');
+ await page.locator('#bWaist').fill('33.5');
+ await page.locator('[data-act="addbody"]').first().click();
+ // Read back through the centimetre store: stored as 85.09 cm, shown as 33.5 in.
+ await expect(page.locator('main')).toContainText('33.5 in waist');
+});
+
 test('History can be narrowed to one workout',async({page})=>{
  await page.addInitScript(()=>{if(!localStorage.getItem('ppl-tracker-v1'))localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[
   {id:'f1',date:'2026-10-03',dayId:'pullA',dayName:'Pull A',type:'pull',createdAt:3,notes:'',exercises:[{name:'Lat pulldown',unit:'kg',sets:[{w:50,r:10,type:'working',completed:true}]}]},

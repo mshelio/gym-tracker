@@ -285,6 +285,10 @@ const MEASURE_WORD={get reps(){return t("reps");},get time(){return t("seconds")
 // Stored amounts are never converted; last time's numbers are converted for display, like weights.
 const distanceUnitOf=e=>e?.distanceUnit==="yd"?"yd":"m";
 const systemDistanceUnit=()=>(S.defaultUnit||DEFAULT_UNIT)==="lb"?"yd":"m";
+// Waist is stored in centimetres; Imperial shows and takes inches.
+const waistUnit=()=>(S.defaultUnit||DEFAULT_UNIT)==="lb"?"in":"cm";
+const waistShown=cm=>waistUnit()==="in"?Math.round(cm/2.54*10)/10:cm;
+const waistStored=v=>v==null?v:waistUnit()==="in"?Math.round(v*2.54*100)/100:v;
 const convDistance=(v,from,to)=>{const n=Number(v);return from===to||!Number.isFinite(n)?v:Math.round(from==="yd"?n*0.9144:n/0.9144);};
 const measureFields=e=>measureOf(e)==="reps"?{}:{measure:measureOf(e),...(measureOf(e)==="distance"&&e.distanceUnit==="yd"?{distanceUnit:"yd"}:{})};
 const measureValue=e=>measureOf(e)==="distance"&&distanceUnitOf(e)==="yd"?"distance-yd":measureOf(e);
@@ -1065,7 +1069,7 @@ function swapSheet(){
 }function weightSheet(){
  const last=sortBody(S.body).filter(b=>num(b.weight)>0).at(-1),unit=S.bodyUnit||last?.unit||"kg";
  return `${sheetHead(t("Quick log"),t("Body weight"),last?t("Last {weight} {unit} · {date}",{weight:esc(last.weight),unit:esc(last.unit||DEFAULT_UNIT),date:esc(fmtDate(last.date))}):"")}<div class="weight-entry"><label class="sr-only" for="bWeight">${t("Weight")}</label><input type="text" inputmode="decimal" autocomplete="off" id="bWeight" data-autofocus placeholder="${unit==="kg"?"80":"175"}"><select id="bUnit" aria-label="${t("Body weight unit")}">${["kg","lb"].map(u=>`<option ${u===unit?"selected":""}>${u}</option>`).join("")}</select></div>
- <div class="sheet-grid"><label class="field-label">${t("Date")}<input type="date" id="bDate" value="${today()}"></label><label class="field-label">${t("Waist cm (optional)")}<input type="text" inputmode="decimal" autocomplete="off" id="bWaist" placeholder="—"></label></div>
+ <div class="sheet-grid"><label class="field-label">${t("Date")}<input type="date" id="bDate" value="${today()}"></label><label class="field-label">${waistUnit()==="in"?t("Waist in (optional)"):t("Waist cm (optional)")}<input type="text" inputmode="decimal" autocomplete="off" id="bWaist" placeholder="—"></label></div>
  <div class="sheet-actions"><button class="btn primary" data-act="addbody">${t("Add entry")}</button></div><button class="link-btn" data-destination="body">${t("See your trend in Progress")}</button>`;
 }
 function sessionSheet(){
@@ -1537,19 +1541,19 @@ function viewBody(){
   const bu = S.body.length ? (S.body[S.body.length-1].unit || DEFAULT_UNIT) : (S.bodyUnit || "kg");
   const visibleBody=S.body.filter(b=>(!filter.from||b.date>=filter.from)&&(!filter.to||b.date<=filter.to));
   const bpts = visibleBody.filter(b=>num(b.weight)).map(b=>({x:new Date(b.date+"T12:00:00").getTime(), y:conv(b.weight, b.unit||DEFAULT_UNIT, bu)}));
-  const wpts = visibleBody.filter(b=>num(b.waist)).map(b=>({x:new Date(b.date+"T12:00:00").getTime(), y:num(b.waist)}));
-  const recent = visibleBody.slice().reverse().slice(0,8).map(b => `<li><span>${esc(fmtDate(b.date))}</span><span>${b.weight?esc(b.weight)+" "+(b.unit||DEFAULT_UNIT):""}${b.weight&&b.waist?", ":""}${b.waist?t("{waist} cm waist",{waist:esc(b.waist)}):""}</span>
+  const wpts = visibleBody.filter(b=>num(b.waist)).map(b=>({x:new Date(b.date+"T12:00:00").getTime(), y:waistShown(num(b.waist))}));
+  const recent = visibleBody.slice().reverse().slice(0,8).map(b => `<li><span>${esc(fmtDate(b.date))}</span><span>${b.weight?esc(b.weight)+" "+(b.unit||DEFAULT_UNIT):""}${b.weight&&b.waist?", ":""}${b.waist?(waistUnit()==="in"?t("{waist} in waist",{waist:esc(fmtNum(waistShown(num(b.waist))))}):t("{waist} cm waist",{waist:esc(fmtNum(num(b.waist)))})):""}</span>
     <button class="btn small ghost" data-act="delbody" data-id="${esc(b.id)}" aria-label="${t("Delete body entry {date}",{date:esc(fmtDate(b.date))})}">${t("Delete")}</button></li>`).join("");
   return `<section id="progress-body" class="section progress-body" aria-labelledby="body-heading"><h2 id="body-heading" class="section-title">${t("Log a measurement")}</h2>
       <div class="form-row">
         <label class="field-label">${t("Date")}<input type="date" id="bDate" value="${today()}"></label>
         <div class="field-label weight-field"><label for="bWeight">${t("Weight")}</label><span class="field-pair"><input type="text" inputmode="decimal" autocomplete="off" id="bWeight" placeholder="${(S.bodyUnit||bu)==="kg"?"87":"192"}"><select id="bUnit" aria-label="${t("Body weight unit")}">${["kg","lb"].map(u=>`<option ${u===(S.bodyUnit||bu)?"selected":""}>${u}</option>`).join("")}</select></span></div>
-        <label class="field-label">${t("Waist (cm)")}<input type="text" inputmode="decimal" autocomplete="off" id="bWaist" placeholder="${t("optional")}"></label>
+        <label class="field-label">${waistUnit()==="in"?t("Waist (in)"):t("Waist (cm)")}<input type="text" inputmode="decimal" autocomplete="off" id="bWaist" placeholder="${t("optional")}"></label>
       </div>
       <div class="row-actions"><button class="btn primary" data-act="addbody">${t("Add entry")}</button></div>
       <p class="muted">${t("Weigh in a few mornings a week. The trend matters more than any single day.")}</p></section>
       ${bpts.length ? `<section class="section"><h2 class="section-title">${t("Body weight")}</h2>${chartSVG(bpts,"var(--accent-line)",bu)}</section>` : ""}
-      ${wpts.length ? `<section class="section"><h2 class="section-title">${t("Waist")}</h2>${chartSVG(wpts,"var(--muted)","cm")}</section>` : ""}
+      ${wpts.length ? `<section class="section"><h2 class="section-title">${t("Waist")}</h2>${chartSVG(wpts,"var(--muted)",waistUnit())}</section>` : ""}
       <section class="section"><h2 class="section-title">${t("Recent entries")}</h2>${recent ? `<ul class="list">${recent}</ul>` : `<div class="empty">${t("No body entries yet.")}</div>`}</section>`;
 }
 
@@ -2346,7 +2350,7 @@ async function saveWorkout(btn){
 
 async function addBody(){
   if (!validWeightText($("#bWeight").value) || !validWeightText($("#bWaist").value)) { toast(t("Enter numbers only, like 72.5 or 72,5.")); return; }
-  const date = $("#bDate").value, weight = num($("#bWeight").value), waist = num($("#bWaist").value), unit = $("#bUnit").value === "lb" ? "lb" : "kg"; S.bodyUnit = unit;
+  const date = $("#bDate").value, weight = num($("#bWeight").value), waist = waistStored(num($("#bWaist").value)), unit = $("#bUnit").value === "lb" ? "lb" : "kg"; S.bodyUnit = unit;
   if (!validDataDate(date) || (weight!=null && weight<=0) || (waist!=null && waist<=0) || (!weight && !waist)) { toast(t("Add a weight or waist measurement.")); return; }
   const b = { id: "b" + date, date, weight: weight ?? null, waist: waist ?? null, unit, createdAt: Date.now() };
   try { await putBody(b); if(sheet?.kind==="weight")closeSheet(); else render(); toast(t("Entry added")); }

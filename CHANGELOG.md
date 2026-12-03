@@ -25,6 +25,8 @@
 - A rep target in an empty field ("5–8") is drawn lighter and smaller than last time's numbers, so it reads as a hint rather than something already typed. Ticking it says "Type the reps you did. The target is 5–8." instead of "Enter reps before completing a set."
 - When nothing is ticked, the review says so in one sentence ("You didn't tick any sets, so every set with reps will be saved. To save only some, go back and tick them.") instead of pairing "Nothing is ticked, so they're included" with a checkbox that was checked but locked.
 - Unticked sets that will be saved get the same heavy-weight check as a tick: Finish takes you to the set first, and ticking it there logs it.
+- Waist follows your units: under Imperial the Body form asks for inches and the list and chart show them ("34 in waist"). It's still stored in centimetres, so switching units converts old entries and backups are unchanged.
+- The blue behind white text in the dark theme and on the welcome screens is a shade darker, so button labels reach 4.5:1 contrast (they were 4.3:1).
 - An assist machine's counterweight no longer counts as weight lifted: assisted pull-ups add hard sets but no volume on Progress, History or the review, and they're left out of "is up" and "has stalled" insights, where more assistance would read as a stronger lift.
 - The least-work insight counts work as a helper muscle at half a set, as Muscle balance does, and says so, so a squatter's glutes aren't "0 hard sets".
 - A weight far heavier than anything logged for that lift (or over 500 kg / 1,100 lb) is questioned once; tick again to log it anyway.

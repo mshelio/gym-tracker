@@ -28,7 +28,7 @@
 :root[data-theme="dark"]{
  --bg:#101316;--surface:#191d21;--surface-2:#252a30;--sunk:#0c0f12;--field:#0c0f12;
  --line:#2a3036;--line-strong:#3f474f;--control:#737c85;--ink:#f1f2ee;--muted:#9aa2aa;
- --accent:#4a6bff;--accent-ink:#fff;--accent-text:#9db0ff;--accent-soft:#1a2350;--accent-line:#6f8aff;
+ --accent:#4466f5;--accent-ink:#fff;--accent-text:#9db0ff;--accent-soft:#1a2350;--accent-line:#6f8aff;
  --pull:#3fc287;--push:#ff6b5a;--legs:#f0b429;--other:#9aa2aa;
  --pull-text:#6fd9a5;--push-text:#ff9488;--legs-text:#f5c95a;--other-text:#9aa2aa;
  --pull-soft:#11301f;--push-soft:#3a1714;--legs-soft:#33270a;--other-soft:#252a30;
@@ -853,6 +853,7 @@ html[data-view="log"] .toast.show,html[data-view="review"] .toast.show,html[data
 .resume-bar__cta{background:var(--accent);color:var(--accent-ink);border-radius:var(--pill);font-size:14px}
 .rest-bar{border-radius:26px;box-shadow:var(--e2)}
 :root:not([data-theme="dark"]) .rest-bar{background:#101316;border-color:#101316;--accent:#8fa4ff;--bg:#101316}
+:root[data-theme="dark"] .rest-bar__main .eyebrow{color:var(--accent-text)}
 .rest-bar__main strong{font-stretch:condensed}
 .bottom-actions{background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 
@@ -1178,7 +1179,7 @@ html[data-input=pointer] .pk-option:focus-visible{box-shadow:none}
 .welcoming .wrap{visibility:hidden}
 .welcoming .toast{z-index:1200;bottom:calc(96px + var(--safe-b))}
 #welcome{--control:#737c85;--bg:#0e1114;--surface:#181c21;--surface-2:#252a30;--sunk:#0a0c0f;--line:#2b3138;--line-strong:#444c55;--ink:#f1f2ee;--muted:#a3abb3;
- --accent:#4a6bff;--accent-ink:#fff;--accent-text:#9db0ff;--accent-soft:#1a2350;--accent-line:#6f8aff;--focus:#9db0ff;--iron:#39414a;
+ --accent:#4466f5;--accent-ink:#fff;--accent-text:#9db0ff;--accent-soft:#1a2350;--accent-line:#6f8aff;--focus:#9db0ff;--iron:#39414a;
  position:fixed;inset:0;z-index:1100;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;color:var(--ink);color-scheme:dark;
  background:radial-gradient(120% 60% at 85% 108%,#1b2740 0,transparent 60%),radial-gradient(90% 50% at 0 0,#1a1f25 0,transparent 70%),var(--bg)}
 /* Chalk dust on the floor. */

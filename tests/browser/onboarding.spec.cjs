@@ -9,6 +9,14 @@ const title=page=>page.locator('#welcome-title');
 const next=page=>welcome(page).getByRole('button',{name:'Continue',exact:true});
 const tourCard=page=>page.locator('#tour-layer .tour-card');
 
+test('the welcome Continue button reaches 4.5:1',async({page})=>{
+ await page.goto('/gym-tracker/');
+ const {fg,bg}=await next(page).evaluate(el=>({fg:getComputedStyle(el).color,bg:getComputedStyle(el).backgroundColor}));
+ const lum=c=>{const [r,g,b]=c.match(/[\d.]+/g).slice(0,3).map(v=>{v=v/255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b;};
+ const [x,y]=[lum(fg),lum(bg)].sort((p,q)=>q-p);
+ expect((x+.05)/(y+.05)).toBeGreaterThanOrEqual(4.5);
+});
+
 test('first run: language, unit and plan, then the five-step tour', { tag: ['@cross-engine'] },async({page})=>{
  await page.goto('/gym-tracker/');
  await expect(welcome(page)).toBeVisible();
