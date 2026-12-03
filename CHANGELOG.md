@@ -3,12 +3,13 @@
 ## [Unreleased]
 
 ### Added
+- When a search in Plan → Exercises finds nothing, **Add "<name>" as a new exercise** opens the muscle picker for it. Once you choose its main muscle it joins the list under that muscle.
 - Metric or imperial. The welcome asks "Metric or imperial?" (kilograms and meters, or pounds and yards) instead of kilograms or pounds, and Settings has a **Units** row in place of "Default weight unit". It sets the unit for new workouts; sets already logged keep theirs.
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
 - A calmer Progress overview. Volume is written in plain units ("9,660 kg lifted a week", "Volume (kg)") instead of "kg·reps", and its definition says what it is: the total weight you moved. Big numbers have thousands separators.
-- The date range and Filters sit once at the top of the page, above the sections they set, instead of inside Training analytics with a sentence explaining their reach. "What these numbers mean" appears once, near the end, instead of in three cards.
+- The date range and Filters sit once at the top of the page, above the sections they set, instead of inside Training analytics with a sentence explaining their reach. "What these numbers mean" appears once, at the top of Overview and of Lifts, so the terms are explained before the numbers that use them, instead of in three cards.
 - Bars, muscle-balance meters, consistency days and strength gains are drawn in ink rather than cobalt, so colour is left for workouts and warnings.
 - Consistency starts on a Monday, labels its rows (Mon, Wed, Fri, Sun) and doesn't show days still to come. It is hidden until you've logged a session.
 - A shorter first run. The welcome counts its last screen too ("1 of 4" to "4 of 4"), and the walkthrough has five steps instead of ten (Today, your plan, Progress, Settings with backups, and your first workout), each describing only what's on screen.
@@ -28,6 +29,10 @@
 - The welcome screens are a flat dark floor, without the blue halo behind them or the glow under the chosen unit plate.
 - The plate behind Today's workout carries its lettering at the lower left, so it no longer runs under the workout label at the top.
 - Sentences no longer end on a line with a single word, as "weekdays" did under the schedule name in Plan.
+- Settings → Your data is one line: what's stored and when you last exported a backup ("Not backed up yet, so this browser holds the only copy"), with a note only if the browser may clear it. Data & Backups drops the paragraph that repeated the same warning.
+- Plan → Exercises opens with one line: how many exercises there are, grouped by the muscle they train most. The YouTube note sits under each video link instead. Exercises without muscles are grouped under **Not linked**, the same words as the Link muscles button.
+- "est. 1RM" is written out as "estimated 1RM" on Lifts, in the chart, in records and on the exercise card.
+- A body entry saved without a unit (from an older backup) shows in your body-weight unit rather than pounds. Importing a version 1–3 backup uses that backup's own body-weight unit for such entries when it has one.
 - History is a plain list: rows divided by lines, with a small workout-colour dot in place of a card with a coloured stripe. A set's notes read "60×8 (failure, 90s rest)" rather than being joined with dots, and a few other dot-joined lists use commas.
 
 ### Fixed

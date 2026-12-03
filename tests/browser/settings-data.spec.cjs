@@ -5,7 +5,9 @@ test('the save status and Settings use plain words',async({page})=>{
  await expect(page.locator('#status')).toHaveText('Saved on this device');
  await expect(page.locator('#status')).toHaveAttribute('data-storage','idb');
  await page.getByRole('button',{name:'Settings',exact:true}).click();
- await expect(page.locator('.settings-data')).toContainText('Your log is saved on this device, in this browser only.');
+ // One status line: what is stored and when it was last backed up.
+ await expect(page.locator('.settings-data p')).toHaveCount(1);
+ await expect(page.locator('.settings-data')).toContainText('Not backed up yet, so this browser holds the only copy.');
  // Rest times are short enough to fit the dropdown.
  await expect(page.locator('[data-setting=rest] option')).toHaveText(['30 s','1 min','1 min 30 s','2 min','3 min','4 min','5 min']);
 });

@@ -287,6 +287,8 @@ const distanceUnitOf=e=>e?.distanceUnit==="yd"?"yd":"m";
 const systemDistanceUnit=()=>(S.defaultUnit||DEFAULT_UNIT)==="lb"?"yd":"m";
 // Waist is stored in centimetres; Imperial shows and takes inches.
 const waistUnit=()=>(S.defaultUnit||DEFAULT_UNIT)==="lb"?"in":"cm";
+// A body entry without a unit (from an old backup) reads in the body-weight unit the person chose.
+const bodyUnitOf=b=>b?.unit||S.bodyUnit||"kg";
 const waistShown=cm=>waistUnit()==="in"?Math.round(cm/2.54*10)/10:cm;
 const waistStored=v=>v==null?v:waistUnit()==="in"?Math.round(v*2.54*100)/100:v;
 const convDistance=(v,from,to)=>{const n=Number(v);return from===to||!Number.isFinite(n)?v:Math.round(from==="yd"?n*0.9144:n/0.9144);};
@@ -460,6 +462,12 @@ function backupStatus(){
  const storageLine=storagePersisted===true?t("Storage: protected from automatic clearing."):storagePersisted===false?t("Your browser may clear this data. Export backups regularly."):'';
  return `<p class="muted backup-export-status">${exported?t("Last export started: {date}",{date:esc(new Date(exported).toLocaleString(intlLocale()))}):t("No export recorded on this device.")} ${t("Check that the downloaded file is saved somewhere safe.")}</p>${storageLine?`<p class="muted storage-status">${storageLine}</p>`:''}`;
 }
+// Settings shows one line: when the last backup was, or that there is none, plus the one risk that matters.
+function backupLine(){
+ const {exported}=backupInfo();
+ const when=exported?t("Last exported {date}.",{date:esc(new Date(exported).toLocaleDateString(intlLocale(),{day:"numeric",month:"short",year:"numeric"}))}):t("Not backed up yet, so this browser holds the only copy.");
+ return storagePersisted===false?when+" "+t("The browser may clear it on its own."):when;
+}
 function backupReminder(){
  const info=backupInfo();if(!info.due)return "";
  return `<aside class="backup-reminder" aria-label="${t("Backup reminder")}">${icon('download')}<div><h2>${t("Keep a copy of your training")}</h2><p class="muted">${info.exported?t("It has been at least {days} days since your last export.",{days:info.days}):t("Your log lives only on this device and has never been exported.")}</p></div><div class="row-actions"><button class="btn small" data-destination="data">${t("Back up my data")}</button><button class="btn small ghost" data-act="snoozebackup">${t("Remind me in a week")}</button></div></aside>`;
@@ -600,7 +608,7 @@ function viewHome(){
  const lastTile=last?`<button class="tile today-last" data-act="opensession" data-id="${esc(last.id)}"><span class="eyebrow">${t("Last session")}</span><strong class="tile-title">${esc(last.dayName)}</strong><span class="muted">${t("{date}, {n} sets",{date:esc(fmtDate(last.date)),n:last.exercises.reduce((n,e)=>n+e.sets.length,0)})}</span><span class="tile-action">${t("View session")}</span></button>`
   :`<div class="tile today-last"><span class="eyebrow">${t("Last session")}</span><p class="muted">${t("Your first completed workout will appear here.")}</p></div>`;
  return `<section class="today-dashboard" aria-label="${t("Today dashboard")}">${weekOverview(week,weeklyCount)}${todayHero(active,day)}${day||S.sessions.length||activeSchedule()?todayMuscles(day,!day&&!!activeSchedule()):""}
- <div class="home-metrics"><button class="tile" data-act="homebody"><span class="eyebrow">${t("Body weight")}</span><strong class="metric-value">${body?esc(body.weight)+' <small>'+esc(body.unit||DEFAULT_UNIT)+'</small>':'—'}</strong><span class="muted">${body?esc(fmtDate(body.date)):t("No entries yet")}</span><span class="tile-action">${t("+ Log weight")}</span></button>${lastTile}</div>${backupReminder()}</section>`;
+ <div class="home-metrics"><button class="tile" data-act="homebody"><span class="eyebrow">${t("Body weight")}</span><strong class="metric-value">${body?esc(body.weight)+' <small>'+esc(bodyUnitOf(body))+'</small>':'—'}</strong><span class="muted">${body?esc(fmtDate(body.date)):t("No entries yet")}</span><span class="tile-action">${t("+ Log weight")}</span></button>${lastTile}</div>${backupReminder()}</section>`;
 }
 const STARTER_WORKOUTS={
  full:{name:"Full Body",description:"One balanced session · squat, push, pull and core",names:["Back squat","Dumbbell bench press","Seated cable row","Romanian deadlift","Cable crunch"]},
@@ -637,16 +645,19 @@ function viewExercises(){
  // Every row shows what the app actually counts: the built-in values, or the user's own edit of them.
  const resolved=name=>{const m=resolveExerciseMetadata(name);return {primaryMuscle:m?.primaryMuscle||null,secondaryMuscles:m?.secondaryMuscles||[],equipment:m?.equipment||'other',focus:m?.focus||[],edited:!!m?.edited};};
  const catalog=getExerciseCatalog().map(e=>({...e,...resolved(e.name)}));
- const extras=[...new Set(allDays().flatMap(d=>d.ex.flatMap(e=>[e.n,...(e.alt||[])])))].filter(name=>name&&!catalog.some(e=>e.name.toLowerCase()===name.toLowerCase())&&!resolveExerciseMetadata(name)?.exerciseId).map(name=>({name,custom:true,...resolved(name)}));
+ // The person's own exercises: names in their workouts, then names added here by linking muscles.
+ const own=[...allDays().flatMap(d=>d.ex.flatMap(e=>[e.n,...(e.alt||[])])),...Object.keys(S.exerciseDefaults||{}).filter(k=>k.startsWith("muscles:")).map(k=>capitalize(k.slice(8)))];
+ const seen=new Set(catalog.map(e=>e.name.toLowerCase()));
+ const extras=own.filter(name=>{const k=String(name||"").trim().toLowerCase();if(!k||seen.has(k)||resolveExerciseMetadata(name)?.exerciseId)return false;seen.add(k);return true;}).map(name=>({name,custom:true,...resolved(name)}));
  const entries=[...catalog,...extras].sort((a,b)=>a.name.localeCompare(b.name));
  const row=e=>{
   const muscles=[e.primaryMuscle,...e.secondaryMuscles].filter(Boolean);
   const search=[e.name,...muscles.map(muscleName),e.equipment].join(' ').toLowerCase();
-  const targets=muscles.length?`<span class="exercise-target-primary">${t("Primary: {muscle}",{muscle:esc(muscleName(e.primaryMuscle))})}</span>${e.focus?.length?`<span>${t("Emphasis: {focus}",{focus:esc(e.focus.map(headLabel).reduce((a,b)=>t("{list} and {last}",{list:a,last:b})).toLowerCase())})}</span>`:''}${e.secondaryMuscles.length?`<span>${t("Secondary: {muscles}",{muscles:esc(e.secondaryMuscles.map(muscleName).join(', '))})}</span>`:''}`:`<span class="muted">${t("Muscle targets not classified yet")}</span>`;
+  const targets=muscles.length?`<span class="exercise-target-primary">${t("Primary: {muscle}",{muscle:esc(muscleName(e.primaryMuscle))})}</span>${e.focus?.length?`<span>${t("Emphasis: {focus}",{focus:esc(e.focus.map(headLabel).reduce((a,b)=>t("{list} and {last}",{list:a,last:b})).toLowerCase())})}</span>`:''}${e.secondaryMuscles.length?`<span>${t("Secondary: {muscles}",{muscles:esc(e.secondaryMuscles.map(muscleName).join(', '))})}</span>`:''}`:`<span class="muted">${t("Muscles not linked yet")}</span>`;
   const edit=`<button type="button" class="link-btn" data-act="opensheet" data-sheet="muscles" data-name="${esc(e.name)}">${muscles.length?t("Edit muscles"):t("Link muscles")}</button>${e.edited?`<span class="exercise-edited">${t("Edited by you")}</span>`:''}`;
   // One line per exercise; the detail opens on tap so the list can be scanned.
   const brief=[e.primaryMuscle?muscleName(e.primaryMuscle):"",e.equipment&&e.equipment!=="other"?e.equipment:""].filter(Boolean).join(", ");
-  return `<li class="exercise-row" data-exercise-search-item="${esc(search)}"><details><summary>${exerciseThumbnail(e.name)}<span class="exercise-row__name"><strong>${esc(e.name)}</strong>${brief?`<small>${esc(brief)}</small>`:""}</span></summary><div class="exercise-row__body"><span class="exercise-targets">${targets}<span class="exercise-equipment">${t("Equipment: {equipment}",{equipment:esc(capitalize(e.equipment||'other'))})}</span></span><span class="exercise-edit">${edit}</span>${exercisePhotoDetail(e.name,false,false)}</div></details></li>`;
+  return `<li class="exercise-row" data-exercise-search-item="${esc(search)}"><details><summary>${exerciseThumbnail(e.name)}<span class="exercise-row__name"><strong>${esc(e.name)}</strong>${brief?`<small>${esc(brief)}</small>`:""}</span></summary><div class="exercise-row__body"><span class="exercise-targets">${targets}<span class="exercise-equipment">${t("Equipment: {equipment}",{equipment:esc(capitalize(e.equipment||'other'))})}</span></span><span class="exercise-edit">${edit}</span>${exercisePhotoDetail(e.name,false)}</div></details></li>`;
  };
  // Grouped by primary muscle, in head-to-toe order. The buttons filter the list in place.
  const ORDER=["chest","back","shoulders","biceps","triceps","forearms","core","glutes","quadriceps","hamstrings","adductors","calves"];
@@ -654,11 +665,11 @@ function viewExercises(){
  for(const e of entries)(groups.get(e.primaryMuscle)||groups.get("none")).push(e);
  const filled=[...groups].filter(([,list])=>list.length);
  if(exerciseGroup&&!groups.get(exerciseGroup)?.length)exerciseGroup="";
- const groupName=m=>m!=="none"?muscleName(m):t("Not classified yet");
+ const groupName=m=>m!=="none"?muscleName(m):t("Not linked");
  const chip=(m,label,count)=>`<button type="button" class="chip-btn" data-act="filtergroup" data-group="${esc(m)}" aria-pressed="${exerciseGroup===m}">${esc(label)} <span>${count}</span></button>`;
  const nav=`<div class="exercise-group-nav" role="group" aria-label="${t("Show one muscle")}">${chip("",t("All"),entries.length)}${filled.map(([m,list])=>chip(m,groupName(m),list.length)).join('')}</div>`;
  const sections=filled.map(([m,list])=>`<section class="exercise-group" data-exercise-group="${esc(m)}" aria-labelledby="exercise-group-title-${esc(m)}"><h3 id="exercise-group-title-${esc(m)}">${esc(groupName(m))} <span class="muted">${list.length}</span></h3><ul>${list.map(row).join('')}</ul></section>`).join('');
- return `${exerciseSearchBox()}<p class="muted exercise-library-intro">${t("Browse {n} exercises, grouped by the muscle they train most. Search by exercise, muscle group, or equipment, and edit any exercise's muscles.",{n:entries.length})} ${t("Video links search YouTube in a new tab and need an internet connection.")}</p><details class="section exercise-library" open><summary>${t("Exercise encyclopedia, {count}",{count:entries.length})}</summary>${nav}${sections}</details>`;
+ return `${exerciseSearchBox(true)}<p class="muted exercise-library-intro">${t("{n} exercises, grouped by the muscle they train most.",{n:entries.length})}</p><details class="section exercise-library" open><summary>${t("Exercise encyclopedia, {count}",{count:entries.length})}</summary>${nav}${sections}</details>`;
 }function viewPlan(){
  if(S.scheduleEditing)return viewScheduleEditor();
  if(S.manageSchedules)return viewScheduleManager();
@@ -676,7 +687,7 @@ function viewExercises(){
 function viewSettings(){
  const theme=document.documentElement?.dataset?.themePreference||"system";
  return `<section class="section settings-form" aria-label="${t("Training settings")}"><h2 class="eyebrow">${t("Preferences")}</h2><label class="setting-row"><span>${t("Appearance")}</span><select id="theme-preference" aria-label="${t("Color theme")}">${['system','light','dark'].map(th=>`<option value="${th}" ${theme===th?'selected':''}>${th==='system'?t("Auto"):th==='light'?t("Light"):t("Dark")}</option>`).join('')}</select></label><label class="setting-row"><span>${t("Language")}</span><select id="language-preference" data-key="language-preference" aria-label="${t("Language")}">${[['auto',t("Auto")],['en','English'],['fr','Français'],['ar','العربية']].map(([v,label])=>`<option value="${v}" ${languagePreference()===v?'selected':''} ${v==='auto'?'':`lang="${v}"`}>${label}</option>`).join('')}</select></label><label class="setting-row"><span>${t("Units")}</span><select data-setting="unit">${[['kg',t("Metric (kg, m)")],['lb',t("Imperial (lb, yd)")]].map(([u,label])=>`<option value="${u}" ${(S.defaultUnit||DEFAULT_UNIT)===u?'selected':''}>${label}</option>`).join('')}</select></label><p class="muted setting-help">${t("Used for new workouts and new distance exercises. Sets you've already logged keep their units.")}</p><label class="setting-row"><span>${t("Default rest time")}</span><select data-setting="rest">${[...new Set([30,60,90,120,180,240,300,S.globalRestSeconds])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${S.globalRestSeconds===n?'selected':''}>${restLabel(n)}</option>`).join('')}</select></label><label class="setting-row check-setting"><span>${t("Show progression suggestions")}</span><input type="checkbox" data-act="progressiontoggle" ${S.progressionEnabled===false?'':'checked'}></label></section>
- <section class="section settings-data"><h2 class="eyebrow">${t("Your data")}</h2>${backupStatus()}<p class="muted">${t("Your log is saved on this device, in this browser only.")} ${listWords([t("{n} sessions",{n:S.sessions.length}),t("{n} custom workouts",{n:S.custom.length}),t("{n} body entries",{n:S.body.length})])}.</p><button class="btn" data-destination="data">${icon('download')} ${esc(t("Data & Backups"))}</button></section>
+ <section class="section settings-data"><h2 class="eyebrow">${t("Your data")}</h2><p class="muted data-summary">${listWords([t("{n} sessions",{n:S.sessions.length}),t("{n} custom workouts",{n:S.custom.length}),t("{n} body entries",{n:S.body.length})])}. ${backupLine()}</p><button class="btn" data-destination="data">${icon('download')} ${esc(t("Data & Backups"))}</button></section>
  <section class="section settings-updates" aria-labelledby="updates-heading"><h2 class="eyebrow" id="updates-heading">${t("App updates")}</h2><p class="muted">${t("The app updates itself when it can. Check now to get the newest version straight away. Your workouts and drafts stay on this device.")}</p><div class="row-actions"><button type="button" class="btn" data-check-updates>${icon('download')} ${t("Check for updates")}</button></div><p class="update-status muted" data-update-status role="status" aria-live="polite"></p><p class="muted small" data-app-version></p></section>
  <section class="section settings-help" aria-labelledby="help-heading"><h2 class="eyebrow" id="help-heading">${t("Help")}</h2><p class="muted">${t("See where everything is in five short steps, or read the full guide.")}</p><div class="row-actions"><button type="button" class="btn" data-act="tourstart">${tallyMark(5)} ${t("Take the tour")}</button><a class="btn ghost" href="https://github.com/mshelio/gym-tracker/wiki" target="_blank" rel="noopener">${t("User guide")}</a></div></section>`;
 }
@@ -705,7 +716,7 @@ function viewSessionReview(){
  <p id="session-validation" class="notice warn" role="alert" hidden></p><div class="bottom-actions"><button class="btn primary" data-act="save">${t("Save session")}</button><p class="muted">${scheduleAdvanceHint(S.dayId)}</p></div></section>`;
 }
 // newRecords() stores English labels; show them in the interface language.
-const recordLabel=label=>label==="heaviest"?t("heaviest"):label==="est. 1RM"?t("est. 1RM"):label;
+const recordLabel=label=>label==="heaviest"?t("heaviest"):label==="est. 1RM"?t("estimated 1RM"):label;
 function viewSessionSummary(){
  if(!savedSummary)return viewHome();
  const meta=savedSummaryMeta||{},sets=savedSummary.exercises.reduce((n,e)=>n+e.sets.length,0);
@@ -972,12 +983,12 @@ function exerciseNameSuggestions(){
  const names=[...new Set([...getExerciseCatalog().map(e=>e.name),...allDays().flatMap(day=>(day.ex||[]).flatMap(e=>[e.n,...(e.alt||[])]).filter(n=>n&&!resolveExerciseMetadata(n)?.exerciseId))])].sort((a,b)=>a.localeCompare(b));
  return `<datalist id="exercise-name-suggestions">${names.map(n=>`<option value="${esc(n)}"></option>`).join("")}</datalist>`;
 }
-function exerciseSearchBox(){
+function exerciseSearchBox(add=false){
  return `<div class="exercise-search-panel" role="search" aria-label="${t("Find an exercise")}"><label class="search-field" for="exercise-search">${icon('search')}<span class="sr-only">${t("Search exercises")}</span>
  <input id="exercise-search" type="search" data-exercise-search aria-describedby="exercise-search-count" placeholder="${t("Search exercises")}" value="${esc(exerciseQuery)}" autocomplete="off"></label>
  <button class="btn small ghost" type="button" data-act="clearexercisesearch">${t("Clear search")}</button>
  <p id="exercise-search-count" class="muted" data-exercise-search-count role="status" aria-live="polite"></p>
- <p class="muted" data-exercise-search-empty hidden>${t("No matching exercises. Clear search to show all.")}</p></div>`;
+ <p class="muted" data-exercise-search-empty hidden>${add?`${t("No matching exercises.")} <button type="button" class="link-btn" data-act="opensheet" data-sheet="muscles" data-name="${esc(exerciseQuery.trim())}" data-exercise-add>${t("Add “{name}” as a new exercise",{name:esc(exerciseQuery.trim())})}</button>`:t("No matching exercises. Clear search to show all.")}</p></div>`;
 }
 function applyExerciseFilter(){
  const input=document.querySelector('[data-exercise-search]');
@@ -998,6 +1009,8 @@ function applyExerciseFilter(){
  const clear=document.querySelector('[data-act=clearexercisesearch]');if(clear)clear.hidden=!needle;
  const empty=document.querySelector('[data-exercise-search-empty]');
  if(empty)empty.hidden=shown!==0;
+ const add=document.querySelector('[data-exercise-add]');
+ if(add){const q=input.value.trim();add.dataset.name=q;add.textContent=t("Add “{name}” as a new exercise",{name:q});}
 }
 function exerciseActivationInfo(name){
  const metadata=resolveExerciseMetadata(name);
@@ -1069,7 +1082,7 @@ function swapSheet(){
  ${schedule?`<p class="muted">${t("Training a different workout keeps your schedule where it is.")}</p>`:''}<div class="row-actions two"><button class="btn ghost" data-act="homecreate">${icon('plus')} ${t("New workout")}</button><button class="btn ghost" data-destination="library">${t("Manage workouts")}</button></div>`;
 }function weightSheet(){
  const last=sortBody(S.body).filter(b=>num(b.weight)>0).at(-1),unit=S.bodyUnit||last?.unit||"kg";
- return `${sheetHead(t("Quick log"),t("Body weight"),last?t("Last {weight} {unit} · {date}",{weight:esc(last.weight),unit:esc(last.unit||DEFAULT_UNIT),date:esc(fmtDate(last.date))}):"")}<div class="weight-entry"><label class="sr-only" for="bWeight">${t("Weight")}</label><input type="text" inputmode="decimal" autocomplete="off" id="bWeight" data-autofocus placeholder="${unit==="kg"?"80":"175"}"><select id="bUnit" aria-label="${t("Body weight unit")}">${["kg","lb"].map(u=>`<option ${u===unit?"selected":""}>${u}</option>`).join("")}</select></div>
+ return `${sheetHead(t("Quick log"),t("Body weight"),last?t("Last {weight} {unit} · {date}",{weight:esc(last.weight),unit:esc(bodyUnitOf(last)),date:esc(fmtDate(last.date))}):"")}<div class="weight-entry"><label class="sr-only" for="bWeight">${t("Weight")}</label><input type="text" inputmode="decimal" autocomplete="off" id="bWeight" data-autofocus placeholder="${unit==="kg"?"80":"175"}"><select id="bUnit" aria-label="${t("Body weight unit")}">${["kg","lb"].map(u=>`<option ${u===unit?"selected":""}>${u}</option>`).join("")}</select></div>
  <div class="sheet-grid"><label class="field-label">${t("Date")}<input type="date" id="bDate" value="${today()}"></label><label class="field-label">${waistUnit()==="in"?t("Waist in (optional)"):t("Waist cm (optional)")}<input type="text" inputmode="decimal" autocomplete="off" id="bWaist" placeholder="—"></label></div>
  <div class="sheet-actions"><button class="btn primary" data-act="addbody">${t("Add entry")}</button></div><button class="link-btn" data-destination="body">${t("See your trend in Progress")}</button>`;
 }
@@ -1113,7 +1126,7 @@ function prTargetLine(e,definition,i,g){
  const best=historicBest(e);if(!best)return "";
  const step=loadStep(e,i,g),lo=definition?.lo||5,hi=definition?.hi||lo,reps=[...new Set([lo,Math.round((lo+hi)/2),hi])].filter(r=>r>0&&r<=30);
  const hit=e.sets.find(s=>isPRSet(s,best));
- if(hit)return `<p class="pr-target is-hit" role="status"><span class="tag tag-pr">${t("PR")}</span><span><b>${t("New best: {weight} {unit} × {reps}",{weight:esc(tidy(num(hit.w),e.unit)),unit:esc(e.unit),reps:esc(hit.r)})}</b><small>${t("Your previous best was {weight} × {reps} (est. 1RM {e1rm} {unit}).",{weight:esc(tidy(best.weight,e.unit)),reps:esc(best.reps),e1rm:esc(best.e1rm),unit:esc(e.unit)})}</small></span></p>`;
+ if(hit)return `<p class="pr-target is-hit" role="status"><span class="tag tag-pr">${t("PR")}</span><span><b>${t("New best: {weight} {unit} × {reps}",{weight:esc(tidy(num(hit.w),e.unit)),unit:esc(e.unit),reps:esc(hit.r)})}</b><small>${t("Your previous best was {weight} × {reps} (estimated 1RM {e1rm} {unit}).",{weight:esc(tidy(best.weight,e.unit)),reps:esc(best.reps),e1rm:esc(best.e1rm),unit:esc(e.unit)})}</small></span></p>`;
  return `<p class="pr-target"><span class="eyebrow">${t("To beat your best")}</span><span>${reps.map(r=>`<b>${esc(tidy(beatWeight(best,r,step),e.unit))} × ${r}</b>`).reduce((a,b)=>a?t("{first} or {second}",{first:a,second:b}):b,"")} <small>${t("{unit}. Best so far {weight} × {reps}.",{unit:esc(e.unit),weight:esc(tidy(best.weight,e.unit)),reps:esc(best.reps)})}</small></span></p>`;
 }
 const PR_RAMP=[[.5,5,60],[.7,3,90],[.85,1,180]];
@@ -1405,7 +1418,7 @@ function analyticsFilterBar(filter,cls=""){
 }
 function progressHighlights(sessions){
  const rows=strengthHighlights(sessions,S.bodyUnit||"kg");
- return `<section class="section strength-highlights" aria-label="${t("Recent strength highlights")}"><div class="section-heading"><h2>${t("Recent strength")}</h2><span class="muted">${t("est. 1RM vs previous")}</span></div>${rows.length?`<ul class="lift-list">${rows.map(r=>{const delta=r.previous===null?t("First recorded session"):Math.abs(r.latest-r.previous)<0.01?t("= unchanged"):r.latest>r.previous?t("▲ +{value} {unit}",{value:tidyNumber(r.latest-r.previous),unit:r.unit}):t("▼ {value} {unit}",{value:tidyNumber(r.previous-r.latest),unit:r.unit});return `<li><button class="strength-highlight" data-act="progresslift" data-name="${esc(r.name)}"><span><strong>${esc(r.name)}</strong><small>${t("{date}, best in range {value} {unit}",{date:esc(fmtDate(r.date)),value:tidyNumber(r.best),unit:r.unit})}</small></span><span class="lift-change"><b>${tidyNumber(r.latest)} ${r.unit}</b><small class="${r.previous!==null&&r.latest>r.previous+0.01?"up":r.previous!==null&&r.latest<r.previous-0.01?"down":""}">${delta}</small></span></button></li>`;}).join("")}</ul>`:`<p class="empty">${t("Log working sets to see strength changes here.")}</p>`}<p class="muted">${t("An estimate, not a tested maximum. Warm-ups and incomplete sets are excluded.")}</p></section>`;
+ return `<section class="section strength-highlights" aria-label="${t("Recent strength highlights")}"><div class="section-heading"><h2>${t("Recent strength")}</h2><span class="muted">${t("Estimated 1RM vs previous")}</span></div>${rows.length?`<ul class="lift-list">${rows.map(r=>{const delta=r.previous===null?t("First recorded session"):Math.abs(r.latest-r.previous)<0.01?t("= unchanged"):r.latest>r.previous?t("▲ +{value} {unit}",{value:tidyNumber(r.latest-r.previous),unit:r.unit}):t("▼ {value} {unit}",{value:tidyNumber(r.previous-r.latest),unit:r.unit});return `<li><button class="strength-highlight" data-act="progresslift" data-name="${esc(r.name)}"><span><strong>${esc(r.name)}</strong><small>${t("{date}, best in range {value} {unit}",{date:esc(fmtDate(r.date)),value:tidyNumber(r.best),unit:r.unit})}</small></span><span class="lift-change"><b>${tidyNumber(r.latest)} ${r.unit}</b><small class="${r.previous!==null&&r.latest>r.previous+0.01?"up":r.previous!==null&&r.latest<r.previous-0.01?"down":""}">${delta}</small></span></button></li>`;}).join("")}</ul>`:`<p class="empty">${t("Log working sets to see strength changes here.")}</p>`}<p class="muted">${t("An estimate, not a tested maximum. Warm-ups and incomplete sets are excluded.")}</p></section>`;
 }
 // The top of Progress: what the numbers mean right now, in plain words. It looks at the last four
 // full weeks against the four before, whatever date filter is set below it.
@@ -1516,7 +1529,7 @@ function viewProgress(){
     <h4>${t("Primary hard-set trend")}</h4>${muscle.weekly.length?chartSVG(muscle.weekly.map(w=>({x:Date.parse(w.week+"T12:00:00Z"),y:w.primary.reduce((sum,m)=>sum+m.hardSets,0)})),"var(--accent-line)",t("primary hard sets")):""}
     <h4>${t("Weekly muscle training")}</h4>${muscle.weekly.length?muscle.weekly.map(w=>`<details><summary>${t("Week of {week}",{week:esc(w.week)})}</summary><table><tbody>${muscleRows(w.primary,t("Primary"))}${muscleRows(w.secondary,t("Secondary"))}${muscleRows([{...w.unknown,muscle:t("Unknown")}],t("Unclassified"))}</tbody></table></details>`).join(""):`<p class="empty">${t("No muscle-volume data in this range.")}</p>`}</details></details>
   </section>`;
-  return `${progressInsights()}${analyticsFilterBar(filter,"progress-range")}${analyticsHTML}${muscleHTML}${glossary(["hard","volume","e1rm"],summary.unit)}`;
+  return `${glossary(["hard","volume"],summary.unit)}${progressInsights()}${analyticsFilterBar(filter,"progress-range")}${analyticsHTML}${muscleHTML}`;
 }
 function viewLifts(){
   if(!S.sessions.length)return progressEmpty(t("Your strength trends appear here once you've logged a session."));
@@ -1536,16 +1549,16 @@ function viewLifts(){
   const first = pts[0] ? pts[0].y : 0, last = pts.length ? pts[pts.length-1].y : 0;
   const change = first ? Math.round(((last-first)/first)*100) : 0;
   const record=(label,value,note)=>`<div class="pr-card"><span class="eyebrow">${label}</span><strong>${value}</strong>${note?`<small class="muted">${note}</small>`:""}</div>`;
-  return `<section class="section lift-hero" aria-label="${t("Estimated one-rep max trend")}"><div class="lift-controls"><label class="field-label lift-picker">${t("Exercise")}<select aria-label="${t("Exercise")}" data-act="progressEx">${names.map(n=>`<option ${n===S.progressEx?"selected":""}>${esc(n)}</option>`).join("")}</select></label>${analyticsFilterBar(filter)}</div><p class="eyebrow">${t("Best estimated 1RM")}</p><div class="lift-value"><b>${tidyNumber(best)}</b><span>${esc(pu)}</span>${pts.length>1?`<span class="delta ${change>0?"up":change<0?"down":""}">${change>0?"▲ ":change<0?"▼ ":""}${t("{percent}% since first log",{percent:Math.abs(change)})}</span>`:""}</div>${chartSVG(pts, "var(--accent-line)", t("{unit} est. 1RM",{unit:pu}))}<p class="muted">${t("Estimated 1RM uses the Epley formula on your best set each session, so heavier weights and extra reps both count as progress. Sessions logged in a different unit are converted.")}</p></section>
-   <section class="pr-summary" aria-label="${t("Personal records")}"><h3>${t("Personal records")}</h3><div class="pr-grid">${record(t("Heaviest"),records.heaviest?String(Math.round(records.heaviest.value*100)/100)+" "+records.unit:"—","")}${record(t("Most reps"),records.mostReps?records.mostReps.value:"—","")}${record(t("Best estimated 1RM"),records.estimated1RM?tidyNumber(records.estimated1RM.value)+" "+records.unit:"—","")}${record(t("Best exercise-session volume"),records.sessionVolume&&!isAssisted(S.progressEx)?fmtNum(Math.round(records.sessionVolume.value))+" "+records.unit:"—","")}</div><p class="muted">${t("Calculated for the selected exercise in matching sessions. Warm-up sets are excluded; drop sets contribute to volume. Ties share the record; estimated 1RM is calculated, not measured.")}</p></section>${progressHighlights(filtered)}${glossary(["e1rm","volume"],pu)}`;
+  return `${glossary(["e1rm","volume"],pu)}<section class="section lift-hero" aria-label="${t("Estimated one-rep max trend")}"><div class="lift-controls"><label class="field-label lift-picker">${t("Exercise")}<select aria-label="${t("Exercise")}" data-act="progressEx">${names.map(n=>`<option ${n===S.progressEx?"selected":""}>${esc(n)}</option>`).join("")}</select></label>${analyticsFilterBar(filter)}</div><p class="eyebrow">${t("Best estimated 1RM")}</p><div class="lift-value"><b>${tidyNumber(best)}</b><span>${esc(pu)}</span>${pts.length>1?`<span class="delta ${change>0?"up":change<0?"down":""}">${change>0?"▲ ":change<0?"▼ ":""}${t("{percent}% since first log",{percent:Math.abs(change)})}</span>`:""}</div>${chartSVG(pts, "var(--accent-line)", t("{unit} estimated 1RM",{unit:pu}))}<p class="muted">${t("Estimated 1RM uses the Epley formula on your best set each session, so heavier weights and extra reps both count as progress. Sessions logged in a different unit are converted.")}</p></section>
+   <section class="pr-summary" aria-label="${t("Personal records")}"><h3>${t("Personal records")}</h3><div class="pr-grid">${record(t("Heaviest"),records.heaviest?String(Math.round(records.heaviest.value*100)/100)+" "+records.unit:"—","")}${record(t("Most reps"),records.mostReps?records.mostReps.value:"—","")}${record(t("Best estimated 1RM"),records.estimated1RM?tidyNumber(records.estimated1RM.value)+" "+records.unit:"—","")}${record(t("Best exercise-session volume"),records.sessionVolume&&!isAssisted(S.progressEx)?fmtNum(Math.round(records.sessionVolume.value))+" "+records.unit:"—","")}</div><p class="muted">${t("Calculated for the selected exercise in matching sessions. Warm-up sets are excluded; drop sets contribute to volume. Ties share the record; estimated 1RM is calculated, not measured.")}</p></section>${progressHighlights(filtered)}`;
 }
 function viewBody(){
   const filter=S.analyticsFilter||{from:"",to:"",workout:"",exercise:""};
-  const bu = S.body.length ? (S.body[S.body.length-1].unit || DEFAULT_UNIT) : (S.bodyUnit || "kg");
+  const bu = S.body.length ? bodyUnitOf(S.body[S.body.length-1]) : (S.bodyUnit || "kg");
   const visibleBody=S.body.filter(b=>(!filter.from||b.date>=filter.from)&&(!filter.to||b.date<=filter.to));
-  const bpts = visibleBody.filter(b=>num(b.weight)).map(b=>({x:new Date(b.date+"T12:00:00").getTime(), y:conv(b.weight, b.unit||DEFAULT_UNIT, bu)}));
+  const bpts = visibleBody.filter(b=>num(b.weight)).map(b=>({x:new Date(b.date+"T12:00:00").getTime(), y:conv(b.weight, bodyUnitOf(b), bu)}));
   const wpts = visibleBody.filter(b=>num(b.waist)).map(b=>({x:new Date(b.date+"T12:00:00").getTime(), y:waistShown(num(b.waist))}));
-  const recent = visibleBody.slice().reverse().slice(0,8).map(b => `<li><span>${esc(fmtDate(b.date))}</span><span>${b.weight?esc(b.weight)+" "+(b.unit||DEFAULT_UNIT):""}${b.weight&&b.waist?", ":""}${b.waist?(waistUnit()==="in"?t("{waist} in waist",{waist:esc(fmtNum(waistShown(num(b.waist))))}):t("{waist} cm waist",{waist:esc(fmtNum(num(b.waist)))})):""}</span>
+  const recent = visibleBody.slice().reverse().slice(0,8).map(b => `<li><span>${esc(fmtDate(b.date))}</span><span>${b.weight?esc(b.weight)+" "+bodyUnitOf(b):""}${b.weight&&b.waist?", ":""}${b.waist?(waistUnit()==="in"?t("{waist} in waist",{waist:esc(fmtNum(waistShown(num(b.waist))))}):t("{waist} cm waist",{waist:esc(fmtNum(num(b.waist)))})):""}</span>
     <button class="btn small ghost" data-act="delbody" data-id="${esc(b.id)}" aria-label="${t("Delete body entry {date}",{date:esc(fmtDate(b.date))})}">${t("Delete")}</button></li>`).join("");
   return `<section id="progress-body" class="section progress-body" aria-labelledby="body-heading"><h2 id="body-heading" class="section-title">${t("Log a measurement")}</h2>
       <div class="form-row">
@@ -1561,7 +1574,7 @@ function viewBody(){
 }
 
 function viewData(){
-  return `<div class="data-grid" role="region" aria-label="${t("Backup and restore settings")}"><div class="section stack"><span class="panel-icon">${icon("download")}</span><h2 class="section-title">${t("Back up this device")}</h2>${backupStatus()}<p class="muted">${t("Your workouts stay on this device until you export a file. Save a backup before replacing data or clearing your browser.")}</p><p class="muted">${t("{sessions} sessions · {entries} body entries · {workouts} custom workouts",{sessions:S.sessions.length,entries:S.body.length,workouts:S.custom.length})}</p>
+  return `<div class="data-grid" role="region" aria-label="${t("Backup and restore settings")}"><div class="section stack"><span class="panel-icon">${icon("download")}</span><h2 class="section-title">${t("Back up this device")}</h2>${backupStatus()}<p class="muted">${t("{sessions} sessions · {entries} body entries · {workouts} custom workouts",{sessions:S.sessions.length,entries:S.body.length,workouts:S.custom.length})}</p>
     <p class="muted">${t("Export workouts, schedules, schedule progress, session drafts and preferences in one JSON backup.")}</p><button class="btn primary" data-act="export">${t("Export app data (.json)")}</button>
     <textarea id="exportOut" readonly hidden aria-label="${t("Exported JSON")}"></textarea><button class="btn" data-act="copyexport" id="copyBtn" hidden>${t("Copy JSON instead")}</button></div>
     <div class="section stack"><span class="panel-icon">${icon("upload")}</span><h2 class="section-title">${t("Restore a backup")}</h2><p class="muted">${t("Supports Gym Tracker backup versions 1 through 4. Restoring never requires an account or network connection.")}</p><p class="muted">${t("Choose a backup or paste its JSON. The complete file is validated before saving.")}</p><label class="file-label">${t("Choose backup file")}<input type="file" id="importFile" accept="application/json,.json" aria-label="${t("Choose JSON backup")}"></label>
@@ -2428,9 +2441,10 @@ function normalizeDrafts(drafts){
 }
 function migrateLegacy(j){
   const normalizeUnit = u => u == null ? DEFAULT_UNIT : u;
+  const bodyUnit = ["kg","lb"].includes(j.preferences?.bodyUnit) ? j.preferences.bodyUnit : DEFAULT_UNIT;
   return {app:"ppl-tracker",version:4,exportedAt:j.exportedAt || null,
     calendarEvents:j.calendarEvents||[],sessions:(j.sessions || []).map(s=>({id:s.id,...Object.fromEntries(["betweenExercisesRest","supersetTransitionRest","supersetRoundRest"].filter(k=>s[k]!=null).map(k=>[k,s[k]])),dayId:s.dayId || "legacy",dayName:s.dayName || "Workout",type:s.type || "other",date:s.date,notes:s.notes || "",createdAt:s.createdAt ?? 0,exercises:(s.exercises || []).map(e=>({name:e.name,...(e.supersetNext?{supersetNext:true}:{}),...measureFields(e),...(e.exerciseId ? {exerciseId:e.exerciseId} : {}),unit:normalizeUnit(e.unit || s.unit),sets:Array.isArray(e.sets) ? e.sets.map(x=>({...Object.fromEntries(["id","type","completed","completedAt","rir","restSeconds","toFailure","prAttempt"].filter(k=>x[k]!==undefined).map(k=>[k,x[k]])),w:x.w == null ? 0 : Number(x.w),r:Number(x.r)})) : e.sets}))})),
-    body:(j.body || []).map(b=>({id:b.id,date:b.date,weight:b.weight == null ? null : Number(b.weight),waist:b.waist == null ? null : Number(b.waist),unit:normalizeUnit(b.unit),createdAt:b.createdAt ?? 0})),
+    body:(j.body || []).map(b=>({id:b.id,date:b.date,weight:b.weight == null ? null : Number(b.weight),waist:b.waist == null ? null : Number(b.waist),unit:b.unit == null ? bodyUnit : b.unit,createdAt:b.createdAt ?? 0})),
     custom:(j.custom || []).map(c=>({id:c.id,name:c.name,type:c.type || "other",unit:normalizeUnit(c.unit),ex:(c.ex || []).map(e=>({n:e.n,s:e.s,lo:e.lo,hi:e.hi,alt:e.alt || [],...templateFields(e),...(e.exerciseId ? {exerciseId:e.exerciseId} : {})}))})),
     drafts:normalizeDrafts(j.drafts),schedules:j.schedules || [starterSchedule(j.sessions || [])],preferences:{...preferences(),...(j.preferences || {}),activeScheduleId:Object.hasOwn(j.preferences||{},"activeScheduleId")?j.preferences.activeScheduleId:(j.schedules?.[0]?.id || "starter-ppl")}};
 }

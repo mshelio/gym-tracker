@@ -40,7 +40,10 @@ test('Progress defines its terms and rounds estimates consistently',async({page}
  await terms.locator('summary').click();
  await expect(terms).toContainText('Hard sets');
  await expect(terms).toContainText('the total weight you moved, shown in kg');
- await expect(terms).toContainText('Estimated 1RM');
+ // Defined before the first number that uses them; Overview has no estimated 1RM to define.
+ const before=await page.evaluate(()=>!!(document.querySelector('.glossary').compareDocumentPosition(document.querySelector('.analytics-dashboard'))&Node.DOCUMENT_POSITION_FOLLOWING));
+ expect(before).toBe(true);
+ await expect(terms).not.toContainText('Estimated 1RM');
  await expect(page.locator('main')).not.toContainText('·reps');
  // Overview stays short: recent strength lives on Lifts.
  await expect(page.locator('.strength-highlights')).toHaveCount(0);
@@ -48,6 +51,9 @@ test('Progress defines its terms and rounds estimates consistently',async({page}
  const strength=page.locator('.strength-highlights');
  await expect(strength.locator('.lift-change').first()).toBeVisible();
  await expect(page.locator('.glossary')).toHaveCount(1);
+ await expect(page.locator('.glossary')).toContainText('Estimated 1RM');
+ await expect(page.locator('main')).not.toContainText('est. 1RM');
+ await expect(strength).toContainText('Estimated 1RM vs previous');
  // No more than one decimal place in estimates and changes.
  const values=await strength.locator('.lift-change').allInnerTexts();
  for(const v of values)expect(v).not.toMatch(/\d\.\d\d/);

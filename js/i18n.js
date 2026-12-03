@@ -14,6 +14,8 @@ const TABLES={en:{
  "about {n} days":{"one":"about {n} day","other":"about {n} days"},
  "about {n} hours":{"one":"about {n} hour","other":"about {n} hours"},
  "{n} sessions":{"one":"{n} session","other":"{n} sessions"},
+ "{n} custom workouts":{"one":"{n} custom workout","other":"{n} custom workouts"},
+ "{n} body entries":{"one":"{n} body entry","other":"{n} body entries"},
  "{n} sets":{"one":"{n} set","other":"{n} sets"},
  "sets":{"one":"set","other":"sets"},
  "sets logged":{"one":"set logged","other":"sets logged"},

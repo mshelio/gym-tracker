@@ -129,3 +129,36 @@ test('History can be narrowed to one workout',async({page})=>{
  await page.getByRole('combobox',{name:'Show sessions of one workout'}).selectOption('');
  await expect(page.locator('details.hist')).toHaveCount(3);
 });
+
+test('Exercises opens with one line, and a search with no match can add that exercise',async({page})=>{
+ await page.goto('/gym-tracker/');
+ await page.locator('nav.tabs [data-tab=plan]').click();
+ await page.locator('.subnav [data-destination=exercises]').click();
+ await expect(page.locator('.exercise-library-intro')).toHaveText(/^\d+ exercises, grouped by the muscle they train most\.$/);
+ const search=page.getByRole('searchbox',{name:'Search exercises'});
+ await search.fill('Prowler march');
+ const add=page.getByRole('button',{name:'Add “Prowler march” as a new exercise'});
+ await add.click();
+ const sheet=page.getByRole('dialog');
+ await sheet.getByRole('combobox',{name:'Main muscle'}).selectOption('quadriceps');
+ await sheet.getByRole('button',{name:'Done'}).click();
+ const row=page.locator('.exercise-row').filter({hasText:'Prowler march'});
+ await expect(row).toBeVisible();
+ await page.reload();
+ await page.locator('nav.tabs [data-tab=plan]').click();
+ await page.locator('.subnav [data-destination=exercises]').click();
+ await search.fill('');
+ await page.locator('[data-act=filtergroup][data-group=quadriceps]').click();
+ await expect(page.locator('.exercise-row:visible').filter({hasText:'Prowler march'})).toHaveCount(1);
+});
+
+test('a body entry saved without a unit reads in the chosen body-weight unit',async({page})=>{
+ await page.addInitScript(()=>{if(localStorage.getItem('ppl-tracker-v1'))return;localStorage.setItem('gt-welcome-v1','done');
+  localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[],body:[{id:'b1',date:'2026-10-01',weight:80,createdAt:1}],custom:[],drafts:{},schedules:[],preferences:{bodyUnit:'kg',defaultUnit:'kg'}}));});
+ await page.goto('/gym-tracker/');
+ await expect(page.locator('.home-metrics')).toContainText('80 kg');
+ await page.locator('nav.tabs [data-tab=progress]').click();
+ await page.locator('.subnav [data-destination=body]').click();
+ await expect(page.locator('main')).toContainText('80 kg');
+ await expect(page.locator('main')).not.toContainText('80 lb');
+});
