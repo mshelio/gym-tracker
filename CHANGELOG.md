@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+- Logging a set is quicker and clearer. Ticking a set you haven't typed in logs the numbers from last time, which the row already shows in lighter type; a row you have started typing in is never filled for you. Entered numbers now look different from suggestions, the tick box has a stronger outline, and the set options button is a full-size touch target.
+- "Copy last sets" is now "Fill from last time", and is switched off for an exercise with no history.
+- In an open exercise, the set count and target each appear once, and the form video and photo sit behind one line under the sets.
+
 ### Added
 - A first-run welcome for new users: choose a language, pick kilograms or pounds, and choose a starting plan (full body three days a week, upper and lower four days a week, Push / Pull / Legs, or set it up yourself). The plan starts on the day it is set up. Anyone who already has workouts never sees it.
 - A ten-step walkthrough offered at the end of the welcome and replayable from Settings → Help. It covers Today, the schedule, workouts, the exercise list, the progress overview, lifts and records, history, Settings, backups and the first workout.

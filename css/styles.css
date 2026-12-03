@@ -299,6 +299,11 @@ button.tile:hover{border-color:var(--line-strong)}
 .exercise-video small{font-size:12px}
 .exercise-video-link{min-height:40px!important;font-size:13px!important;padding:0 12px!important}
 .exercise-media{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.exercise-media>summary{display:flex;align-items:center;min-height:44px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer}
+.exercise-media>summary::-webkit-details-marker{display:none}
+.exercise-media>summary::after{content:"";width:8px;height:8px;margin-inline-start:auto;margin-inline-end:6px;border-inline-end:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s}
+.exercise-media[open]>summary{color:var(--ink)}
+.exercise-media[open]>summary::after{transform:rotate(-135deg)}
 .exercise-photo-row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
 .exercise-photo-row:last-child{border-bottom:0}
 .exercise-photo-row>div{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
@@ -312,7 +317,7 @@ button.tile:hover{border-color:var(--line-strong)}
 .session-bar{position:sticky;top:0;z-index:12;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:10px;margin:0 -16px;padding:calc(12px + var(--safe-t)) 16px 12px;background:color-mix(in srgb,var(--bg) 96%,transparent);border-bottom:1px solid var(--line);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .session-title{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:0;min-height:0;min-width:0}
 .session-title h1{font:700 condensed 13px var(--display)!important;color:var(--accent-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.session-clock{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0;border:0;background:none;color:var(--ink)}
+.session-clock{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;color:var(--ink)}
 .session-clock strong{font:700 condensed 30px/1 var(--display);font-variant-numeric:tabular-nums}
 .clock-dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
 .session-clock.state-running .clock-dot{background:var(--accent-line);animation:pulse 1.6s ease-in-out infinite}
@@ -340,6 +345,8 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .set-count{font:700 condensed 17px var(--display);color:var(--muted);font-variant-numeric:tabular-nums}
 .focused-exercise[open]>.focused-exercise-summary{border-bottom:1px solid var(--line)}
 .focused-exercise[open]>.focused-exercise-summary .focused-exercise-summary-title{font-family:var(--display);font-stretch:condensed;font-weight:800;font-size:26px;line-height:1}
+/* The open card states its set count and target once each; the summary line stays for screen readers. */
+.focused-exercise[open]>.focused-exercise-summary .focused-exercise-summary-title small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .focused-exercise-body{padding:12px 14px 16px;display:flex;flex-direction:column;gap:12px}
 .exercise-head{display:flex;align-items:center;gap:10px}
 .exercise-head .target{flex:1;font-size:14px;color:var(--muted)}
@@ -348,6 +355,7 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .workout-previous{font-size:14px;padding:10px 12px;border-radius:12px;background:var(--sunk);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
 .workout-previous .eyebrow{font-size:12px}
 .workout-previous small{color:var(--muted)}
+.workout-previous__tip{flex-basis:100%;font-size:12px}
 .suggestion{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line-strong);font-size:14px}
 .suggestion>svg{color:var(--muted);width:20px;height:20px}
 .suggestion>span{flex:1;display:flex;flex-direction:column;min-width:0}
@@ -355,19 +363,22 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .suggestion.kind-increase{border-color:var(--accent-line)}
 .suggestion.kind-increase>svg{color:var(--accent-text)}
 .suggestion.kind-disabled,.suggestion.kind-unavailable{border-style:dashed}
-.colhead{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) 52px 36px;gap:8px;font:700 condensed 12px var(--display);color:var(--muted);text-align:center}
+.colhead{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) 52px 44px;gap:8px;font:700 condensed 12px var(--display);color:var(--muted);text-align:center}
 .colhead span:first-child{text-align:start}
 .sets{display:flex;flex-direction:column;gap:8px}
-.setrow{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) 52px 36px;gap:8px;align-items:center;border-radius:16px}
+.setrow{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) 52px 44px;gap:8px;align-items:center;border-radius:16px}
 .setrow__label{display:flex;flex-direction:column;align-items:flex-start;font:700 condensed 20px/1 var(--display);color:var(--muted)}
 .set-badge{font:700 condensed 11px var(--display);color:var(--push-text);margin-top:2px}
 .setrow input{height:54px;width:100%;text-align:center;font:700 condensed 26px var(--display);font-variant-numeric:tabular-nums;padding:0 4px;border-radius:14px;background:var(--field)}
+/* What last time suggests is quieter than what has been entered, so an empty row never reads as a logged one. */
+.setrow input::placeholder{font:500 18px var(--body);font-stretch:normal;color:var(--muted);opacity:1}
+.setrow input:not(:placeholder-shown){border-color:var(--muted)}
 .setrow input:focus{border:2px solid var(--accent-line)}
-.set-complete{width:52px;height:54px;border-radius:14px;border:2px solid var(--line-strong);background:transparent;color:var(--muted);display:grid;place-items:center;padding:0}
+.set-complete{width:52px;height:54px;border-radius:14px;border:2px solid var(--muted);background:transparent;color:var(--muted);display:grid;place-items:center;padding:0}
 .set-complete svg{stroke-width:2.6}
 .set-complete[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .set-complete[aria-pressed=true] svg{stroke-width:3.2}
-.set-more{width:36px;height:54px;border:0;border-radius:10px;background:transparent;color:var(--muted);display:grid;place-items:center;padding:0}
+.set-more{width:44px;height:54px;border:0;border-radius:10px;background:transparent;color:var(--muted);display:grid;place-items:center;padding:0}
 .set-more svg{width:18px;height:18px}
 .set-more:hover{background:var(--surface-2);color:var(--ink)}
 .setrow.is-complete{background:var(--accent-soft);margin:-3px -6px;padding:3px 6px}
@@ -856,9 +867,8 @@ progress::-webkit-progress-bar,progress::-webkit-progress-value,progress::-moz-p
  .page-intro h1{font-size:42px}
  .session-clock strong{font-size:26px}
  .finish-btn{padding:0 12px!important;font-size:16px!important}
- .colhead,.setrow{grid-template-columns:26px minmax(0,1fr) minmax(0,1fr) 48px 30px;gap:6px}
+ .colhead,.setrow{grid-template-columns:26px minmax(0,1fr) minmax(0,1fr) 48px 44px;gap:6px}
  .set-complete{width:48px}
- .set-more{width:30px}
  .setrow input{font-size:22px}
  .hero-stats{gap:16px}
  .home-metrics{gap:8px}

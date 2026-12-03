@@ -243,8 +243,36 @@ test('copying previous sets requires explicit action',async ({page})=>{
  await library(page);
  await startTemplate(page,'Pull A');
  await expect(page.getByRole('textbox',{name:/Barbell row set 1 weight/})).toHaveValue('');
- await page.getByRole('button',{name:'Copy last sets'}).first().click();
+ await page.getByRole('button',{name:'Fill from last time'}).first().click();
  await expect(page.getByRole('textbox',{name:/Barbell row set 1 weight/})).toHaveValue('100');
+});
+test('ticking an untouched set logs last time\'s numbers, and only when there are some',async({page})=>{
+ await page.goto('/gym-tracker/');
+ await library(page);
+ await startTemplate(page,'Pull A');
+ // No history yet: nothing to accept, so the tick asks for reps and the fill button is off.
+ await expect(page.getByRole('button',{name:'Fill from last time'}).first()).toBeDisabled();
+ await page.getByRole('button',{name:'Barbell row set 1 mark complete',exact:true}).click();
+ await expect(page.locator('#toast')).toHaveText('Enter reps before completing a set.');
+ await openSetOptions(page,'Barbell row',1);
+ await page.getByRole('dialog').getByRole('button',{name:'Warm-up',exact:true}).click();
+ await closeSheet(page);
+ await logSet(page,'Barbell row',1,{w:100,r:8});
+ await saveSession(page);
+ await page.locator('nav.tabs [data-tab=home]').click();
+ await library(page);
+ await startTemplate(page,'Pull A');
+ const weight=page.getByRole('textbox',{name:/Barbell row set 1 weight/}),reps=page.getByRole('spinbutton',{name:'Barbell row set 1 reps',exact:true});
+ await expect(weight).toHaveValue('');await expect(weight).toHaveAttribute('placeholder','100');
+ await page.getByRole('button',{name:'Barbell row set 1 mark complete',exact:true}).click();
+ await expect(weight).toHaveValue('100');await expect(reps).toHaveValue('8');
+ await expect(page.getByRole('button',{name:'Barbell row set 1 mark incomplete',exact:true})).toHaveAttribute('aria-pressed','true');
+ // Last time's warm-up stays a warm-up.
+ await expect(page.getByRole('group',{name:'Barbell row set 1',exact:true}).locator('.set-badge')).toHaveText('W');
+ // A row someone has started typing in is never filled for them.
+ await page.getByRole('textbox',{name:/Barbell row set 2 weight/}).fill('90');
+ await page.getByRole('button',{name:'Barbell row set 2 mark complete',exact:true}).click();
+ await expect(page.locator('#toast')).toHaveText('Enter reps before completing a set.');
 });
 
 const readSnapshot=page=>page.evaluate(()=>new Promise((ok,no)=>{const q=indexedDB.open('gym-tracker',1);q.onerror=()=>no(q.error);q.onsuccess=()=>{const db=q.result,r=db.transaction('snapshots','readonly').objectStore('snapshots').get('primary');r.onsuccess=()=>{db.close();ok(r.result)};r.onerror=()=>no(r.error);};}));
@@ -329,7 +357,7 @@ test('copy last sets keeps ticked sets and warm-up types',async({page})=>{
  await saveSession(page);
  await startTemplate(page,'Pull A');
  await logSet(page,'Barbell row',2,{w:85,r:6});
- await page.getByRole('button',{name:'Copy last sets'}).first().click();
+ await page.getByRole('button',{name:'Fill from last time'}).first().click();
  await expect(page.locator('#toast')).toHaveText('Copied 2 sets from last time');
  await expect(setWeight(page,1)).toHaveValue('40');await expect(setReps(page,1)).toHaveValue('10');
  await expect(page.getByRole('group',{name:'Barbell row set 1',exact:true}).locator('.set-badge')).toHaveText('W');
@@ -337,7 +365,7 @@ test('copy last sets keeps ticked sets and warm-up types',async({page})=>{
  await expect(page.getByRole('button',{name:'Barbell row set 2 mark incomplete',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(setWeight(page,3)).toHaveValue('80');await expect(setReps(page,3)).toHaveValue('7');
  await expect(page.getByRole('button',{name:'Barbell row set 3 mark complete',exact:true})).toHaveAttribute('aria-pressed','false');
- await page.getByRole('button',{name:'Copy last sets'}).first().click();
+ await page.getByRole('button',{name:'Fill from last time'}).first().click();
  await expect(page.locator('#toast')).toHaveText('No empty sets to fill');
 });
 

@@ -15,6 +15,9 @@ test('exercise photos follow substitutions and remain available offline',async({
  await page.getByRole('dialog').getByLabel('Exercise or alternative').selectOption({label:'Neutral-grip pulldown'});
  await closeSheet(page);
  await expect(first.locator('.exercise-thumbnail')).toHaveAttribute('src',/V-Bar_Pulldown/);
+ // The video link and photo sit behind one line, so they don't crowd the sets mid-workout.
+ await expect(first.locator('.exercise-video-link')).toBeHidden();
+ await first.locator('.exercise-media>summary').click();
  const video=first.locator('.exercise-video-link');
  await expect(video).toHaveAttribute('href',/search_query=Neutral-grip%20pulldown/);
  await expect(video).toHaveAttribute('target','_blank');
