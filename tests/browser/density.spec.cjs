@@ -37,11 +37,30 @@ test('History rows show one unit and name hard sets only when they differ',async
  const meta=page.locator('details.hist .meta');
  await expect(meta).toHaveCount(2);
  const [mixed,plain]=await meta.allInnerTexts();
- expect(mixed).toContain('2 sets, 1 hard set');
- expect(plain).toContain('1 set');
+ expect(mixed).toMatch(/\b2 sets, 1 hard set\b(?!s)/);
+ expect(plain).toMatch(/\b1 set\b(?!s)/);
  expect(plain).not.toContain('hard');
  // Both volumes are in the same unit, whatever unit each session was logged in.
  const unit=text=>text.trim().split(/\s+/).pop();
  expect(unit(mixed)).toBe(unit(plain));
  expect(plain).toContain(unit(plain)==='lb'?'800':'363');
+});
+
+test('History can be narrowed to one workout',async({page})=>{
+ await page.addInitScript(()=>{if(!localStorage.getItem('ppl-tracker-v1'))localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[
+  {id:'f1',date:'2026-10-03',dayId:'pullA',dayName:'Pull A',type:'pull',createdAt:3,notes:'',exercises:[{name:'Lat pulldown',unit:'kg',sets:[{w:50,r:10,type:'working',completed:true}]}]},
+  {id:'f2',date:'2026-10-02',dayId:'pushA',dayName:'Push A',type:'push',createdAt:2,notes:'',exercises:[{name:'Barbell bench press',unit:'kg',sets:[{w:60,r:8,type:'working',completed:true}]}]},
+  {id:'f3',date:'2026-09-20',dayId:'pullA',dayName:'Pull A',type:'pull',createdAt:1,notes:'',exercises:[{name:'Lat pulldown',unit:'kg',sets:[{w:45,r:10,type:'working',completed:true}]}]}
+ ],body:[],custom:[],schedules:[],drafts:{},preferences:{}}));});
+ await page.goto('/gym-tracker/');
+ await page.locator('nav.tabs [data-tab=progress]').click();
+ await page.locator('.subnav [data-destination=history]').click();
+ await expect(page.locator('details.hist')).toHaveCount(3);
+ await page.getByRole('combobox',{name:'Show sessions of one workout'}).selectOption({label:'Pull A'});
+ await expect(page.locator('details.hist')).toHaveCount(2);
+ await expect(page.locator('details.hist')).not.toContainText(['Push A']);
+ // Month headings count only what is shown.
+ await expect(page.locator('.hist-month').first()).toContainText('1 session');
+ await page.getByRole('combobox',{name:'Show sessions of one workout'}).selectOption('');
+ await expect(page.locator('details.hist')).toHaveCount(3);
 });

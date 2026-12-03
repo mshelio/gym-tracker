@@ -28,3 +28,17 @@ test('the session meter loads one plate per exercise and the finish shows the lo
  await page.getByRole('button',{name:'Minimize workout',exact:true}).click();
  await expect(page.locator('.today-workout .hero-plate')).toHaveCount(1);
 });
+
+test('a finish with a new record shows the record before the totals',async({page})=>{
+ await page.addInitScript(()=>{if(!localStorage.getItem('ppl-tracker-v1'))localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[{id:'old',date:'2026-10-01',dayId:'pullA',dayName:'Pull A',type:'pull',createdAt:1,notes:'',exercises:[{name:'Barbell row',unit:'lb',sets:[{w:100,r:8,type:'working',completed:true}]}]}],body:[],custom:[],schedules:[],drafts:{},preferences:{}}));});
+ await page.goto('/gym-tracker/');
+ await library(page);
+ await startTemplate(page,'Pull A');
+ await logSet(page,'Barbell row',1,{w:110,r:8});
+ await page.getByRole('button',{name:'Finish workout',exact:true}).click();
+ await page.getByRole('button',{name:'Save session',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Workout complete',exact:true})).toBeVisible();
+ const order=await page.locator('.session-summary').evaluate(el=>{const pr=el.querySelector('.pr-list'),stats=el.querySelector('.summary-stats');return pr&&stats?pr.compareDocumentPosition(stats)&Node.DOCUMENT_POSITION_FOLLOWING:0;});
+ expect(order).toBeTruthy();
+ await expect(page.locator('.summary-burst .summary-barbell')).toHaveCount(1);
+});

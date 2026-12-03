@@ -32,7 +32,7 @@ let templateId=null, sessionReview=null, savedSummary=null, savedSummaryMeta=nul
 let homeWeekOffset=0;
 // Bottom sheets: {kind:"swap"|"weight"|"session"|"exercise"|"set", g, i, j}.
 let sheet=null, sheetReturn=null;
-let historyMode="list", calendarSelected=null;
+let historyMode="list", calendarSelected=null, historyWorkout="";
 const openDisclosures=new Set();
 const exUnit = (e, session) => e.unit || (session && session.unit) || DEFAULT_UNIT;
 let PROGRAM = [], BASE_DAY = {}, ORDER = [], DEFAULT_UNIT = "lb", PROGRAM_NOTES = [];
@@ -581,7 +581,7 @@ function viewLibrary(){
  if(S.editing)return viewEditor();
  if(templateId&&getDay(templateId)){
   const day=getDay(templateId);
-  return `<button class="btn small ghost back-btn" data-act="closetemplate">${icon('back')} ${t("Workouts")}</button><section class="section template-detail type-${esc(day.type)}"><div class="hero-row"><p class="eyebrow">${t("Workout template")}</p>${typeTag(day.type)}</div><h2 class="display-title">${esc(day.name)}</h2><p class="muted">${t("{exercises} exercises, {sets} sets. Starting a session keeps this template unchanged.",{exercises:day.ex.length,sets:day.ex.reduce((n,e)=>n+e.s,0)})}</p><ol class="template-exercises">${day.ex.map(e=>`<li class="exercise-photo-row">${exerciseThumbnail(e.n)}<div><strong>${esc(e.n)}</strong><span class="muted">${t("{n} sets of {lo}–{hi} reps",{n:e.s,lo:e.lo,hi:e.hi})}</span>${exercisePhotoDetail(e.n)}</div></li>`).join("")}</ol><div class="row-actions two"><button class="btn primary" data-act="starttemplate" data-id="${esc(day.id)}">${t("Start this workout")}</button><button class="btn" data-act="${BASE_DAY[day.id]?'copytemplate':'editday'}" data-id="${esc(day.id)}">${BASE_DAY[day.id]?t("Customize a copy"):t("Edit template")}</button></div></section>`;
+  return `<button class="btn small ghost back-btn" data-act="closetemplate">${icon('back')} ${t("Workouts")}</button><section class="section template-detail type-${esc(day.type)}"><div class="hero-row"><p class="eyebrow">${t("Workout template")}</p>${typeTag(day.type)}</div><h2 class="display-title">${esc(day.name)}</h2><p class="muted">${t("{exercises} exercises, {sets} sets. Starting a session keeps this template unchanged.",{exercises:day.ex.length,sets:day.ex.reduce((n,e)=>n+e.s,0)})}</p><ol class="template-exercises">${day.ex.map(e=>`<li class="exercise-photo-row">${exerciseThumbnail(e.n)}<div><strong>${esc(e.n)}</strong><span class="muted">${t("{n} sets of {lo}–{hi} reps",{n:e.s,lo:e.lo,hi:e.hi})}</span>${exercisePhotoDetail(e.n,false,false)}</div></li>`).join("")}</ol><div class="row-actions two"><button class="btn primary" data-act="starttemplate" data-id="${esc(day.id)}">${t("Start this workout")}</button><button class="btn" data-act="${BASE_DAY[day.id]?'copytemplate':'editday'}" data-id="${esc(day.id)}">${BASE_DAY[day.id]?t("Customize a copy"):t("Edit template")}</button></div></section>`;
  }
  // The workouts the active schedule uses come first, so the ones in play are not lost among the rest.
  const inPlan=new Set((activeSchedule()?.days||[]).filter(id=>typeof id==="string"&&getDay(id))),all=allDays(),mine=all.filter(d=>inPlan.has(d.id)),rest=all.filter(d=>!inPlan.has(d.id));
@@ -603,7 +603,7 @@ function viewExercises(){
   const edit=`<button type="button" class="link-btn" data-act="opensheet" data-sheet="muscles" data-name="${esc(e.name)}">${muscles.length?t("Edit muscles"):t("Link muscles")}</button>${e.edited?`<span class="exercise-edited">${t("Edited by you")}</span>`:''}`;
   // One line per exercise; the detail opens on tap so the list can be scanned.
   const brief=[e.primaryMuscle?muscleName(e.primaryMuscle):"",e.equipment&&e.equipment!=="other"?e.equipment:""].filter(Boolean).join(", ");
-  return `<li class="exercise-row" data-exercise-search-item="${esc(search)}"><details><summary>${exerciseThumbnail(e.name)}<span class="exercise-row__name"><strong>${esc(e.name)}</strong>${brief?`<small>${esc(brief)}</small>`:""}</span></summary><div class="exercise-row__body"><span class="exercise-targets">${targets}<span class="exercise-equipment">${t("Equipment: {equipment}",{equipment:esc(capitalize(e.equipment||'other'))})}</span></span><span class="exercise-edit">${edit}</span>${exercisePhotoDetail(e.name)}</div></details></li>`;
+  return `<li class="exercise-row" data-exercise-search-item="${esc(search)}"><details><summary>${exerciseThumbnail(e.name)}<span class="exercise-row__name"><strong>${esc(e.name)}</strong>${brief?`<small>${esc(brief)}</small>`:""}</span></summary><div class="exercise-row__body"><span class="exercise-targets">${targets}<span class="exercise-equipment">${t("Equipment: {equipment}",{equipment:esc(capitalize(e.equipment||'other'))})}</span></span><span class="exercise-edit">${edit}</span>${exercisePhotoDetail(e.name,false,false)}</div></details></li>`;
  };
  // Grouped by primary muscle, in head-to-toe order. The buttons filter the list in place.
  const ORDER=["chest","back","shoulders","biceps","triceps","forearms","core","glutes","quadriceps","hamstrings","adductors","calves"];
@@ -615,7 +615,7 @@ function viewExercises(){
  const chip=(m,label,count)=>`<button type="button" class="chip-btn" data-act="filtergroup" data-group="${esc(m)}" aria-pressed="${exerciseGroup===m}">${esc(label)} <span>${count}</span></button>`;
  const nav=`<div class="exercise-group-nav" role="group" aria-label="${t("Show one muscle")}">${chip("",t("All"),entries.length)}${filled.map(([m,list])=>chip(m,groupName(m),list.length)).join('')}</div>`;
  const sections=filled.map(([m,list])=>`<section class="exercise-group" data-exercise-group="${esc(m)}" aria-labelledby="exercise-group-title-${esc(m)}"><h3 id="exercise-group-title-${esc(m)}">${esc(groupName(m))} <span class="muted">${list.length}</span></h3><ul>${list.map(row).join('')}</ul></section>`).join('');
- return `${exerciseSearchBox()}<p class="muted exercise-library-intro">${t("Browse {n} exercises, grouped by the muscle they train most. Search by exercise, muscle group, or equipment, and edit any exercise's muscles.",{n:entries.length})}</p><details class="section exercise-library" open><summary>${t("Exercise encyclopedia, {count}",{count:entries.length})}</summary>${nav}${sections}</details>`;
+ return `${exerciseSearchBox()}<p class="muted exercise-library-intro">${t("Browse {n} exercises, grouped by the muscle they train most. Search by exercise, muscle group, or equipment, and edit any exercise's muscles.",{n:entries.length})} ${t("Video links search YouTube in a new tab and need an internet connection.")}</p><details class="section exercise-library" open><summary>${t("Exercise encyclopedia, {count}",{count:entries.length})}</summary>${nav}${sections}</details>`;
 }function viewPlan(){
  if(S.scheduleEditing)return viewScheduleEditor();
  if(S.manageSchedules)return viewScheduleManager();
@@ -666,9 +666,9 @@ const recordLabel=label=>label==="heaviest"?t("heaviest"):label==="est. 1RM"?t("
 function viewSessionSummary(){
  if(!savedSummary)return viewHome();
  const meta=savedSummaryMeta||{},sets=savedSummary.exercises.reduce((n,e)=>n+e.sets.length,0);
- return `<section class="session-summary" aria-labelledby="summary-heading">${barbell("summary-barbell")}<p class="eyebrow">${t("{name}, {date}, saved",{name:esc(savedSummary.dayName),date:esc(fmtDate(savedSummary.date))})}</p><h1 id="summary-heading" class="display-title">${t("Workout complete")}</h1>
- <div class="summary-stats">${meta.elapsed?`<div><b>${timerLabel(meta.elapsed)}</b><small>${t("duration")}</small></div>`:''}<div><b>${sets}</b><small>${t("sets")}</small></div><div><b>${savedSummary.exercises.length}</b><small>${t("exercises")}</small></div></div>
+ return `<section class="session-summary" aria-labelledby="summary-heading"><span class="summary-burst">${barbell("summary-barbell")}</span><p class="eyebrow">${t("{name}, {date}, saved",{name:esc(savedSummary.dayName),date:esc(fmtDate(savedSummary.date))})}</p><h1 id="summary-heading" class="display-title">${t("Workout complete")}</h1>
  ${meta.records?.length?`<section class="section pr-list" aria-label="${t("New personal records")}"><p><span class="tag tag-pr">${t("{n} PRs",{n:meta.records.length})}</span> ${t("New personal records")}</p>${meta.records.map(r=>`<div class="pr-row"><span>${esc(r.name)}</span><span><b>${r.value} ${esc(r.unit)}</b> <small class="muted">${r.previous!=null?t("{label}, was {previous}",{label:esc(recordLabel(r.label)),previous:r.previous}):esc(recordLabel(r.label))}</small></span></div>`).join('')}</section>`:''}
+ <div class="summary-stats">${meta.elapsed?`<div><b>${timerLabel(meta.elapsed)}</b><small>${t("duration")}</small></div>`:''}<div><b>${sets}</b><small>${t("sets")}</small></div><div><b>${savedSummary.exercises.length}</b><small>${t("exercises")}</small></div></div>
  ${sessionOverview(savedSummary)}${meta.next?`<p class="muted next-up">${icon('calendar')} ${t("Up next in {schedule}: <b>{label}</b>",{schedule:esc(meta.next.schedule),label:esc(meta.next.label)})}</p>`:''}
  <div class="bottom-actions two"><button class="btn" data-destination="history">${t("View history")}</button><button class="btn primary" data-destination="home">${t("Back to Today")}</button></div></section>`;
 }
@@ -1227,17 +1227,21 @@ function viewHistory(){
   const toolbar=`<div class="history-toolbar"><h2 id="history-heading" class="section-title">${t("Workout history")}</h2><div class="seg" role="group" aria-label="${t("History view")}"><button type="button" data-act="historymode" data-mode="list" aria-pressed="${historyMode!=="calendar"}">${t("List")}</button><button type="button" data-act="historymode" data-mode="calendar" aria-pressed="${historyMode==="calendar"}">${t("Calendar")}</button></div></div>`;
   if(historyMode==="calendar")return toolbar+viewCalendar();
   if (!S.sessions.length) return toolbar+`<div class="empty">${t("No sessions yet. Log your first workout and it will show up here.")}</div>`;
-  const monthOf=s=>String(s.date||"").slice(0,7),perMonth={};for(const s of S.sessions)perMonth[monthOf(s)]=(perMonth[monthOf(s)]||0)+1;
+  const workouts=[...new Map(S.sessions.map(s=>[s.dayId,s.dayName||getDay(s.dayId)?.name||s.dayId])).entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
+  if(historyWorkout&&!workouts.some(([id])=>id===historyWorkout))historyWorkout="";
+  const shown=historyWorkout?S.sessions.filter(s=>s.dayId===historyWorkout):S.sessions;
+  const picker=workouts.length>1?`<label class="history-filter field-label">${t("Workout")}<select data-history-workout aria-label="${t("Show sessions of one workout")}"><option value="">${t("All workouts")}</option>${workouts.map(([id,name])=>`<option value="${esc(id)}" ${id===historyWorkout?"selected":""}>${esc(name)}</option>`).join("")}</select></label>`:"";
+  const monthOf=s=>String(s.date||"").slice(0,7),perMonth={};for(const s of shown)perMonth[monthOf(s)]=(perMonth[monthOf(s)]||0)+1;
   const monthHead=key=>{const [y,m]=key.split("-").map(Number),label=y&&m?new Date(y,m-1,1).toLocaleDateString(intlLocale(),{month:"long",year:"numeric"}):key;return `<h3 class="hist-month">${esc(label)} <span class="muted">${t("{n} sessions",{n:perMonth[key]})}</span></h3>`;};
   let lastMonth=null;
-  return toolbar+`<div class="history-list" aria-labelledby="history-heading">` + S.sessions.map(s => {
+  return toolbar+picker+`<div class="history-list" aria-labelledby="history-heading">` + shown.map(s => {
     const head=monthOf(s)!==lastMonth?monthHead(lastMonth=monthOf(s)):"";
     const gd = getDay(s.dayId); const day = { name: s.dayName || (gd && gd.name) || t("Workout"), type: (gd && gd.type) || s.type || "other" };
     const sets = (s.exercises||[]).reduce((a,e)=>a+(e.sets||[]).length,0);
     // Every row shows volume in the default unit, so sessions can be compared down the list.
     const vu = S.defaultUnit||DEFAULT_UNIT;
-    const hard = hardSetCount([s]), counts = [t("{count} sets",{count:sets})];
-    if(hard!==sets)counts.push(t("{count} hard sets",{count:hard}));
+    const hard = hardSetCount([s]), counts = [t("{n} sets",{n:sets})];
+    if(hard!==sets)counts.push(t("{n} hard sets",{n:hard}));
     const vol = Math.round((s.exercises||[]).reduce((a,e)=>a+(e.sets||[]).reduce((b,x)=>b+(conv(x.w||0, exUnit(e,s), vu)||0)*(num(x.r)||0),0),0));
     const rows = (s.exercises||[]).map(e => `<tr><td>${esc(e.name)}</td><td>${(e.sets||[]).map(x=>`${esc(x.w ?? 0)}×${esc(x.r)}${x.type&&x.type!=="working"?" ["+esc(x.type)+"]":""}${x.toFailure?" · "+t("failure"):""}${x.restSeconds!=null?" · "+t("{seconds}s rest",{seconds:x.restSeconds}):""}`).join(", ")} ${exUnit(e,s)}</td></tr>`).join("");
     const armed = S.armedDelete === s.id;
@@ -1837,6 +1841,7 @@ $("#app").addEventListener("focusout", e => {
 });
 
 $("#app").addEventListener("change", async e => {
+  if(e.target.matches?.("[data-history-workout]")){historyWorkout=e.target.value;render();return;}
   if(e.target.id==="importMode"){const b=$('[data-act="import"]');if(b&&b.dataset.armed){delete b.dataset.armed;b.textContent=t("Review and import backup");const r=$("#importResult");if(r)r.hidden=true;}return;}
   if(e.target.dataset.act==="reviewinclude"&&sessionReview){
    // Rebuild the review with or without the unticked sets, keeping the date and notes typed so far.

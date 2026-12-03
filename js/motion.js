@@ -101,8 +101,10 @@ function enterView(from,to){
 
 /* ---------- peak and end: the finished workout ---------- */
 function celebrateSummary(view){
- const mark=view.querySelector('.summary-mark');
+ const mark=view.querySelector('.summary-mark'),bar=view.querySelector('.summary-burst');
  buzz([14,50,22]);
+ // The plates slide onto the bar (CSS); chips fly once the last pair is on.
+ if(bar)burst(bar,18,950,1);
  if(mark){
   // Anticipation, then exaggeration: the mark winds back before it springs up past its size and settles.
   play(mark,[
@@ -115,7 +117,7 @@ function celebrateSummary(view){
   draw(mark.querySelector('path'),T.move,T.peak*.42);
   burst(mark,18,T.peak*.4,1);
  }
- const items=blocks(view).filter(el=>el!==mark);
+ const items=blocks(view).filter(el=>el!==mark&&el!==bar);
  items.forEach((el,i)=>play(el,[{opacity:0,translate:'0 22px'},{opacity:1,translate:'0 0'}],
   {duration:T.land,delay:260+Math.min(i,STAGGER_MAX)*70,easing:EASE.out,fill:'backwards'}));
  for(const number of view.querySelectorAll('.summary-stats b'))countUp(number,T.peak,360);

@@ -8,6 +8,9 @@
 - Accessibility: trend charts are drawn at phone width, so their axis labels are a full 12px on a phone, and the latest value is written next to the last point. Empty days in the Consistency grid have a visible outline. The Progress summary marks good news with a tick and things to watch with a triangle, in status colours rather than the workout colours. Paddings that were set per side now mirror in Arabic.
 
 ### Changed
+- A finished workout leads with any new personal records, above the totals, and the loaded barbell throws its confetti again.
+- History can be narrowed to one workout, and its rows read "1 set" rather than "1 sets".
+- The exercise library and workout details say once, at the top, that video links open YouTube in a new tab, instead of under every exercise.
 - On a rest day Today always shows the recovery figure: the muscles still recovering and how long they have left, or "Everything is recovered." The recovering key appears only when something is recovering.
 - Settings and data are plainer and safer. The save status reads "Saved on this device". Replacing all data with a backup is confirmed in the page, with a count of what will be lost, instead of a browser dialog. Deleting a body entry takes one press and offers **Undo**. The Settings button is a gear, the Filters button has a filter icon, and rest times read "1 min 30 s" so they fit the dropdown.
 - Empty screens say what to do next. With nothing logged, Progress shows one message and a **Go to Today** button in place of four empty cards and the filters. An empty Plan explains what a schedule is for and offers **Set up a schedule** and **Browse workouts**. On an empty Today the recommended start is a labelled **Start with Full body** button.

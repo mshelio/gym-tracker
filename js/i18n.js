@@ -14,6 +14,8 @@ const TABLES={en:{
  "about {n} days":{"one":"about {n} day","other":"about {n} days"},
  "about {n} hours":{"one":"about {n} hour","other":"about {n} hours"},
  "{n} sessions":{"one":"{n} session","other":"{n} sessions"},
+ "{n} sets":{"one":"{n} set","other":"{n} sets"},
+ "{n} hard sets":{"one":"{n} hard set","other":"{n} hard sets"},
  "{n} empty sets":{"one":"{n} empty set","other":"{n} empty sets"},
  "{n} unticked sets":{"one":"{n} unticked set","other":"{n} unticked sets"},
  "{n} sets have reps but aren't ticked.":{"one":"{n} set has reps but isn't ticked.","other":"{n} sets have reps but aren't ticked."},

@@ -1197,7 +1197,9 @@ html[data-input=pointer] .pk-option:focus-visible{box-shadow:none}
 .session-barbell b{position:relative;width:6px;height:12px;border-radius:2px;background:var(--muted)}
 .session-barbell b.is-on{background:var(--accent-line)}
 
-.summary-barbell{display:block;width:min(100%,340px);height:auto;overflow:visible}
+.summary-burst{position:relative;display:block;width:min(100%,340px)}
+.summary-barbell{display:block;width:100%;height:auto;overflow:visible}
+.history-filter{margin:4px 0 8px}
 .summary-barbell .bb-bar{fill:var(--muted)}
 .summary-barbell .bb-sleeve{fill:var(--line-strong)}
 .summary-barbell .bb-stop{fill:var(--muted)}
