@@ -514,7 +514,8 @@ const listWords=items=>items.length<2?items.join(""):t("{list} and {last}",{list
 // ones this workout trains (outlined). It is shown once there is a workout to preview or recent
 // training to recover from, never on first run.
 const hoursLabel=h=>h>=36?t("about {n} days",{n:Math.round(h/24)}):h>1?t("about {n} hours",{n:h}):t("under an hour");
-function todayMuscles(day){
+// On a rest day the figure always shows, even with nothing left to recover.
+function todayMuscles(day,restDay=false){
  const recovery=muscleRecovery(S.sessions);
  const planned=new Set(),plannedGroups=new Set();
  for(const e of day?.ex||[]){
@@ -523,7 +524,7 @@ function todayMuscles(day){
   for(const head of meta.focus.length?meta.focus:MUSCLE_HEADS[meta.primaryMuscle]||[])planned.add(head);
  }
  const recovering=Object.entries(recovery.muscles).sort((a,b)=>b[1].hoursLeft-a[1].hoursLeft);
- if(!planned.size&&!recovering.length)return "";
+ if(!planned.size&&!recovering.length&&!restDay)return "";
  const plan=planned.size?t("{name} trains your {muscles}.",{name:esc(day.name),muscles:listWords([...plannedGroups].map(muscleWord))}):"";
  const rest=recovering.length?(recovering.length>3?t("Still recovering: {list}, plus {n} more.",{list:listWords(recovering.slice(0,3).map(([muscle,r])=>`${muscleWord(muscle)} (${hoursLabel(r.hoursLeft)})`)),n:recovering.length-3}):t("Still recovering: {list}.",{list:listWords(recovering.slice(0,3).map(([muscle,r])=>`${muscleWord(muscle)} (${hoursLabel(r.hoursLeft)})`))})):t("Everything is recovered.");
  // Worth a warning only while a muscle is less than about two thirds recovered.
@@ -533,7 +534,7 @@ function todayMuscles(day){
   const r=recovery.heads[head];
   return r?{kind:"recovering",level:r.level,target:planned.has(head)}:{kind:"inactive",target:planned.has(head)};
  },{prefix:"today",label:`${plan} ${rest}`.trim()});
- return `<section class="today-muscles" aria-label="${t("Muscle recovery")}">${figure}<div class="today-muscles__text"><h2>${planned.size?t("What today trains"):t("Recovery")}</h2>${plan?`<p>${plan}</p>`:""}${warn?`<p class="today-muscles__warn">${warn}</p>`:""}<p class="muted">${rest}</p><ul class="today-muscles__key" aria-hidden="true">${planned.size?`<li class="is-today">${t("Today")}</li>`:""}<li class="is-recovering">${t("Recovering, fades as it recovers")}</li></ul><button class="link-btn" data-destination="progress">${t("See muscle balance")}</button></div></section>`;
+ return `<section class="today-muscles" aria-label="${t("Muscle recovery")}">${figure}<div class="today-muscles__text"><h2>${planned.size?t("What today trains"):t("Recovery")}</h2>${plan?`<p>${plan}</p>`:""}${warn?`<p class="today-muscles__warn">${warn}</p>`:""}<p class="muted">${rest}</p><ul class="today-muscles__key" aria-hidden="true">${planned.size?`<li class="is-today">${t("Today")}</li>`:""}${recovering.length?`<li class="is-recovering">${t("Recovering, fades as it recovers")}</li>`:""}</ul><button class="link-btn" data-destination="progress">${t("See muscle balance")}</button></div></section>`;
 }
 // Copyright and contact at the end of every screen except the live workout.
 function siteFooter(){
@@ -555,7 +556,7 @@ function viewHome(){
  const weeklyCount=S.sessions.filter(x=>x.date>=thisWeekStart&&x.date<=today()).length;
  const lastTile=last?`<button class="tile today-last" data-act="opensession" data-id="${esc(last.id)}"><span class="eyebrow">${t("Last session")}</span><strong class="tile-title">${esc(last.dayName)}</strong><span class="muted">${t("{date}, {n} sets",{date:esc(fmtDate(last.date)),n:last.exercises.reduce((n,e)=>n+e.sets.length,0)})}</span><span class="tile-action">${t("View session")}</span></button>`
   :`<div class="tile today-last"><span class="eyebrow">${t("Last session")}</span><p class="muted">${t("Your first completed workout will appear here.")}</p></div>`;
- return `<section class="today-dashboard" aria-label="${t("Today dashboard")}">${weekOverview(week,weeklyCount)}${todayHero(active,day)}${day||S.sessions.length?todayMuscles(day):""}
+ return `<section class="today-dashboard" aria-label="${t("Today dashboard")}">${weekOverview(week,weeklyCount)}${todayHero(active,day)}${day||S.sessions.length||activeSchedule()?todayMuscles(day,!day&&!!activeSchedule()):""}
  <div class="home-metrics"><button class="tile" data-act="homebody"><span class="eyebrow">${t("Body weight")}</span><strong class="metric-value">${body?esc(body.weight)+' <small>'+esc(body.unit||DEFAULT_UNIT)+'</small>':'—'}</strong><span class="muted">${body?esc(fmtDate(body.date)):t("No entries yet")}</span><span class="tile-action">${t("+ Log weight")}</span></button>${lastTile}</div>${backupReminder()}</section>`;
 }
 const STARTER_WORKOUTS={
