@@ -200,6 +200,12 @@ test('Arabic lists use the Arabic comma and built-in exercise names show in Arab
   await page.locator('[data-exercise-search]').fill(query);
   await expect(page.locator('.exercise-row:visible .exercise-row__name strong').filter({hasText:/^ضغط الصدر بالبار$/})).toHaveCount(1);
  }
+ // Its equipment reads in Arabic too, in the one-line summary and in the detail.
+ const bench=page.locator('.exercise-row:visible').filter({has:page.locator('.exercise-row__name strong',{hasText:/^ضغط الصدر بالبار$/})});
+ await expect(bench.locator('.exercise-row__name small')).toContainText('بار');
+ await expect(bench.locator('.exercise-row__name small')).not.toContainText('barbell');
+ await bench.locator('summary').first().click();
+ await expect(bench.locator('.exercise-equipment')).toHaveText('المعدات: بار');
 });
 
 test('wide screens put the workout and the week side by side; phones keep one column',async({page})=>{

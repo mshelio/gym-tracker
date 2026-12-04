@@ -705,12 +705,12 @@ function viewExercises(){
  const entries=[...catalog,...extras].sort((a,b)=>exLabel(a.name).localeCompare(exLabel(b.name),intlLocale()));
  const row=e=>{
   const muscles=[e.primaryMuscle,...e.secondaryMuscles].filter(Boolean);
-  const search=[exSearch([e.name]),...muscles.map(muscleName),e.equipment].join(' ').toLowerCase();
+  const search=[exSearch([e.name]),...muscles.map(muscleName),e.equipment,equipmentName(e.equipment||'other')].join(' ').toLowerCase();
   const targets=muscles.length?`<span class="exercise-target-primary">${t("Primary: {muscle}",{muscle:esc(muscleName(e.primaryMuscle))})}</span>${e.focus?.length?`<span>${t("Emphasis: {focus}",{focus:esc(e.focus.map(headLabel).reduce((a,b)=>t("{list} and {last}",{list:a,last:b})).toLowerCase())})}</span>`:''}${e.secondaryMuscles.length?`<span>${t("Secondary: {muscles}",{muscles:esc(e.secondaryMuscles.map(muscleName).join(listComma()))})}</span>`:''}`:`<span class="muted">${t("Muscles not linked yet")}</span>`;
   const edit=`<button type="button" class="link-btn" data-act="opensheet" data-sheet="muscles" data-name="${esc(e.name)}">${muscles.length?t("Edit muscles"):t("Link muscles")}</button>${e.edited?`<span class="exercise-edited">${t("Edited by you")}</span>`:''}`;
   // One line per exercise; the detail opens on tap so the list can be scanned.
-  const brief=[e.primaryMuscle?muscleName(e.primaryMuscle):"",e.equipment&&e.equipment!=="other"?e.equipment:""].filter(Boolean).join(listComma());
-  return `<li class="exercise-row" data-exercise-search-item="${esc(search)}"><details><summary>${exerciseThumbnail(e.name)}<span class="exercise-row__name"><strong>${exName(e.name)}</strong>${brief?`<small>${esc(brief)}</small>`:""}</span></summary><div class="exercise-row__body"><span class="exercise-targets">${targets}<span class="exercise-equipment">${t("Equipment: {equipment}",{equipment:esc(capitalize(e.equipment||'other'))})}</span></span><span class="exercise-edit">${edit}</span>${exercisePhotoDetail(e.name,false)}</div></details></li>`;
+  const brief=[e.primaryMuscle?muscleName(e.primaryMuscle):"",e.equipment&&e.equipment!=="other"?equipmentName(e.equipment).toLocaleLowerCase(intlLocale()):""].filter(Boolean).join(listComma());
+  return `<li class="exercise-row" data-exercise-search-item="${esc(search)}"><details><summary>${exerciseThumbnail(e.name)}<span class="exercise-row__name"><strong>${exName(e.name)}</strong>${brief?`<small>${esc(brief)}</small>`:""}</span></summary><div class="exercise-row__body"><span class="exercise-targets">${targets}<span class="exercise-equipment">${t("Equipment: {equipment}",{equipment:esc(equipmentName(e.equipment||'other'))})}</span></span><span class="exercise-edit">${edit}</span>${exercisePhotoDetail(e.name,false)}</div></details></li>`;
  };
  // Grouped by primary muscle, in head-to-toe order. The buttons filter the list in place.
  const ORDER=["chest","back","shoulders","biceps","triceps","forearms","core","glutes","quadriceps","hamstrings","adductors","calves"];
