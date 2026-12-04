@@ -206,6 +206,9 @@ test('Arabic lists use the Arabic comma and built-in exercise names show in Arab
  await expect(bench.locator('.exercise-row__name small')).not.toContainText('barbell');
  await bench.locator('summary').first().click();
  await expect(bench.locator('.exercise-equipment')).toHaveText('المعدات: بار');
+ // So do its photos' alt text.
+ await expect(bench.locator('.exercise-thumbnail')).toHaveAttribute('alt','ضغط الصدر بالبار');
+ await expect(bench.locator('.exercise-photo-detail img')).toHaveAttribute('alt','ضغط الصدر بالبار');
 });
 
 test('wide screens put the workout and the week side by side; phones keep one column',async({page})=>{

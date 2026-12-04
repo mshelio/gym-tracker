@@ -1,6 +1,10 @@
 // Explicit name matches: substitutions must never inherit an unrelated photo.
 import { esc } from "./workouts.js";
 import { t } from "./i18n.js";
+// How an exercise name reads on screen; the app sets it so link labels and photo alt text use the
+// translated name. Photo lookups and video searches always use the stored English name.
+let labelOf=name=>name;
+export function setExerciseLabel(fn){labelOf=fn;}
 export const exerciseImages = {
   "lat pulldown": {
     "id": "Wide-Grip_Lat_Pulldown",
@@ -326,18 +330,17 @@ export function exerciseImageFor(name){
  const key=String(name||"").trim().toLowerCase().replace(/\s+/g," ");
  return Object.hasOwn(exerciseImages,key)?exerciseImages[key]:null;
 }
+// A photo's alt text: the translated exercise name when the interface language has one, otherwise
+// the photo library's own English name. A related movement is marked as such in every language.
+const photoAlt=(name,photo)=>{const label=labelOf(name),shown=label!==name?label:photo.name;return photo.note?t("{name} (related movement)",{name:esc(shown)}):esc(shown);};
 export function exerciseThumbnail(name){
  const photo=exerciseImageFor(name);
- return photo?`<img class="exercise-thumbnail" src="./assets/exercises/${photo.id}.jpg" alt="${photo.note?t("{name} (related movement)",{name:esc(photo.name)}):esc(photo.name)}" width="64" height="64" loading="lazy" decoding="async">`:`<span class="exercise-photo-unavailable" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/></svg></span>`;
+ return photo?`<img class="exercise-thumbnail" src="./assets/exercises/${photo.id}.jpg" alt="${photoAlt(name,photo)}" width="64" height="64" loading="lazy" decoding="async">`:`<span class="exercise-photo-unavailable" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/></svg></span>`;
 }
 export function exerciseVideoSearchUrl(name){
  const query=String(name||"").trim().replace(/\s+/g," ");
  return query?"https://www.youtube.com/results?search_query="+encodeURIComponent(query+" exercise proper form demonstration"):null;
 }
-// How an exercise name reads on screen; the app sets it so link labels use the translated name.
-// The search itself always uses the stored English name.
-let labelOf=name=>name;
-export function setExerciseLabel(fn){labelOf=fn;}
 export function exerciseVideoLink(name,note=true,compact=false){
  const url=exerciseVideoSearchUrl(name);
  if(url&&compact)return `<a class="link-btn exercise-video-link is-compact" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${t("Find video demonstration for {name} on YouTube (opens in a new tab)",{name:esc(labelOf(name))})}">${t("Video")}</a>`;
@@ -346,5 +349,5 @@ export function exerciseVideoLink(name,note=true,compact=false){
 export function exercisePhotoDetail(name, expanded=false, note=true){
  const photo=exerciseImageFor(name);
  if(!photo)return exerciseVideoLink(name,note)+`<p class="muted">${t("No matching photo available for this exercise.")}</p>`;
- return `${exerciseVideoLink(name,note)}<details class="exercise-photo-detail" ${expanded?"open":""}><summary>${t("Exercise photo")}</summary><img src="./assets/exercises/${photo.id}.jpg" alt="${esc(photo.name)}" width="360" height="360" loading="lazy" decoding="async">${photo.note?`<p class="muted">${esc(t(photo.note))}</p>`:''}<p class="muted">${t("Photo:")} <a href="https://github.com/yuhonas/free-exercise-db/tree/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/${photo.id}" target="_blank" rel="noopener noreferrer">Free Exercise DB</a></p></details>`;
+ return `${exerciseVideoLink(name,note)}<details class="exercise-photo-detail" ${expanded?"open":""}><summary>${t("Exercise photo")}</summary><img src="./assets/exercises/${photo.id}.jpg" alt="${photoAlt(name,photo)}" width="360" height="360" loading="lazy" decoding="async">${photo.note?`<p class="muted">${esc(t(photo.note))}</p>`:''}<p class="muted">${t("Photo:")} <a href="https://github.com/yuhonas/free-exercise-db/tree/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/${photo.id}" target="_blank" rel="noopener noreferrer">Free Exercise DB</a></p></details>`;
 }

@@ -27,3 +27,18 @@ for(const name of ['Lat pulldown','Neutral-grip pulldown','My custom lift','Pull
 }
 assert.equal(videoUrl('   '),null);
 console.log('PASS: demonstration searches preserve exercise variants and encode custom names');
+
+// Photo alt text: the photo's own name until the app supplies a translated label, then the label.
+// The photo itself is still found by the English name.
+const altContext=vm.createContext({esc:s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),t:(key,vars)=>key.replace(/\{(\w+)\}/g,(m,k)=>vars[k])});
+vm.runInContext(source,altContext);
+const alt=html=>html.match(/alt="([^"]*)"/)[1];
+const thumb=name=>alt(vm.runInContext(`exerciseThumbnail(${JSON.stringify(name)})`,altContext));
+assert.equal(thumb('Barbell bench press'),'Barbell Bench Press - Medium Grip');
+vm.runInContext(`setExerciseLabel(name=>({"Barbell bench press":"Développé couché à la barre","Hanging knee raise":"Relevé de genoux suspendu"})[name]||name)`,altContext);
+assert.equal(thumb('Barbell bench press'),'Développé couché à la barre');
+assert.equal(alt(vm.runInContext('exercisePhotoDetail("Barbell bench press",true)',altContext)),'Développé couché à la barre');
+assert.equal(thumb('Hanging knee raise'),'Relevé de genoux suspendu (related movement)');
+assert.equal(thumb('Lat pulldown'),'Wide-Grip Lat Pulldown','an untranslated name keeps the photo name');
+assert.match(vm.runInContext('exerciseThumbnail("Barbell bench press")',altContext),/Barbell_Bench_Press_-_Medium_Grip\.jpg/);
+console.log('PASS: photo alt text follows the translated exercise name');
