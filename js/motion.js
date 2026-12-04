@@ -103,8 +103,8 @@ function enterView(from,to){
 function celebrateSummary(view){
  const mark=view.querySelector('.summary-mark'),bar=view.querySelector('.summary-burst');
  buzz([14,50,22]);
- // The plates slide onto the bar (CSS); chips fly once the last pair is on.
- if(bar)burst(bar,18,950,1);
+ // The plates slide onto the bar (CSS); chips fly once the last pair is on, for a milestone only.
+ if(bar&&(view.matches?.('.session-summary.is-big')||view.querySelector('.session-summary.is-big')))burst(bar,18,950,1);
  if(mark){
   // Anticipation, then exaggeration: the mark winds back before it springs up past its size and settles.
   play(mark,[

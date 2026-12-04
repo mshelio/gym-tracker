@@ -13,6 +13,14 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- Every finished workout ends on the loaded barbell; it only throws chips for a new best or a milestone.
+- Changing today's workout is called "Switch workout" everywhere.
+- Rest is called "Rest between sets" in Settings, Session options and an exercise's options, and every rest field counts in sec.
+- Session options drops its duplicate "Rest" heading and shows Stop timer and Reset timer under "Workout timer" instead of folding them away.
+- "Muscles worked" in an exercise's options opens like the app's other sections, with a 48px row.
+- Lifts says "Best estimated one-rep max" and opens on the lift you trained most recently.
+- Reps in reserve explains its scale: 0 is nothing left; 1 to 3 is a hard set.
+- Today's card for a workout in progress says "In progress" or "Paused" instead of "In progress: Training".
 - A finished rest shows 00:00 and clears itself after a few seconds, so it doesn't cover the next set. Its buttons are 48px tall.
 - The set sheet says what ticking an empty set will log, instead of "Nothing entered yet".
 - Once you've logged a working set, the weight suggestion stops offering a different weight and says what you're lifting today.

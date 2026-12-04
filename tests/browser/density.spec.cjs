@@ -163,7 +163,7 @@ test('a body entry saved without a unit reads in the chosen body-weight unit',as
  await expect(page.locator('main')).not.toContainText('80 lb');
 });
 
-test('an ordinary finish is calm; a new best gets the loaded bar and says what it was',async({page})=>{
+test('an ordinary finish is calm under the loaded bar; a new best says what it was',async({page})=>{
  await page.addInitScript(()=>{if(localStorage.getItem('ppl-tracker-v1'))return;localStorage.setItem('gt-welcome-v1','done');
   localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[{id:'old',date:'2026-10-01',dayId:'pullA',dayName:'Pull A',type:'pull',createdAt:1,notes:'',exercises:[{name:'Barbell row',unit:'lb',sets:[{w:200,r:8,type:'working',completed:true}]}]}],body:[],custom:[],schedules:[],drafts:{},preferences:{}}));});
  await page.goto('/gym-tracker/');
@@ -173,7 +173,7 @@ test('an ordinary finish is calm; a new best gets the loaded bar and says what i
  await page.getByRole('button',{name:'Save session',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Workout complete',exact:true})).toBeVisible();
  await expect(page.locator('.session-summary')).toHaveClass(/is-quiet/);
- await expect(page.locator('.summary-burst, .summary-lead')).toHaveCount(0);
+ await expect(page.locator('.summary-lead')).toHaveCount(0);await expect(page.locator('.summary-burst .summary-barbell')).toHaveCount(1);
  await page.getByRole('button',{name:'Back to Today',exact:true}).click();
  await startTemplate(page,'Pull A');
  await logSet(page,'Barbell row',1,{w:250,r:8});

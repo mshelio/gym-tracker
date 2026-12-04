@@ -64,10 +64,10 @@ test('browsing does not start a timer; explicit pause, resume, stop and reset su
  await advance(60000);await expect(elapsed(page)).toHaveText(paused);
  await reloadPage(page);await expect(page.locator('.today-workout [data-clock-state]')).toHaveText('Paused');await expect(elapsed(page)).toHaveText(paused);
  await enterSession(page);await advance(5000);await expect(elapsed(page)).not.toHaveText(paused);
- let options=await sessionOptions(page);await options.getByText('Stop or reset the timer').click();await options.getByRole('button',{name:'Stop timer',exact:true}).click();await closeSheet(page);await page.waitForTimeout(500);
+ let options=await sessionOptions(page);await options.getByRole('button',{name:'Stop timer',exact:true}).click();await closeSheet(page);await page.waitForTimeout(500);
  const stopped=await elapsed(page).textContent();await advance(60000);await expect(elapsed(page)).toHaveText(stopped);
  await reloadPage(page);await expect(page.locator('.today-workout [data-clock-state]')).toHaveText('Stopped');await expect(elapsed(page)).toHaveText(stopped);
- await enterSession(page);options=await sessionOptions(page);await options.getByText('Stop or reset the timer').click();await options.getByRole('button',{name:'Reset timer',exact:true}).click();await closeSheet(page);await page.waitForTimeout(500);
+ await enterSession(page);options=await sessionOptions(page);await options.getByRole('button',{name:'Reset timer',exact:true}).click();await closeSheet(page);await page.waitForTimeout(500);
  await expect(elapsed(page)).toHaveText('00:00');
  await expect(page.getByRole('spinbutton',{name:'Barbell row set 1 reps',exact:true})).toHaveValue('8');
 });
@@ -137,7 +137,7 @@ test('swapping from Today lists every workout without starting a draft', { tag: 
  const sheet=page.getByRole('dialog');await expect(sheet.locator('.pick-list li')).toHaveCount(6);await expect(page.locator('.resume-bar,.session-toolbar')).toHaveCount(0);
  await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.getByRole('button',{name:'Choose a workout',exact:true})).toBeFocused();
  await page.getByRole('button',{name:'Settings',exact:true}).click();await page.getByLabel('Units').selectOption('kg');await expect(page.locator('#toast')).toHaveText('Preference saved');
- await page.getByLabel('Default rest time').selectOption('120');await expect(page.locator('#toast')).toHaveText('Preference saved');
+ await page.getByLabel('Rest between sets').selectOption('120');await expect(page.locator('#toast')).toHaveText('Preference saved');
  await page.reload();await enterSession(page);await expect(page.getByRole('textbox',{name:'Barbell row set 1 weight in kilograms',exact:true})).toBeVisible();
  await page.getByRole('spinbutton',{name:'Barbell row set 1 reps',exact:true}).fill('8');await page.getByRole('button',{name:'Barbell row set 1 mark complete',exact:true}).click();await expect(rest(page)).toHaveText('02:00');
 });

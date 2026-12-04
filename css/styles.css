@@ -1414,3 +1414,7 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .quiet-delete{min-height:44px;padding-inline:8px;color:var(--muted);font-size:14px;font-weight:600}
 /* Batch 6a. On a wide screen the body weight field gets the room it needs. */
 @media(min-width:900px){.progress-body .form-row:has(.weight-field){grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)}}
+/* Batch 6b. The loaded bar closes every workout and only moves for a milestone. */
+.session-summary.is-quiet .summary-burst{width:min(100%,260px);margin-bottom:8px}
+.session-summary.is-quiet .summary-barbell *{animation:none!important}
+.exercise-activation.sheet-more{border-radius:0!important}

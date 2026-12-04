@@ -102,7 +102,7 @@ test('rest and workout timers recover from reload and support controls',async({p
  await dialog.locator('[data-act="timerskip"]').click();
  await expect(page.locator('[data-timer="rest"]')).toHaveCount(0);
  await page.getByRole('button',{name:'Session options',exact:true}).click();
- await page.getByText('Stop or reset the timer').click();await page.locator('.sheet [data-act="clockreset"]').click();await closeSheet(page);
+ await page.locator('.sheet [data-act="clockreset"]').click();await closeSheet(page);
  await expect(page.locator('[data-timer="workout"]')).toHaveText('00:00');
 });
 
@@ -170,11 +170,11 @@ test('global rest default persists and restores for future drafts', async ({page
  // The default rest time lives only in Settings; session options adjust the current draft.
  await page.goto('/gym-tracker/');
  await page.getByRole('button',{name:'Settings',exact:true}).click();
- await page.getByLabel('Default rest time').selectOption('120');
+ await page.getByLabel('Rest between sets').selectOption('120');
  await expect(page.locator('#toast')).toHaveText('Preference saved');
  await page.reload();await enterSession(page);
  await page.getByRole('button',{name:'Session options',exact:true}).click();
- await expect(page.getByRole('combobox',{name:'Rest duration'})).toHaveValue('120');
+ await expect(page.getByRole('combobox',{name:'Rest between sets'})).toHaveValue('120');
  const snapshot=await page.evaluate(async()=>new Promise((resolve,reject)=>{
   const open=indexedDB.open('gym-tracker',1);
   open.onsuccess=()=>{const req=open.result.transaction('snapshots','readonly').objectStore('snapshots').get('primary');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);};

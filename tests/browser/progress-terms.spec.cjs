@@ -58,7 +58,7 @@ test('Progress defines its terms and rounds estimates consistently',async({page}
  const values=await strength.locator('.lift-change').allInnerTexts();
  for(const v of values)expect(v).not.toMatch(/\d\.\d\d/);
  await expect(strength).not.toContainText(' · best');
- await expect(page.locator('.lift-hero .eyebrow')).toHaveText('Best estimated 1RM');
+ await expect(page.locator('.lift-hero .eyebrow')).toHaveText('Best estimated one-rep max');
  await expect(page.locator('.lift-value b')).not.toHaveText(/\d\.\d\d/);
  await expect(page.locator('.pr-summary')).not.toContainText('Heaviest set in range');
 });
