@@ -12,6 +12,7 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- When the least-trained muscles had no hard sets at all, the insight says so in a sentence, and Muscle balance lists the muscles not trained in the range.
 - Data & Backups says it in one line, as Settings does: what's on this device, then when you last exported ("Last exported Dec 4. Check that the file is saved somewhere safe."). Starter workouts and your own are counted together as "saved workouts".
 - The starter program file folds away under "Starter program file" on the Data page, since it's rarely needed.
 - Units read "Metric" and "Imperial", with a line underneath saying what each uses. Body weight's hint is your last entry instead of a fixed number.
@@ -62,6 +63,12 @@
 - History is a plain list: rows divided by lines, with a small workout-colour dot in place of a card with a coloured stripe. A set's notes read "60×8 (failure, 90s rest)" rather than being joined with dots, and a few other dot-joined lists use commas.
 
 ### Fixed
+- A suggestion read from history logged in the other unit lands on a load you can put on the bar (175 lb, not 176.37 lb), and Fill writes that load.
+- "Last time" and "Fill from last time" find an exercise logged under another name for the same lift, as the suggestion above them already did.
+- Settings and Data & Backups count every workout in Plan, so choosing a starter no longer reads "0 saved workouts".
+- In Arabic, the weekly volume chart's labels sit under the bars they describe, and every weight on every screen is written كغ or رطل.
+- A set ticked with 0 reps says "Reps must be at least 1." instead of asking for reps that were typed.
+- Body weight follows the Units setting, so the weight and waist fields no longer disagree.
 - Typing only the reps on a set that shows a suggested weight logs that weight, as ticking an untouched row does, instead of saving the set at 0 kg.
 - Right after a workout, Today no longer warns that the muscles you just trained are recovering and suggests switching workout.
 - Progress insights only compare weeks you were training in: a new lifter no longer sees "Volume is up 78%" from an average over weeks before they started, and sessions a week are averaged over the weeks since you began. Lifts with no load (a hanging knee raise) no longer "level off at 0 kg", and the strength insight gives its real span instead of always "eight weeks".

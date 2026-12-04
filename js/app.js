@@ -395,8 +395,10 @@ function refreshDraftFromTemplate(dayId){
  d.recoveryWarning=false;
  saveDrafts();
 }
-function lastFor(name){
-  for (const s of S.sessions) { const e = (s.exercises||[]).find(x => x.name === name); if (e && e.sets && e.sets.length) return { date:s.date, sets:e.sets, unit: exUnit(e, s) }; }
+// Match by catalog identity too, so history logged as "Bench press" fills "Barbell bench press".
+function lastFor(name,id){
+  const target=name?resolveExerciseIdentity(name,id):null,same=x=>x.name===name||(target&&resolveExerciseIdentity(x.name,x.exerciseId)===target);
+  for (const s of S.sessions) { const e = (s.exercises||[]).find(same); if (e && e.sets && e.sets.length) return { date:s.date, sets:e.sets, unit: exUnit(e, s) }; }
   return null;
 }
 function unitFor(name, day){ const l = name ? lastFor(name) : null; return S.defaultUnit || (l ? l.unit : ((day && day.unit) || DEFAULT_UNIT)); }
@@ -475,7 +477,7 @@ function backupInfo(){
 function backupStatus(){
  const {exported}=backupInfo();
  const storageLine=storagePersisted===true?t("Storage: protected from automatic clearing."):storagePersisted===false?t("Your browser may clear this data. Export backups regularly."):'';
- const counts=listWords([t("{n} sessions",{n:S.sessions.length}),t("{n} saved workouts",{n:S.custom.length}),t("{n} body entries",{n:S.body.length})]);
+ const counts=listWords([t("{n} sessions",{n:S.sessions.length}),t("{n} saved workouts",{n:allDays().length}),t("{n} body entries",{n:S.body.length})]);
  return `<p class="muted backup-export-status">${counts}. ${exported?t("Last exported {date}. Check that the file is saved somewhere safe.",{date:esc(new Date(exported).toLocaleString(intlLocale()))}):t("No export recorded on this device.")}${storageLine?` <span class="storage-status">${storageLine}</span>`:''}</p>`;
 }
 // Settings shows one line: when the last backup was, or that there is none, plus the one risk that matters.
@@ -710,12 +712,12 @@ function viewExercises(){
 function viewSettings(){
  const theme=document.documentElement?.dataset?.themePreference||"system";
  return `<section class="section settings-form" aria-label="${t("Training settings")}"><h2 class="eyebrow">${t("Preferences")}</h2><label class="setting-row"><span>${t("Appearance")}</span><select id="theme-preference" aria-label="${t("Color theme")}">${['system','light','dark'].map(th=>`<option value="${th}" ${theme===th?'selected':''}>${th==='system'?t("Auto"):th==='light'?t("Light"):t("Dark")}</option>`).join('')}</select></label><label class="setting-row"><span>${t("Language")}</span><select id="language-preference" data-key="language-preference" aria-label="${t("Language")}">${[['auto',t("Auto")],['en','English'],['fr','Français'],['ar','العربية']].map(([v,label])=>`<option value="${v}" ${languagePreference()===v?'selected':''} ${v==='auto'?'':`lang="${v}"`}>${label}</option>`).join('')}</select></label><label class="setting-row"><span>${t("Units")}</span><select data-setting="unit">${[['kg',t("Metric")],['lb',t("Imperial")]].map(([u,label])=>`<option value="${u}" ${(S.defaultUnit||DEFAULT_UNIT)===u?'selected':''}>${label}</option>`).join('')}</select></label><p class="muted setting-help">${t("Metric uses kilograms and meters, imperial pounds and yards. It applies to new workouts and new distance exercises; sets you've already logged keep their units.")}</p><label class="setting-row"><span>${t("Default rest time")}</span><select data-setting="rest">${[...new Set([30,60,90,120,180,240,300,S.globalRestSeconds])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${S.globalRestSeconds===n?'selected':''}>${restLabel(n)}</option>`).join('')}</select></label><label class="setting-row check-setting"><span>${t("Show progression suggestions")}</span><input type="checkbox" data-act="progressiontoggle" ${S.progressionEnabled===false?'':'checked'}></label></section>
- <section class="section settings-data"><h2 class="eyebrow">${t("Your data")}</h2><p class="muted data-summary">${listWords([t("{n} sessions",{n:S.sessions.length}),t("{n} saved workouts",{n:S.custom.length}),t("{n} body entries",{n:S.body.length})])}. ${backupLine()}</p><button class="btn" data-destination="data">${icon('download')} ${esc(t("Data & Backups"))}</button></section>
+ <section class="section settings-data"><h2 class="eyebrow">${t("Your data")}</h2><p class="muted data-summary">${listWords([t("{n} sessions",{n:S.sessions.length}),t("{n} saved workouts",{n:allDays().length}),t("{n} body entries",{n:S.body.length})])}. ${backupLine()}</p><button class="btn" data-destination="data">${icon('download')} ${esc(t("Data & Backups"))}</button></section>
  <section class="section settings-updates" aria-labelledby="updates-heading"><h2 class="eyebrow" id="updates-heading">${t("App updates")}</h2><p class="muted">${t("The app updates itself when it can. Check now to get the newest version straight away. Your workouts and drafts stay on this device.")}</p><div class="row-actions"><button type="button" class="btn" data-check-updates>${icon('download')} ${t("Check for updates")}</button></div><p class="update-status muted" data-update-status role="status" aria-live="polite"></p><p class="muted small" data-app-version></p></section>
  <section class="section settings-help" aria-labelledby="help-heading"><h2 class="eyebrow" id="help-heading">${t("Help")}</h2><p class="muted">${t("See where everything is in five short steps, or read the full guide.")}</p><div class="row-actions"><button type="button" class="btn" data-act="tourstart">${tallyMark(5)} ${t("Take the tour")}</button><a class="btn ghost" href="https://github.com/mshelio/gym-tracker/wiki" target="_blank" rel="noopener">${t("User guide")}</a></div></section>`;
 }
 function sessionOverview(session){
- return `<ul class="session-review-list">${session.exercises.map(e=>`<li><strong>${exName(e.name)}</strong><span>${e.sets.map(x=>`${x.w} × ${x.r}`).join(listComma())} ${esc(e.unit)}</span></li>`).join('')}</ul>`;
+ return `<ul class="session-review-list">${session.exercises.map(e=>`<li><strong>${exName(e.name)}</strong><span>${e.sets.map(x=>`${x.w} × ${x.r}`).join(listComma())} ${esc(unitWord(e.unit))}</span></li>`).join('')}</ul>`;
 }
 function scheduleAdvanceHint(dayId){
  const s=activeSchedule();
@@ -748,7 +750,7 @@ function viewSessionSummary(){
  const records=meta.records||[],count=meta.count||0,milestone=count===1||count===10||(count>0&&count%25===0);
  const lead=records.length===1?t("New best on {name}",{name:exName(records[0].name)}):records.length>1?t("{n} new personal records",{n:records.length}):count===1?t("Your first workout in the log."):milestone?t("That's {n} workouts logged.",{n:count}):"";
  return `<section class="session-summary ${lead?"is-big":"is-quiet"}" aria-labelledby="summary-heading">${lead?`<span class="summary-burst">${barbell("summary-barbell")}</span>`:""}<p class="eyebrow">${t("{name}, {date}, saved",{name:esc(savedSummary.dayName),date:esc(fmtDate(savedSummary.date))})}</p><h1 id="summary-heading" class="display-title">${t("Workout complete")}</h1>${lead?`<p class="summary-lead">${lead}</p>`:""}
- ${records.length?`<section class="section pr-list" aria-label="${t("New personal records")}">${records.map(r=>`<div class="pr-row"><span><span class="tag tag-pr">${t("PR")}</span> ${exName(r.name)}</span><span><b>${r.value} ${esc(r.unit)}</b> <small class="muted">${r.previous!=null?t("{label}, was {previous}",{label:esc(recordLabel(r.label)),previous:r.previous}):esc(recordLabel(r.label))}</small></span></div>`).join('')}</section>`:''}
+ ${records.length?`<section class="section pr-list" aria-label="${t("New personal records")}">${records.map(r=>`<div class="pr-row"><span><span class="tag tag-pr">${t("PR")}</span> ${exName(r.name)}</span><span><b>${r.value} ${esc(unitWord(r.unit))}</b> <small class="muted">${r.previous!=null?t("{label}, was {previous}",{label:esc(recordLabel(r.label)),previous:r.previous}):esc(recordLabel(r.label))}</small></span></div>`).join('')}</section>`:''}
  <div class="summary-stats">${meta.elapsed?`<div><b>${timerLabel(meta.elapsed)}</b><small>${t("duration")}</small></div>`:''}<div><b>${sets}</b><small>${t("sets",{n:sets})}</small></div><div><b>${savedSummary.exercises.length}</b><small>${t("exercises",{n:savedSummary.exercises.length})}</small></div></div>
  ${sessionOverview(savedSummary)}${meta.next?`<p class="muted next-up">${icon('calendar')} ${t("Up next in {schedule}: <b>{label}</b>",{schedule:esc(meta.next.schedule),label:esc(meta.next.label)})}</p>`:''}
  <div class="bottom-actions two"><button class="btn" data-destination="history">${t("View history")}</button><button class="btn primary" data-destination="home">${t("Back to Today")}</button></div></section>`;
@@ -937,7 +939,7 @@ function setProblem(set,e,{ticking=false}={}){
  const m=measureOf(e),r=String(set.r??"").trim();
  if(!validWeightText(set.w))return {field:"w",message:t("Weight must be a number, 0 or more.")};
  if(r&&(num(r)==null||!Number.isInteger(num(r))||num(r)<0))return {field:"r",message:m==="time"?t("Seconds must be a whole number, 1 or more."):m==="distance"?(distanceUnitOf(e)==="yd"?t("Yards must be a whole number, 1 or more."):t("Meters must be a whole number, 1 or more.")):t("Reps must be a whole number, 1 or more.")};
- if(ticking&&!(num(r)>0))return {field:"r",message:m==="time"?t("Enter seconds before completing a set."):m==="distance"?(distanceUnitOf(e)==="yd"?t("Enter yards before completing a set."):t("Enter meters before completing a set.")):t("Enter reps before completing a set.")};
+ if(ticking&&!(num(r)>0))return {field:"r",message:String(r??"").trim()!==""?(m==="reps"?t("Reps must be at least 1."):t("Enter a number above 0.")):m==="time"?t("Enter seconds before completing a set."):m==="distance"?(distanceUnitOf(e)==="yd"?t("Enter yards before completing a set."):t("Enter meters before completing a set.")):t("Enter reps before completing a set.")};
  return null;
 }
 // Far heavier than this lift's best, or than anyone lifts: most likely a typo.
@@ -973,9 +975,9 @@ function setRows(i, prefix, name, sets, last, lo, hi, unit, measure="reps", best
     </div>${issueAt(j)?`<p class="set-issue" id="set-issue" role="alert">${icon('info')} ${esc(issueAt(j).message)}</p>`:""}`; }).join("");
 }
 function lastBlock(name, e, unit, measure="reps"){
-  const last = lastFor(name);
+  const last = lastFor(name,e?.exerciseId);
   if (!last || !name) return { last:null, html:`<p class="last workout-previous">${t("No history yet. Start light and focus on form.")}</p>` };
-  const text=measure==="reps"?`${last.sets.map(s => `${esc(s.w ?? 0)}&thinsp;×&thinsp;${esc(s.r)}`).join(listComma())} ${esc(last.unit)}`:last.sets.map(s=>{const v={value:esc(s.r),weight:esc(s.w),unit:esc(last.unit)};return Number(s.w)>0?(measure==="time"?t("{value}&thinsp;sec with {weight} {unit}",v):distanceUnitOf(last)==="yd"?t("{value}&thinsp;yd with {weight} {unit}",v):t("{value}&thinsp;m with {weight} {unit}",v)):(measure==="time"?t("{value}&thinsp;sec",v):distanceUnitOf(last)==="yd"?t("{value}&thinsp;yd",v):t("{value}&thinsp;m",v));}).join(listComma());
+  const text=measure==="reps"?`${last.sets.map(s => `${esc(s.w ?? 0)}&thinsp;×&thinsp;${esc(s.r)}`).join(listComma())} ${esc(unitWord(last.unit))}`:last.sets.map(s=>{const v={value:esc(s.r),weight:esc(s.w),unit:esc(last.unit)};return Number(s.w)>0?(measure==="time"?t("{value}&thinsp;sec with {weight} {unit}",v):distanceUnitOf(last)==="yd"?t("{value}&thinsp;yd with {weight} {unit}",v):t("{value}&thinsp;m with {weight} {unit}",v)):(measure==="time"?t("{value}&thinsp;sec",v):distanceUnitOf(last)==="yd"?t("{value}&thinsp;yd",v):t("{value}&thinsp;m",v));}).join(listComma());
   return { last, html:`<p class="last workout-previous" aria-label="${t("Previous performance")}"><span class="eyebrow">${t("Last time, {date}",{date:esc(fmtDate(last.date))})}</span> <span>${text}</span>${last.unit !== unit ? ` <small>${t("(placeholders converted to {unit})",{unit})}</small>` : ""}<small class="workout-previous__tip">${t("Tick an empty set to log the same numbers.")}</small></p>` };
 }
 
@@ -1176,7 +1178,7 @@ function dropPlan(e,i,g){const saved=settingFor(e,i,g);return {percent:saved.dro
 function dropControls(e,s,g,i,j){
  const {percent,count}=dropPlan(e,i,g),at=`data-g="${g}" data-i="${i}" data-j="${j}"`,start=num(s.w);
  let load=start;const steps=start>0?Array.from({length:count},()=>load=roundLoad(load*(1-percent/100))):[];
- const preview=start>0?`${+start.toFixed(2)} → ${steps.join(" → ")} ${esc(e.unit)}`:t("Enter this set's weight to see the drops.");
+ const preview=start>0?`${+start.toFixed(2)} → ${steps.join(" → ")} ${esc(unitWord(e.unit))}`:t("Enter this set's weight to see the drops.");
   const open=s.type==="drop"||s.type==="reverse-drop";
   return `<details class="sheet-group drop-chain sheet-more" data-disclosure="drops" ${open||openDisclosures.has("drops")?"open":""}><summary>${t("Drop sets")}</summary>
   <div class="sheet-grid"><label class="field-label">${t("Drop by")}<select data-act="droppercent" ${at} aria-label="${t("{name} drop percentage",{name:esc(e.name||t("Exercise"))})}">${DROP_PERCENTS.map(p=>`<option value="${p}" ${p===percent?"selected":""}>${p}%</option>`).join("")}</select></label><label class="field-label">${t("Drops")}<select data-act="dropcount" ${at} aria-label="${t("{name} number of drops",{name:esc(e.name||t("Exercise"))})}">${[1,2,3].map(n=>`<option value="${n}" ${n===count?"selected":""}>${n}</option>`).join("")}</select></label></div>
@@ -1186,12 +1188,12 @@ function dropControls(e,s,g,i,j){
 }
 function setSheet(g,i,j){
  const d=getDraft(S.dayId),e=(g==="x"?d.extra:d.ex)[i],s=e?.sets[j];if(!s)return "";
- const name=e.name||t("Extra exercise"),previous=lastFor(e.name),prior=previous?.sets[j],sv={name:esc(name),n:j+1};
+ const name=e.name||t("Extra exercise"),previous=lastFor(e.name,e.exerciseId),prior=previous?.sets[j],sv={name:esc(name),n:j+1};
  const ph=prior?{w:tidy(conv(prior.w??0,previous.unit,e.unit),e.unit),r:prior.r}:null;
  const saved=settingFor(e,i,g),amount=Number(e.loadIncrement||saved.loadIncrement)||(e.unit==="kg"?2.5:5);
  const step=Math.round(convertIncrement(amount,e.incrementUnit||saved.incrementUnit||e.unit,e.unit)*100)/100;
  const at=`data-g="${g}" data-i="${i}" data-j="${j}"`;
- return `${sheetHead(esc(name),t("Set {n}",{n:j+1}),`${esc(String(s.w??"").trim()||"—")} ${esc(e.unit)} × ${esc(String(s.r??"").trim()||"—")}`)}
+ return `${sheetHead(esc(name),t("Set {n}",{n:j+1}),`${esc(String(s.w??"").trim()||"—")} ${esc(unitWord(e.unit))} × ${esc(String(s.r??"").trim()||"—")}`)}
  <div class="sheet-group"><p class="eyebrow" id="set-type-label">${t("Set type")}</p><div class="seg" role="group" aria-labelledby="set-type-label">${[["working",t("Working")],["warmup",t("Warm-up")],["drop",t("Drop")],["reverse-drop",t("Reverse drop")]].map(([type,l])=>`<button type="button" data-act="settype" data-type="${type}" ${at} aria-pressed="${(s.type||"working")===type}">${l}</button>`).join("")}</div></div>
  <div class="sheet-grid"><label class="field-label">${t("Reps in reserve")}<input type="number" min="0" max="10" step="1" inputmode="numeric" aria-label="${t("{name} set {n} RIR",sv)}" data-f="rir" ${at} data-key="rir-${g}-${i}-${j}" value="${s.rir??""}" placeholder="—"></label><label class="field-label">${t("Rest after (s)")}<input type="number" min="0" max="600" step="5" data-f="setrest" ${at} data-key="setrest-${g}-${i}-${j}" value="${s.restSeconds??""}" placeholder="${t("Default")}"></label></div>
  <div class="sheet-group"><p class="eyebrow">${t("Weight")}</p><div class="row-actions"><button type="button" class="btn" data-act="adjustweight" ${at} data-direction="-1" aria-label="${t("Decrease {name} set {n} weight",sv)}" ${s.completed?"disabled":""}>− ${step}</button><button type="button" class="btn" data-act="adjustweight" ${at} data-direction="1" aria-label="${t("Increase {name} set {n} weight",sv)}" ${s.completed?"disabled":""}>+ ${step}</button>${ph?`<button type="button" class="btn ghost" data-act="uselastset" ${at} aria-label="${t("Use previous {name} set {n}",sv)}" ${s.completed?"disabled":""}>${t("Use last: {weight} {unit} × {reps}",{weight:esc(ph.w),unit:esc(e.unit),reps:esc(ph.r)})}</button>`:""}</div></div>
@@ -1426,7 +1428,7 @@ function chartSVG(points, color, unit){
   const pad=(y1-y0)*0.12 || 2; y0-=pad; y1+=pad;
   const X=x=>P.l+((x-x0)/((x1-x0)||1))*(W-P.l-P.r), Y=y=>H-P.b-((y-y0)/((y1-y0)||1))*(H-P.t-P.b);
   const path=displayed.map((p,i)=>`${i?"L":"M"}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ");
-  const dots=displayed.map(p=>`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="3" fill="${color}" stroke="var(--surface)" stroke-width="1.5"><title>${new Date(p.x).toLocaleDateString(intlLocale())}:${round1(p.y)} ${unit}</title></circle>`).join("");
+  const dots=displayed.map(p=>`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="3" fill="${color}" stroke="var(--surface)" stroke-width="1.5"><title>${new Date(p.x).toLocaleDateString(intlLocale())}:${round1(p.y)} ${unitWord(unit)}</title></circle>`).join("");
   const grid=[0,0.5,1].map(t=>{const v=y0+(y1-y0)*t;const y=Y(v);return `<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${P.l-6}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--muted)">${Math.round(v)}</text>`;}).join("");
   const end=points.at(-1),endY=Y(end.y);
   const latest=`<text class="chart-latest" x="${X(end.x).toFixed(1)}" y="${(endY<P.t+14?endY+18:endY-9).toFixed(1)}" text-anchor="end" font-size="13" font-weight="700" fill="var(--ink)">${round1(end.y)}</text>`;
@@ -1451,7 +1453,7 @@ function analyticsFilterBar(filter,cls=""){
 }
 function progressHighlights(sessions){
  const rows=strengthHighlights(sessions,S.bodyUnit||"kg");
- return `<section class="section strength-highlights" aria-label="${t("Recent strength highlights")}"><div class="section-heading"><h2>${t("Recent strength")}</h2><span class="muted">${t("Estimated 1RM vs previous")}</span></div>${rows.length?`<ul class="lift-list">${rows.map(r=>{const delta=r.previous===null?t("First recorded session"):Math.abs(r.latest-r.previous)<0.01?t("= unchanged"):r.latest>r.previous?t("▲ +{value} {unit}",{value:tidyNumber(r.latest-r.previous),unit:r.unit}):t("▼ {value} {unit}",{value:tidyNumber(r.previous-r.latest),unit:r.unit});return `<li><button class="strength-highlight" data-act="progresslift" data-name="${esc(r.name)}"><span><strong>${esc(r.name)}</strong><small>${t("{date}, best in range {value} {unit}",{date:esc(fmtDate(r.date)),value:tidyNumber(r.best),unit:r.unit})}</small></span><span class="lift-change"><b>${tidyNumber(r.latest)} ${r.unit}</b><small class="${r.previous!==null&&r.latest>r.previous+0.01?"up":r.previous!==null&&r.latest<r.previous-0.01?"down":""}">${delta}</small></span></button></li>`;}).join("")}</ul>`:`<p class="empty">${t("Log working sets to see strength changes here.")}</p>`}<p class="muted">${t("An estimate, not a tested maximum. Warm-ups and incomplete sets are excluded.")}</p></section>`;
+ return `<section class="section strength-highlights" aria-label="${t("Recent strength highlights")}"><div class="section-heading"><h2>${t("Recent strength")}</h2><span class="muted">${t("Estimated 1RM vs previous")}</span></div>${rows.length?`<ul class="lift-list">${rows.map(r=>{const delta=r.previous===null?t("First recorded session"):Math.abs(r.latest-r.previous)<0.01?t("= unchanged"):r.latest>r.previous?t("▲ +{value} {unit}",{value:tidyNumber(r.latest-r.previous),unit:r.unit}):t("▼ {value} {unit}",{value:tidyNumber(r.previous-r.latest),unit:r.unit});return `<li><button class="strength-highlight" data-act="progresslift" data-name="${esc(r.name)}"><span><strong>${esc(r.name)}</strong><small>${t("{date}, best in range {value} {unit}",{date:esc(fmtDate(r.date)),value:tidyNumber(r.best),unit:r.unit})}</small></span><span class="lift-change"><b>${tidyNumber(r.latest)} ${esc(unitWord(r.unit))}</b><small class="${r.previous!==null&&r.latest>r.previous+0.01?"up":r.previous!==null&&r.latest<r.previous-0.01?"down":""}">${delta}</small></span></button></li>`;}).join("")}</ul>`:`<p class="empty">${t("Log working sets to see strength changes here.")}</p>`}<p class="muted">${t("An estimate, not a tested maximum. Warm-ups and incomplete sets are excluded.")}</p></section>`;
 }
 // The top of Progress: what the numbers mean right now, in plain words. It looks at the last four
 // full weeks against the four before, whatever date filter is set below it.
@@ -1506,7 +1508,7 @@ function progressInsights(){
  const sets=new Map();for(const m of [...muscles.primary,...muscles.secondary])sets.set(m.muscle,(sets.get(m.muscle)||0)+m.hardSets/4);
  const ranked=Object.keys(MUSCLE_HEADS).filter(m=>m!=="forearms"&&m!=="adductors").map(m=>[m,sets.get(m)||0]).sort((a,b)=>a[1]-b[1]);
  const low=ranked.filter(([,n])=>n<4).slice(0,2),top=ranked.at(-1);
- if(recent.sessions&&low.length&&top[1]>0)items.push({tone:"watch",title:t("{muscles} get the least work",{n:low.length,muscles:capitalize(listWords(low.map(([m])=>muscleWord(m))))}),detail:t("{counts} hard sets a week over the last four weeks, against {top} for {muscle}.",{n:low.length===1?low[0][1]:low.length,counts:listWords(low.map(([,n])=>tidyNumber(n))),top:+tidyNumber(top[1]),muscle:muscleWord(top[0])})+" "+t("Work as a helper muscle counts as half a set."),section:"progress-muscles"});
+ if(recent.sessions&&low.length&&top[1]>0)items.push({tone:"watch",title:t("{muscles} get the least work",{n:low.length,muscles:capitalize(listWords(low.map(([m])=>muscleWord(m))))}),detail:(low.every(([,n])=>!(n>0))?t("No hard sets in the last four weeks, against {top} a week for {muscle}.",{top:+tidyNumber(top[1]),muscle:muscleWord(top[0])}):t("{counts} hard sets a week over the last four weeks, against {top} for {muscle}.",{n:low.length===1?low[0][1]:low.length,counts:listWords(low.map(([,n])=>tidyNumber(n))),top:+tidyNumber(top[1]),muscle:muscleWord(top[0])}))+" "+t("Work as a helper muscle counts as half a set."),section:"progress-muscles"});
  if(levelled)items.push(levelled);
  const lead=recent.sessions?t("{n} sessions a week",{n:+tidyNumber(perWeek)}):t("No sessions in the last four weeks");
  const sub=recent.sessions?(planned?t("Your average over the last four full weeks, with {n} planned.",{n:planned}):t("Your average over the last four full weeks.")):t("The summary below fills in as you log workouts.");
@@ -1552,12 +1554,14 @@ function viewProgress(){
   const combined=new Map();for(const m of [...muscle.primary,...muscle.secondary])combined.set(m.muscle,Math.round(((combined.get(m.muscle)||0)+m.hardSets)*10)/10);
   const top=[...combined].map(([muscle,hardSets])=>({muscle,hardSets})).filter(m=>m.hardSets>0).sort((a,b)=>b.hardSets-a.hardSets);
   const weeksTrained=Math.max(1,summary.weekly.length);
+  // The muscles the insights call out at zero are listed too, so they can be found here.
+  const untrained=top.length?Object.keys(MUSCLE_HEADS).filter(m=>m!=="forearms"&&m!=="adductors"&&!(combined.get(m)>0)):[];
   const balanceFigure=top.length?renderMuscleFigure(head=>({kind:"heat",level:mapData.heads[head]||0}),{prefix:"balance",label:top.length>1?t("Body figure shaded by how much each muscle was trained: most for {most}, least for {least}",{most:muscleWord(top[0].muscle),least:muscleWord(top.at(-1).muscle)}):t("Body figure shaded by how much each muscle was trained: most for {most}",{most:muscleWord(top[0].muscle)})}):"";
   let most=1;for(const m of top)if(m.hardSets>most)most=m.hardSets;
   const muscleMapHTML=`<div class="muscle-map-controls"><label class="field-label">${t("Muscle map metric")} <select data-muscle-map-metric><option value="hardSets" ${muscleMapMetric==="hardSets"?"selected":""}>${t("Primary hard sets")}</option><option value="volume" ${muscleMapMetric==="volume"?"selected":""}>${t("Primary volume")}</option></select></label></div>${renderMuscleMap(mapData,{selected:muscleMapSelected,contributors})}`;
   const muscleRows=(entries,kind)=>entries.map(entry=>`<tr><td>${esc(muscleWord(entry.muscle))}</td><td>${entry.hardSets}</td><td>${entry.volume}</td><td>${kind}</td></tr>`).join("");
   const muscleHTML=`<section id="progress-muscles" class="section muscle-analytics" aria-label="${t("Muscle balance")}"><div class="section-heading"><h2>${t("Muscle balance")}</h2><span class="muted">${t("hard sets a week, helper work at half")}</span></div>
-    ${top.length?`<div class="balance">${balanceFigure}<ul class="meter-list">${top.map(m=>`<li><span>${esc(muscleName(m.muscle))}</span><span class="meter" aria-hidden="true"><span style="width:${Math.round(m.hardSets/most*100)}%"></span></span><b title="${t("{count} hard sets in this range",{count:m.hardSets})}">${tidyNumber(m.hardSets/weeksTrained)}</b></li>`).join("")}</ul></div>`:`<p class="empty">${t("Log working sets to see which muscles you train.")}</p>`}
+    ${top.length?`<div class="balance">${balanceFigure}<ul class="meter-list">${top.map(m=>`<li><span>${esc(muscleName(m.muscle))}</span><span class="meter" aria-hidden="true"><span style="width:${Math.round(m.hardSets/most*100)}%"></span></span><b title="${t("{count} hard sets in this range",{count:m.hardSets})}">${tidyNumber(m.hardSets/weeksTrained)}</b></li>`).join("")}</ul></div>${untrained.length?`<p class="muted balance-none">${t("Not trained in this range: {muscles}.",{muscles:listWords(untrained.map(muscleWord))})}</p>`:""}`:`<p class="empty">${t("Log working sets to see which muscles you train.")}</p>`}
     <details class="analytics-detail" data-disclosure="muscles" ${openDisclosures.has("muscles")?"open":""}><summary>${t("Body map &amp; details")}</summary>
     <details class="analytics-explanation"><summary>${t("How muscle estimates work")}</summary><p class="muted">${t("Primary sets count once; secondary credit is shown separately at 0.5 per hard set. Warm-ups are excluded; drop sets add volume but not hard sets. Unclassified exercises appear under Unknown. The figure shades each muscle head: an exercise that emphasises a head (overhead triceps work for the long head, for example) counts in full for that head and at half for the other heads of the same muscle. That split is this app&#39;s own estimate, not a measurement. Recovery on Today is also an estimate: a muscle is given 24 hours plus 6 hours for each hard set it did, up to 72 hours, with secondary work counted at half.")}</p></details>
     ${muscleMapHTML}
@@ -1987,7 +1991,7 @@ $("#app").addEventListener("change", async e => {
   }
   if(e.target.dataset.setting){
    const field=e.target.dataset.setting==='unit'?'defaultUnit':'globalRestSeconds',old=S[field];
-   S[field]=field==='defaultUnit'?(e.target.value==='lb'?'lb':'kg'):Number(e.target.value);
+   S[field]=field==='defaultUnit'?(e.target.value==='lb'?'lb':'kg'):Number(e.target.value);if(field==='defaultUnit')S.bodyUnit=S[field];
    if(!await writeLocal()){S[field]=old;toast(t("Could not save preference. Try again."));}else toast(t("Preference saved"));render();return;
   }
   if(e.target.matches("[data-muscle-map-metric]")){muscleMapMetric=e.target.value==="volume"?"volume":"hardSets";render();return;}
@@ -2151,7 +2155,7 @@ $("#app").addEventListener("click", async e => {
   }
   if(act==="adjustweight"||act==="uselastset"){
    const exercise=grp(),entry=exercise.sets[+b.dataset.j];if(!entry||entry.completed)return;
-   const previous=lastFor(exercise.name),last=previous?.sets[+b.dataset.j];
+   const previous=lastFor(exercise.name,exercise.exerciseId),last=previous?.sets[+b.dataset.j];
    if(act==="uselastset"){
     if(!last)return;
     if(String(entry.w??"").trim()!==""||String(entry.r??"").trim()!==""){toast(t("Clear this set before using the previous values."));return;}
@@ -2192,7 +2196,7 @@ $("#app").addEventListener("click", async e => {
   }
   if (act === "completeset") { if(isHolding(b.dataset.g||"",+b.dataset.i,+b.dataset.j)){const list=b.dataset.g==="x"?getDraft(S.dayId).extra:getDraft(S.dayId).ex,set=list[+b.dataset.i].sets[+b.dataset.j],secs=holdSeconds();if(secs>0)set.r=String(secs);holdTimer=null;} const entry=grp().sets[+b.dataset.j]; if(entry.completed===true){entry.completed=false;delete entry.completedAt;}else{
    // Ticking an untouched row logs the numbers it shows from last time, converted the same way as "Use last".
-   if(String(entry.w??"").trim()===""&&String(entry.r??"").trim()===""){const ex=grp(),previous=lastFor(ex.name),last=previous?.sets[+b.dataset.j],shown=b.closest(".setrow")?.querySelector('[data-f="r"]')?.placeholder;
+   if(String(entry.w??"").trim()===""&&String(entry.r??"").trim()===""){const ex=grp(),previous=lastFor(ex.name,ex.exerciseId),last=previous?.sets[+b.dataset.j],shown=b.closest(".setrow")?.querySelector('[data-f="r"]')?.placeholder;
     // Only accept what the row is showing; a warm-up stays a warm-up, as with "Fill from last time".
     const lastR=measureOf(ex)==="distance"?String(convDistance(last?.r,distanceUnitOf(previous),distanceUnitOf(ex))):String(last?.r);
     if(last&&num(last.r)>0&&shown===lastR){entry.w=String(tidy(conv(last.w??0,previous.unit,ex.unit),ex.unit));entry.r=lastR;if(last.type&&last.type!=="working"&&(!entry.type||entry.type==="working"))entry.type=last.type;}}
@@ -2224,7 +2228,7 @@ d.restTimer=seconds>0?timerTools.start(seconds):null;if(d.restTimer){announce(t(
    const value=normalizeExerciseSetting({...(S.exerciseDefaults?.[key]||{}),restSeconds:e.restSeconds,loadIncrement:rawIncrement==null||rawIncrement===""?undefined:Number(rawIncrement),incrementUnit:e.incrementUnit||S.exerciseDefaults?.[key]?.incrementUnit||e.unit||"kg"});
    if(e.restSeconds!=null&&!Object.hasOwn(value,"restSeconds")){toast(t("Rest interval must be 15–600 seconds."));return;}
    const prev=S.exerciseDefaults||{};S.exerciseDefaults={...prev,[key]:value};if(!await writeLocal()){S.exerciseDefaults=prev;toast(t("Could not save defaults"));}else {render();toast(t("Exercise defaults saved"));}return;}
-  if(act==="copyforward"){const e=grp(),prev=lastFor(e.name);if(!prev){toast(t("No previous sets available"));return;}
+  if(act==="copyforward"){const e=grp(),prev=lastFor(e.name,e.exerciseId);if(!prev){toast(t("No previous sets available"));return;}
    // Fill only empty, unticked rows in place (keeping their id, type and rest); never overwrite what was typed or ticked.
    let copied=0;const blank=v=>String(v??"").trim()==="";
    prev.sets.forEach((x,j)=>{const w=String(tidy(conv(x.w||0,prev.unit,e.unit),e.unit)),r=String(x.r||""),type=x.type&&x.type!=="working"?x.type:null,target=e.sets[j];

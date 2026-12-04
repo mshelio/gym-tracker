@@ -309,3 +309,33 @@ test('Data & Backups says it in one line, the starter file folds away, and Arabi
  await page.locator('nav.tabs [data-tab=home]').click();await page.locator('.today-workout .btn.primary').click();await page.locator('[data-act=starttemplate]').click();
  await expect(page.locator('.workout-set-heading').first()).toContainText(/كغ|رطل/);
 });
+
+test('a kg history read in lb suggests a load the bar can make, and "last time" follows the exercise, not its spelling',async({page})=>{
+ await page.addInitScript(()=>{if(localStorage.getItem('ppl-tracker-v1'))return;localStorage.setItem('gt-welcome-v1','done');
+  localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[{id:'old',date:'2026-10-01',dayId:'pullA',dayName:'Pull A',type:'pull',createdAt:1,notes:'',exercises:[{name:'Bent-over barbell row',exerciseId:'catalog:barbell-row',unit:'kg',sets:[{w:80,r:8,type:'working',completed:true}]}]}],body:[],custom:[],schedules:[],drafts:{},preferences:{defaultUnit:'lb'}}));});
+ await page.goto('/gym-tracker/');
+ await startTemplate(page,'Pull A');
+ const hint=page.locator('.progression-hint').first();
+ await expect(hint).toBeVisible();
+ expect(await hint.textContent()).not.toMatch(/\d+\.\d\d lb/);
+ await page.getByLabel(/^Barbell row set 1 reps$/).fill('0');
+ await page.getByRole('button',{name:'Barbell row set 1 mark complete',exact:true}).click();
+ await expect(page.locator('.set-issue')).toContainText('Reps must be at least 1.');
+});
+
+test('Settings counts the starter workouts, and Arabic writes every weight unit in Arabic',async({page})=>{
+ const day=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.toLocaleDateString('en-CA');};
+ const sessions=[1,8,15].map((n,i)=>({id:'a'+i,date:day(n),dayId:'pullA',dayName:'Pull A',type:'pull',createdAt:i+1,notes:'',exercises:[{name:'Barbell row',unit:'kg',sets:[{w:80+i*5,r:8,type:'working',completed:true}]}]}));
+ await page.addInitScript(data=>{if(localStorage.getItem('ppl-tracker-v1'))return;localStorage.setItem('gt-welcome-v1','done');
+  localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:data,body:[{id:'b1',date:data[0].date,weight:80}],custom:[],schedules:[],drafts:{},preferences:{defaultUnit:'kg'}}));},sessions);
+ await page.goto('/gym-tracker/');
+ await page.locator('.settings-launch').click();
+ await expect(page.locator('main')).not.toContainText('0 saved workouts');
+ await page.locator('#language-preference').selectOption('ar');
+ await page.locator('nav.tabs [data-tab=progress]').click();
+ for(let i=0;i<4;i++){
+  await page.locator('.subnav [data-destination]').nth(i).click();
+  await expect(page.locator('main')).toContainText('كغ');
+  expect(await page.locator('main').evaluate(m=>[...m.querySelectorAll('*')].filter(e=>e.closest('select')===null&&[...e.childNodes].some(n=>n.nodeType===3&&/\bkg\b/.test(n.textContent))).length)).toBe(0);
+ }
+});

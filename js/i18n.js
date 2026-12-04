@@ -65,6 +65,14 @@ export const isRTL=()=>current==='ar';
 // The separator between list items: Arabic writes "،".
 const AR_UNITS={kg:"كغ",lb:"رطل"};
 export const unitWord=u=>current==='ar'&&AR_UNITS[u]?AR_UNITS[u]:u;
+// Arabic writes kg and lb in Arabic wherever a screen prints them, so every view agrees. Selects keep
+// their text, since an option without a value submits its text.
+const UNIT_RE=/\b(kg|lb)\b/g;
+const arabicUnits=root=>{if(current!=='ar'||!root)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement?.closest('select,script,style,textarea')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+ for(let n=w.nextNode();n;n=w.nextNode()){UNIT_RE.lastIndex=0;if(UNIT_RE.test(n.data))n.data=n.data.replace(UNIT_RE,m=>AR_UNITS[m]);}};
+if(typeof MutationObserver!=='undefined'&&typeof document!=='undefined')new MutationObserver(list=>{if(current!=='ar')return;
+ for(const m of list){if(m.type==='characterData')arabicUnits(m.target.parentNode);else m.addedNodes.forEach(n=>arabicUnits(n.nodeType===1?n:n.parentNode));}
+}).observe(document.documentElement,{subtree:true,childList:true,characterData:true});
 export const listComma=()=>current==='ar'?'، ':', ';
 // The locale passed to Intl. English keeps the browser's own default so dates read as before;
 // Arabic pins Latin digits and the Gregorian calendar, which inputs and charts rely on.

@@ -269,6 +269,9 @@ async function settle(){for(let i=0;i<10;i++) await Promise.resolve()}
   const sample={date:"2026-10-10",exercises:[{name:"Bench",unit:"kg",sets:[{w:50,r:12,type:"working",completed:true,rir:2},{w:50,r:12,type:"working",completed:true,rir:2},{w:25,r:20,type:"warmup"}]}]};
   assert.equal(a.recommendProgression({sessions:[sample],exerciseName:"Bench",unit:"kg",minimum:8,maximum:12,increment:2.5}).weight,52.5);
   assert.equal(a.recommendProgression({sessions:[sample],exerciseName:"Bench",unit:"kg",minimum:8,maximum:12,increment:5,incrementUnit:"lb"}).weight,52.27);
+  // kg history read in lb lands on a load the bar can make: 50 kg + 5 lb is about 115.2 lb, so 115.
+  assert.equal(a.recommendProgression({sessions:[sample],exerciseName:"Bench",unit:"lb",minimum:8,maximum:12,increment:5,incrementUnit:"lb"}).weight,115);
+  assert.equal(a.recommendProgression({sessions:[{...sample,exercises:[{...sample.exercises[0],sets:[{w:80,r:8,type:"working",completed:true}]}]}],exerciseName:"Bench",unit:"lb",minimum:8,maximum:12,increment:5}).weight,175);
   assert.equal(a.recommendProgression({sessions:[sample],exerciseName:"Bench",enabled:false}).kind,"disabled");
   assert(a.viewLog().includes('data-act="copyforward"'));
   // Exercise IDs from custom workout definitions must survive draft creation and reload.
