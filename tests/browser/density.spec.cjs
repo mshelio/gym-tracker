@@ -255,3 +255,26 @@ test('insights only compare weeks you trained in, and a lift with no load never 
  await expect(summary).not.toContainText('Hanging knee raise has levelled off');
  await expect(summary).not.toContainText('in eight weeks');
 });
+
+test('the rest bar is one line, announces its start, and a discarded workout can be brought back',async({page})=>{
+ await page.goto('/gym-tracker/');await enterSession(page);
+ await logSet(page,'Barbell row',1,{w:100,r:8});
+ const bar=page.locator('.rest-bar');
+ await expect(bar).toBeVisible();
+ expect((await bar.boundingBox()).height).toBeLessThan(100);
+ await expect(page.locator('#announce')).toHaveText(/^Rest started, /);
+ await page.locator('.session-toolbar [data-sheet=session]').click();
+ await page.getByRole('button',{name:'Discard workout',exact:true}).click();
+ await page.getByRole('button',{name:'Tap again to discard',exact:true}).click();
+ await page.locator('#toast').getByRole('button',{name:'Undo',exact:true}).click();
+ await expect(page.locator('.resume-bar, .today-workout.is-active').first()).toBeVisible();
+});
+
+test('the review names a 0 kg set in a loaded exercise',async({page})=>{
+ await page.goto('/gym-tracker/');await enterSession(page);
+ await logSet(page,'Barbell row',1,{w:100,r:8});
+ await page.getByRole('textbox',{name:/^Barbell row set 2 weight in /}).fill('0');
+ await logSet(page,'Barbell row',2,{r:8});
+ await page.getByRole('button',{name:'Finish workout',exact:true}).click();
+ await expect(page.locator('.session-review')).toContainText('Barbell row has a set at 0');
+});

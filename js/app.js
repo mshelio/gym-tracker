@@ -79,6 +79,8 @@ const withCurrentIds=list=>list.map(c=>Array.isArray(c?.ex)?{...c,ex:c.ex.map(e=
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
 let toastTimer;
+function announce(msg){const el=$("#announce");if(!el)return;el.textContent="";setTimeout(()=>{el.textContent=msg;},60);}
+let lastRestPhase=null;
 function toast(msg,action){
  const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastTimer);
  const withAction=!!(action&&document.createElement); t.classList?.toggle?.("has-action",withAction);
@@ -716,9 +718,9 @@ function sessionOverview(session){
 }
 function scheduleAdvanceHint(dayId){
  const s=activeSchedule();
- if(!s||s.mode!=="cycle"||nextSlot()!==dayId)return t("Saved on this device");
+ if(!s||s.mode!=="cycle"||nextSlot()!==dayId)return "";
  const next=s.days[(s.cursor+1)%s.days.length];
- return t("Saved on this device. Advances {schedule} to {next}",{schedule:esc(s.name),next:esc(next?getDay(next)?.name||t("the next step"):t("a rest day"))});
+ return t("Saving moves {schedule} on to {next}.",{schedule:esc(s.name),next:esc(next?getDay(next)?.name||t("the next step"):t("a rest day"))});
 }
 function viewSessionReview(){
  if(!sessionReview)return viewLog();
@@ -731,9 +733,10 @@ function viewSessionReview(){
  return `<section class="session-review" aria-labelledby="review-heading"><button class="link-btn back-btn" data-act="backtosession">${icon('back')} ${t("Keep training")}</button><h1 id="review-heading" class="eyebrow-heading">${t("Review session")}</h1><p class="muted">${t("Clock paused at {time}",{time:timerLabel(timerTools.workoutElapsed(draft.workoutTimer))})}</p><h2 class="display-title">${esc(sessionReview.dayName)}</h2>
  <div class="stats"><div class="stat"><b>${count}</b><small>${t("sets logged",{n:count})}</small></div><div class="stat"><b>${sessionReview.exercises.length}</b><small>${t("exercises",{n:sessionReview.exercises.length})}</small></div>${volume!=null?`<div class="stat"><b>${volume.toLocaleString(intlLocale())}</b><small>${t("{unit} volume",{unit:esc(units[0])})}</small></div>`:''}</div>
  ${pending>0&&sessionReview.forcedInclude?`<p class="notice" id="review-pending" role="status">${icon('info')} ${t("You didn't tick any sets, so every set with reps will be saved. To save only some, go back and tick them.")}</p>`:pending>0?`<p class="notice" id="review-pending" role="status">${icon('info')} ${t("{n} sets have reps but aren't ticked.",{n:pending})}</p><label class="toggle-row"><span>${t("Include them")}</span><input type="checkbox" id="review-include-unticked" data-act="reviewinclude" aria-describedby="review-pending" ${sessionReview.includeUnticked?"checked":""}></label>`:''}
- ${leftOut.length?`<p class="notice warn" role="status">${icon('info')} ${t("{items} will be left out.",{items:listWords(leftOut)})}</p>`:''}${sessionOverview(sessionReview)}
- <div class="review-fields"><label class="field-label session-date">${t("Workout date")}<input type="date" id="review-workout-date" value="${esc(sessionReview.date)}"></label>${sessionReview.date!==today()?`<p class="muted">${t("This draft is dated earlier or later than today. Check the date before saving.")}</p>`:''}${sessionReview.date!==today()?`<button class="btn small ghost" data-act="reviewtoday">${t("Use today ({date})",{date:esc(fmtDate(today()))})}</button>`:""}<label class="field-label">${t("Notes (optional)")}<textarea id="review-notes" rows="2" placeholder="${t("Energy, sleep, a new best…")}">${esc(draft.notes||'')}</textarea></label></div>
- <p id="session-validation" class="notice warn" role="alert" hidden></p><div class="bottom-actions"><button class="btn primary" data-act="save">${t("Save session")}</button><p class="muted">${scheduleAdvanceHint(S.dayId)}</p></div></section>`;
+  ${sessionReview.exercises.filter(e=>measureOf(e)==="reps"&&e.sets.some(x=>num(x.w)>0)&&e.sets.some(x=>!(num(x.w)>0))).map(e=>`<p class="notice warn" role="status">${icon('info')} ${t("{name} has a set at 0 {unit}. Go back to fix it, or save it as it is.",{name:exName(e.name),unit:esc(e.unit)})}</p>`).join("")}
+  ${leftOut.length?`<p class="notice warn" role="status">${icon('info')} ${t("{items} will be left out.",{items:listWords(leftOut)})}</p>`:''}${sessionOverview(sessionReview)}
+ <div class="review-fields"><label class="field-label session-date">${t("Workout date")}<input type="date" id="review-workout-date" value="${esc(sessionReview.date)}"></label>${sessionReview.date!==today()?`<p class="muted">${t("This draft is dated earlier or later than today. Check the date before saving.")}</p>`:''}${sessionReview.date!==today()?`<button class="btn small ghost" data-act="reviewtoday">${t("Use today ({date})",{date:esc(fmtDate(today()))})}</button>`:""}<label class="field-label">${t("Notes")}<textarea id="review-notes" rows="2" placeholder="${t("Energy, sleep, a new best…")}">${esc(draft.notes||'')}</textarea></label></div>
+ <p id="session-validation" class="notice warn" role="alert" hidden></p><div class="bottom-actions"><button class="btn primary" data-act="save">${t("Save session")}</button>${scheduleAdvanceHint(S.dayId)?`<p class="muted">${scheduleAdvanceHint(S.dayId)}</p>`:""}</div></section>`;
 }
 // newRecords() stores English labels; show them in the interface language.
 const recordLabel=label=>label==="heaviest"?t("heaviest"):label==="est. 1RM"?t("estimated 1RM"):label;
@@ -854,15 +857,14 @@ function closeSheet(){
 }
 function restOverlayMarkup(d){
  const rest=d.restTimer,remaining=timerTools.remaining(rest),paused=rest?.pausedRemainingMs!=null;
- return `<div class="rest-overlay" role="dialog" aria-modal="true" aria-label="${t("Rest timer")}" aria-describedby="rest-timer-instructions" data-rest-overlay>
+ return `<div class="rest-overlay" role="dialog" aria-modal="true" aria-label="${t("Rest timer")}" data-rest-overlay>
  <div class="rest-overlay__card"><button type="button" class="icon-btn rest-overlay__close" data-act="timerclose" aria-label="${t("Close rest timer")}">${icon('close')}</button>
- <p class="eyebrow">${t("Recover and reset")}</p><h2 class="display-title">${t("Rest")}</h2>
+ <h2 class="display-title">${t("Rest")}</h2>
  <strong class="rest-overlay__count" data-timer="overlay-rest" role="timer" aria-label="${t("Remaining rest time")}">${rest?timerLabel(remaining):"00:00"}</strong>
- <span class="rest-overlay__state" data-rest-state>${!rest?t("Timer is not running"):remaining===0?t("Rest complete"):paused?t("Paused"):t("Time to recover")}</span>
- <p class="muted" id="rest-timer-instructions">${t("Your countdown stays accurate when the app is in the background.")}</p>
+ <span class="rest-overlay__state" data-rest-state>${!rest?t("Timer is not running"):remaining===0?t("Rest complete"):paused?t("Paused"):t("Counting down")}</span>
  <div class="rest-overlay__adjust" role="group" aria-label="${t("Adjust rest duration")}">
- <button type="button" class="btn" data-act="timeradjust" data-seconds="-15" ${!rest?"disabled":""}>${t("−15 sec")}</button>
- <button type="button" class="btn" data-act="timeradjust" data-seconds="15" ${!rest?"disabled":""}>${t("+15 sec")}</button></div>
+ <button type="button" class="btn" data-act="timeradjust" data-seconds="-15" aria-label="${t("Subtract 15 seconds")}" ${!rest?"disabled":""}>${t("−15s")}</button>
+ <button type="button" class="btn" data-act="timeradjust" data-seconds="15" aria-label="${t("Add 15 seconds")}" ${!rest?"disabled":""}>${t("+15s")}</button></div>
  <div class="rest-overlay__buttons" role="group" aria-label="${t("Rest timer controls")}">
  <button type="button" class="btn primary" data-act="${paused?"timerresume":"timerpause"}" ${!rest?"disabled":""}>${paused?t("Resume rest"):t("Pause rest")}</button>
  <button type="button" class="btn" data-act="timerskip" ${!rest?"disabled":""}>${t("Skip rest")}</button></div>
@@ -907,8 +909,11 @@ function updateTimers(){
  if(!S.ready||(!activeWorkoutId()&&S.tab!=="log"))return;
  const {draft:d}=timerContext(),rest=d.restTimer;
  const restText=!rest?"—":timerTools.remaining(rest)>0?timerLabel(timerTools.remaining(rest)):t("Done");
+ // The countdown isn't read out each second; its start and its end are, once.
+ const restPhase=!rest?"none":timerTools.remaining(rest)>0?"running":"done";
+ if(restPhase!==lastRestPhase){if(lastRestPhase!==null&&restPhase==="running"&&lastRestPhase!=="running")announce(t("Rest started, {time}",{time:timerLabel(timerTools.remaining(rest))}));else if(restPhase==="done"&&lastRestPhase==="running")announce(t("Rest complete"));lastRestPhase=restPhase;}
  const restState=document.querySelector('[data-rest-state]');
- if(restState){const text=!rest?t("Timer is not running"):timerTools.remaining(rest)===0?t("Rest complete"):rest.pausedRemainingMs!=null?t("Paused"):t("Time to recover");if(restState.textContent!==text)restState.textContent=text;}
+ if(restState){const text=!rest?t("Timer is not running"):timerTools.remaining(rest)===0?t("Rest complete"):rest.pausedRemainingMs!=null?t("Paused"):t("Counting down");if(restState.textContent!==text)restState.textContent=text;}
  const track=document.querySelector('[data-rest-progress]');
  if(track&&rest?.durationSeconds)track.style.width=Math.min(100,Math.round(timerTools.remaining(rest)/rest.durationSeconds*100))+"%";
  for(const el of document.querySelectorAll('[data-timer]')){
@@ -988,8 +993,11 @@ const isAssisted=name=>resolveExerciseMetadata(name)?.equipment==="assisted";
 // The single weight suggestion per exercise; it never edits the draft unless the user taps Fill.
 function progressionHint(e,definition,group="",i=0,result=suggestionFor(e,definition)){
  const tv={weight:result.weight,unit:result.unit},assisted=isAssisted(e.name),title=result.weight==null?t("No load suggestion"):result.kind==="increase"?(assisted?t("Try {weight} {unit} assistance",tv):t("Try {weight} {unit}",tv)):(assisted?t("Stay at {weight} {unit} assistance",tv):t("Stay at {weight} {unit}",tv));
- const fillable=result.weight!=null&&e.sets.some(s=>s.completed!==true&&String(s.w??"").trim()==="");
- return `<div class="progression-hint suggestion kind-${esc(result.kind)}" role="status">${icon('trend')}<span><strong>${esc(title)}</strong><small>${esc(result.reason)}</small></span>${fillable?`<button type="button" class="btn small" data-act="applysuggestion" data-g="${group}" data-i="${i}" aria-label="${t("Fill {weight} {unit} into empty {name} sets",{weight:esc(result.weight),unit:esc(result.unit),name:esc(e.name)})}">${t("Fill")}</button>`:""}</div>`;
+  const fillable=result.weight!=null&&e.sets.some(s=>s.completed!==true&&String(s.w??"").trim()==="");
+ // Once today's sets pass the suggestion, it says where it came from instead of contradicting them.
+ const todayTop=Math.max(0,...e.sets.filter(s=>s.completed===true&&(s.type||"working")==="working").map(s=>num(s.w)||0));
+ const reason=!assisted&&result.weight!=null&&todayTop>result.weight?t("From your last session. Today you've already lifted {weight} {unit}.",{weight:tidy(todayTop,e.unit),unit:e.unit}):result.reason;
+ return `<div class="progression-hint suggestion kind-${esc(result.kind)}" role="status">${icon('trend')}<span><strong>${esc(title)}</strong><small>${esc(reason)}</small></span>${fillable?`<button type="button" class="btn small" data-act="applysuggestion" data-g="${group}" data-i="${i}" aria-label="${t("Fill {weight} {unit} into empty {name} sets",{weight:esc(result.weight),unit:esc(result.unit),name:esc(e.name)})}">${t("Fill")}</button>`:""}</div>`;
 }
 // One recommendation per exercise: the weight suggestion leads, and last time and the numbers
 // to beat sit one tap down so the sets stay near the top. A new best shows as it happens.
@@ -1116,11 +1124,11 @@ function sessionSheet(){
  const startAction=clock.state==="running"?"clockpause":"clockstart";
  const startLabel=clock.state==="running"?t("Pause workout"):clock.state==="paused"?t("Resume workout"):clock.state==="stopped"?t("Restart workout timer"):t("Start workout timer");
  return `${sheetHead(t("Session options"),esc(day.name),`<span>${clockState(clock)}</span> <strong data-timer="workout-panel">${timerLabel(timerTools.workoutElapsed(clock))}</strong>`)}
- <div class="sheet-group"><p class="eyebrow">${t("Workout timer")}</p><div class="row-actions"><button type="button" class="btn" data-act="${startAction}">${startLabel}</button><button type="button" class="btn" data-act="clockstop" ${clock.state==="idle"||clock.state==="stopped"?"disabled":""}>${t("Stop timer")}</button><button type="button" class="btn ghost" data-act="clockreset">${t("Reset timer")}</button></div><p class="muted">${t("Stopping the timer keeps your workout draft.")}</p></div>
+ <div class="sheet-group"><p class="eyebrow">${t("Workout timer")}</p><button type="button" class="btn" data-act="${startAction}">${startLabel}</button><details class="sheet-more" data-disclosure="timer-more" ${openDisclosures.has("timer-more")?"open":""}><summary>${t("Stop or reset the timer")}</summary><div class="row-actions two"><button type="button" class="btn" data-act="clockstop" ${clock.state==="idle"||clock.state==="stopped"?"disabled":""}>${t("Stop timer")}</button><button type="button" class="btn ghost" data-act="clockreset">${t("Reset timer")}</button></div><p class="muted">${t("Stopping the timer keeps your workout draft.")}</p></details></div>
  <div class="sheet-group"><p class="eyebrow">${t("Rest")}</p><div class="sheet-grid"><label class="field-label">${t("Rest duration")}<select data-act="restpreset" aria-label="${t("Rest duration")}">${[...new Set([30,60,90,120,180,240,300,d.restSeconds])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${d.restSeconds===n?"selected":""}>${restLabel(n)}</option>`).join("")}</select></label><button type="button" class="btn" data-act="reststart">${t("Start rest")}</button></div>
  <details class="training-rest"><summary>${t("Rest between exercises &amp; supersets")}</summary>${[["betweenExercisesRest",t("Between exercises (seconds)"),120],["supersetTransitionRest",t("Between superset exercises (seconds)"),0],["supersetRoundRest",t("After a superset round (seconds)"),90]].map(([key,label,fallback])=>`<label class="field-label">${label}<input type="number" min="0" max="600" data-f="${key}" data-key="${key}" value="${d[key]??fallback}"></label>`).join("")}<p class="muted">${t("Link 2 to 4 exercises in a row from their options, or save the superset in the workout editor. A set-specific rest overrides these defaults. Zero means no timer.")}</p></details></div>
- <div class="sheet-group"><label class="field-label session-date">${t("Workout date")}<input type="date" data-f="date" data-key="date" value="${esc(d.date)}"></label><label class="field-label" for="notes">${t("Notes")}</label><textarea id="notes" data-f="notes" data-key="notes" rows="2" placeholder="${t("Energy, sleep, a new best…")}">${esc(d.notes)}</textarea></div>
- <div class="sheet-group"><p class="eyebrow">${t("This workout")}</p><div class="row-actions two"><button type="button" class="btn" data-act="opensheet" data-sheet="swap">${icon('swap')} ${t("Switch workout")}</button><button type="button" class="btn danger" data-act="discardworkout">${S.armedDelete==="draft:"+day.id?t("Tap again to discard"):t("Discard workout")}</button></div><p class="muted">${t("Switching keeps what you logged here. Discarding removes it and cannot be undone.")}</p></div>
+ <details class="sheet-group sheet-more" data-disclosure="session-notes" ${openDisclosures.has("session-notes")?"open":""}><summary>${t("Date and notes")}</summary><label class="field-label session-date">${t("Workout date")}<input type="date" data-f="date" data-key="date" value="${esc(d.date)}"></label><label class="field-label" for="notes">${t("Notes")}</label><textarea id="notes" data-f="notes" data-key="notes" rows="2" placeholder="${t("Energy, sleep, a new best…")}">${esc(d.notes)}</textarea></details>
+ <div class="sheet-group"><p class="eyebrow">${t("This workout")}</p><div class="row-actions two"><button type="button" class="btn" data-act="opensheet" data-sheet="swap">${icon('swap')} ${t("Switch workout")}</button><button type="button" class="btn danger" data-act="discardworkout">${S.armedDelete==="draft:"+day.id?t("Tap again to discard"):t("Discard workout")}</button></div><p class="muted">${t("Switching keeps what you logged here. After discarding, you have a few seconds to undo.")}</p></div>
  <div class="sheet-actions"><button type="button" class="btn primary" data-act="closesheet">${t("Done")}</button></div>`;
 }
 function exerciseSheet(g,i){
@@ -1168,11 +1176,12 @@ function dropControls(e,s,g,i,j){
  const {percent,count}=dropPlan(e,i,g),at=`data-g="${g}" data-i="${i}" data-j="${j}"`,start=num(s.w);
  let load=start;const steps=start>0?Array.from({length:count},()=>load=roundLoad(load*(1-percent/100))):[];
  const preview=start>0?`${+start.toFixed(2)} → ${steps.join(" → ")} ${esc(e.unit)}`:t("Enter this set's weight to see the drops.");
- return `<div class="sheet-group drop-chain"><p class="eyebrow">${t("Drop sets")}</p>
+  const open=s.type==="drop"||s.type==="reverse-drop";
+  return `<details class="sheet-group drop-chain sheet-more" data-disclosure="drops" ${open||openDisclosures.has("drops")?"open":""}><summary>${t("Drop sets")}</summary>
   <div class="sheet-grid"><label class="field-label">${t("Drop by")}<select data-act="droppercent" ${at} aria-label="${t("{name} drop percentage",{name:esc(e.name||t("Exercise"))})}">${DROP_PERCENTS.map(p=>`<option value="${p}" ${p===percent?"selected":""}>${p}%</option>`).join("")}</select></label><label class="field-label">${t("Drops")}<select data-act="dropcount" ${at} aria-label="${t("{name} number of drops",{name:esc(e.name||t("Exercise"))})}">${[1,2,3].map(n=>`<option value="${n}" ${n===count?"selected":""}>${n}</option>`).join("")}</select></label></div>
   <p class="drop-preview ${start>0?"":"is-empty"}" aria-live="polite">${preview}</p>
   <div class="row-actions two"><button type="button" class="btn ghost" data-act="chainset" data-kind="drop" ${at}>${t("+ {n} drop sets",{n:count})}</button><button type="button" class="btn ghost" data-act="chainset" data-kind="reverse-drop" ${at}>${t("+ Reverse drop")}</button></div>
-  <p class="muted">${t("Saved for this exercise. Drops count toward volume, not hard sets.")}</p></div>`;
+   <p class="muted">${t("Saved for this exercise. Drops count toward volume, not hard sets.")}</p></details>`;
 }
 function setSheet(g,i,j){
  const d=getDraft(S.dayId),e=(g==="x"?d.extra:d.ex)[i],s=e?.sets[j];if(!s)return "";
@@ -1182,8 +1191,8 @@ function setSheet(g,i,j){
  const step=Math.round(convertIncrement(amount,e.incrementUnit||saved.incrementUnit||e.unit,e.unit)*100)/100;
  const at=`data-g="${g}" data-i="${i}" data-j="${j}"`;
  return `${sheetHead(esc(name),t("Set {n}",{n:j+1}),`${esc(String(s.w??"").trim()||"—")} ${esc(e.unit)} × ${esc(String(s.r??"").trim()||"—")}`)}
- <div class="sheet-group"><p class="eyebrow" id="set-type-label">${t("Set type")}</p><div class="seg" role="group" aria-labelledby="set-type-label">${[["working",t("Working")],["warmup",t("Warm-up")],["drop",t("Drop")],["reverse-drop",t("Rev. drop")]].map(([type,l])=>`<button type="button" data-act="settype" data-type="${type}" ${at} aria-pressed="${(s.type||"working")===type}">${l}</button>`).join("")}</div></div>
- <div class="sheet-grid"><label class="field-label">${t("Reps in reserve")}<input type="number" min="0" max="10" step="1" inputmode="numeric" aria-label="${t("{name} set {n} RIR",sv)}" data-f="rir" ${at} data-key="rir-${g}-${i}-${j}" value="${s.rir??""}" placeholder="—"></label><label class="field-label">${t("Rest after (sec)")}<input type="number" min="0" max="600" step="5" data-f="setrest" ${at} data-key="setrest-${g}-${i}-${j}" value="${s.restSeconds??""}" placeholder="${t("Default")}"></label></div>
+ <div class="sheet-group"><p class="eyebrow" id="set-type-label">${t("Set type")}</p><div class="seg" role="group" aria-labelledby="set-type-label">${[["working",t("Working")],["warmup",t("Warm-up")],["drop",t("Drop")],["reverse-drop",t("Reverse drop")]].map(([type,l])=>`<button type="button" data-act="settype" data-type="${type}" ${at} aria-pressed="${(s.type||"working")===type}">${l}</button>`).join("")}</div></div>
+ <div class="sheet-grid"><label class="field-label">${t("Reps in reserve")}<input type="number" min="0" max="10" step="1" inputmode="numeric" aria-label="${t("{name} set {n} RIR",sv)}" data-f="rir" ${at} data-key="rir-${g}-${i}-${j}" value="${s.rir??""}" placeholder="—"></label><label class="field-label">${t("Rest after (s)")}<input type="number" min="0" max="600" step="5" data-f="setrest" ${at} data-key="setrest-${g}-${i}-${j}" value="${s.restSeconds??""}" placeholder="${t("Default")}"></label></div>
  <div class="sheet-group"><p class="eyebrow">${t("Weight")}</p><div class="row-actions"><button type="button" class="btn" data-act="adjustweight" ${at} data-direction="-1" aria-label="${t("Decrease {name} set {n} weight",sv)}" ${s.completed?"disabled":""}>− ${step}</button><button type="button" class="btn" data-act="adjustweight" ${at} data-direction="1" aria-label="${t("Increase {name} set {n} weight",sv)}" ${s.completed?"disabled":""}>+ ${step}</button>${ph?`<button type="button" class="btn ghost" data-act="uselastset" ${at} aria-label="${t("Use previous {name} set {n}",sv)}" ${s.completed?"disabled":""}>${t("Use last: {weight} {unit} × {reps}",{weight:esc(ph.w),unit:esc(e.unit),reps:esc(ph.r)})}</button>`:""}</div></div>
  <label class="toggle-row"><span>${t("Taken to failure")}</span><input type="checkbox" data-act="setfailure" ${at} ${s.toFailure?"checked":""}></label>
  ${measureOf(e)==="reps"&&(s.type||"working")==="working"?prAttemptControls(e,s,g,i,j):""}
@@ -1204,7 +1213,7 @@ function exerciseCard(d,e,i,isOpen,group="base"){
   const muscles=name.trim()?muscleSummary(name):"";
   const next=!isExtra&&i<d.ex.length-1?d.ex[i+1]:null;
   return `<details class="ex active-exercise focused-exercise ${allDone?"is-done":""}" data-exercise-id="${id}" ${isOpen?"open":""} data-exercise-search-item="${esc([name,...(e?[e.n,...(e.alt||[])]:[])].join(" "))}">
-   <summary class="focused-exercise-summary">${exerciseThumbnail(name)}<span class="focused-exercise-summary-title">${name?exName(name):t("Extra exercise")}<small>${t("{done}/{total} sets",{done,total:de.sets.length})}${e?`, ${m==="time"?t("{lo}–{hi} seconds",{lo:e.lo,hi:e.hi}):m==="distance"?(du==="yd"?t("{lo}–{hi} yards",{lo,hi}):t("{lo}–{hi} meters",{lo,hi})):t("{lo}–{hi} reps",{lo:e.lo,hi:e.hi})}`:""}${superset}</small></span>${allDone?`<span class="done-badge" role="img" aria-label="${t("All sets done")}">${icon('check')}</span>`:`<span class="set-count ${done?"is-part":""}" aria-hidden="true">${done}/${de.sets.length}</span>`}<span class="ex-chevron" aria-hidden="true">${icon('down')}</span></summary>
+   <summary class="focused-exercise-summary">${exerciseThumbnail(name)}<span class="focused-exercise-summary-title">${name?exName(name):t("Extra exercise")}<small><span class="sr-only">${t("{done}/{total} sets",{done,total:de.sets.length})}</span><span aria-hidden="true">${t("{n} sets",{n:de.sets.length})}</span>${e?`${listComma()}${m==="time"?t("{lo}–{hi} seconds",{lo:e.lo,hi:e.hi}):m==="distance"?(du==="yd"?t("{lo}–{hi} yards",{lo,hi}):t("{lo}–{hi} meters",{lo,hi})):t("{lo}–{hi} reps",{lo:e.lo,hi:e.hi})}`:""}${superset}</small></span>${allDone?`<span class="done-badge" role="img" aria-label="${t("All sets done")}">${icon('check')}</span>`:`<span class="set-count ${done?"is-part":""}" aria-hidden="true">${done}/${de.sets.length}</span>`}<span class="ex-chevron" aria-hidden="true">${icon('down')}</span></summary>
    <div class="focused-exercise-body">
     <div class="exercise-head">${e?`<div class="target-block"><p class="target">${m==="time"?t("Target <b>{sets} × {lo}–{hi} sec</b> hold",{sets:e.s,lo:e.lo,hi:e.hi}):m==="distance"?(du==="yd"?t("Target <b>{sets} × {lo}–{hi} yd</b> each",{sets:e.s,lo,hi}):t("Target <b>{sets} × {lo}–{hi} m</b> each",{sets:e.s,lo,hi})):t("Target <b>{sets} × {lo}–{hi}</b>",{sets:e.s,lo:e.lo,hi:e.hi})}</p>${muscles?muscleTargetHTML(name):""}</div>`:isExtra?`<input type="text" class="ex-name" list="exercise-name-suggestions" aria-label="${t("Extra exercise name")}" placeholder="${t("Exercise name")}" data-f="xname" data-i="${i}" data-key="xname-${i}" value="${esc(name)}">`:`<p class="target">${t("Saved exercise · not in the current template")}</p>`}<button type="button" class="btn small ghost ex-options" data-act="opensheet" data-sheet="exercise" data-g="${g}" data-i="${i}" aria-label="${name?t("Exercise options for {name}",{name:esc(name)}):t("Exercise options for extra exercise")}">${icon('sliders')}<span>${t("Options")}</span></button></div>
     ${name.trim()?(m==="reps"?coachBlock(de,e,g,i,lb,id):lb.html):""}
@@ -2070,8 +2079,9 @@ $("#app").addEventListener("click", async e => {
   if(act==="discardworkout"){
    const id=S.dayId,key="draft:"+id;
    if(S.armedDelete!==key){S.armedDelete=key;render();return;}
-   delete S.drafts[id];if(timerWorkoutId===id)timerWorkoutId=null;
-   saveDrafts();S.dayId=nextDayId();navigateView("home");toast(t("Workout discarded"));return;
+    const removed=S.drafts[id];delete S.drafts[id];if(timerWorkoutId===id)timerWorkoutId=null;
+    saveDrafts();S.dayId=nextDayId();navigateView("home");
+    toast(t("Workout discarded"),{label:t("Undo"),run:()=>{if(S.drafts[id])return;S.drafts[id]=removed;S.dayId=id;S.armedDelete=null;saveDrafts();render();}});return;
   }
   if(act==="snoozebackup"){try{localStorage.setItem("gt-backup-snooze",String(Date.now()+7*86400000));render();}catch{toast(t("Could not save reminder preference."));}return;}
   if(act==="progresslift"){S.progressEx=b.dataset.name;if(S.tab==="lifts"){render();window.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});}else navigateView("lifts");return;}
@@ -2189,7 +2199,7 @@ $("#app").addEventListener("click", async e => {
     if(problem&&problem.field==="r"&&target&&measureOf(grp())==="reps"&&!String(entry.r??"").trim())problem.message=t("Type the reps you did. The target is {range}.",{range:target});
     if(problem){showSetIssue({key,g,i,j,...problem});return;}
     if(unlikelyWeight(entry,grp())&&!(setIssue?.key===key&&setIssue.confirm===String(entry.w))){showSetIssue({key,g,i,j,field:"w",confirm:String(entry.w),message:t("{weight} {unit} is far heavier than anything you've logged. Check it, or tick again to log it.",{weight:tidy(num(entry.w),grp().unit),unit:grp().unit})});return;}
-    setIssue=null;}entry.completed=true;entry.completedAt=new Date().toISOString();{const prBest=historicBest(grp());if(isPRSet(entry,prBest)){prJustHit=`${b.dataset.g||""}-${b.dataset.i}-${b.dataset.j}`;setTimeout(()=>{prJustHit="";},1500);}if(isPRSet(entry,prBest))toast(t("New PR! {weight} × {reps} beats your best of {bestWeight} × {bestReps}.",{weight:tidy(num(entry.w),grp().unit),reps:num(entry.r),bestWeight:tidy(prBest.weight,grp().unit),bestReps:prBest.reps}));}const d=getDraft(S.dayId);timerWorkoutId=S.dayId;const exercise=grp();let seconds=resolveRestSeconds({set:entry,exercise,draft:d,defaults:settingFor(exercise,+b.dataset.i,b.dataset.g),globalRestSeconds:S.globalRestSeconds});
+    setIssue=null;}entry.completed=true;entry.completedAt=new Date().toISOString();{const prBest=historicBest(grp());if(isPRSet(entry,prBest)){prJustHit=`${b.dataset.g||""}-${b.dataset.i}-${b.dataset.j}`;setTimeout(()=>{prJustHit="";},1500);}}const d=getDraft(S.dayId);timerWorkoutId=S.dayId;const exercise=grp();let seconds=resolveRestSeconds({set:entry,exercise,draft:d,defaults:settingFor(exercise,+b.dataset.i,b.dataset.g),globalRestSeconds:S.globalRestSeconds});
 const index=+b.dataset.i,round=+b.dataset.j,group=b.dataset.g!=="x"?supersetGroup(d.ex,index):[index];
 if(entry.toFailure)entry.rir=0;
 if(group.length>1){

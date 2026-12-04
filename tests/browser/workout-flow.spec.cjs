@@ -64,10 +64,10 @@ test('browsing does not start a timer; explicit pause, resume, stop and reset su
  await advance(60000);await expect(elapsed(page)).toHaveText(paused);
  await reloadPage(page);await expect(page.locator('.today-workout [data-clock-state]')).toHaveText('Paused');await expect(elapsed(page)).toHaveText(paused);
  await enterSession(page);await advance(5000);await expect(elapsed(page)).not.toHaveText(paused);
- let options=await sessionOptions(page);await options.getByRole('button',{name:'Stop timer',exact:true}).click();await closeSheet(page);await page.waitForTimeout(500);
+ let options=await sessionOptions(page);await options.getByText('Stop or reset the timer').click();await options.getByRole('button',{name:'Stop timer',exact:true}).click();await closeSheet(page);await page.waitForTimeout(500);
  const stopped=await elapsed(page).textContent();await advance(60000);await expect(elapsed(page)).toHaveText(stopped);
  await reloadPage(page);await expect(page.locator('.today-workout [data-clock-state]')).toHaveText('Stopped');await expect(elapsed(page)).toHaveText(stopped);
- await enterSession(page);options=await sessionOptions(page);await options.getByRole('button',{name:'Reset timer',exact:true}).click();await closeSheet(page);await page.waitForTimeout(500);
+ await enterSession(page);options=await sessionOptions(page);await options.getByText('Stop or reset the timer').click();await options.getByRole('button',{name:'Reset timer',exact:true}).click();await closeSheet(page);await page.waitForTimeout(500);
  await expect(elapsed(page)).toHaveText('00:00');
  await expect(page.getByRole('spinbutton',{name:'Barbell row set 1 reps',exact:true})).toHaveValue('8');
 });

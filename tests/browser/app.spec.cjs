@@ -102,7 +102,7 @@ test('rest and workout timers recover from reload and support controls',async({p
  await dialog.locator('[data-act="timerskip"]').click();
  await expect(page.locator('[data-timer="rest"]')).toHaveCount(0);
  await page.getByRole('button',{name:'Session options',exact:true}).click();
- await page.locator('.sheet [data-act="clockreset"]').click();await closeSheet(page);
+ await page.getByText('Stop or reset the timer').click();await page.locator('.sheet [data-act="clockreset"]').click();await closeSheet(page);
  await expect(page.locator('[data-timer="workout"]')).toHaveText('00:00');
 });
 
@@ -301,13 +301,13 @@ test('the review checkbox includes sets that have reps but no tick',async({page}
  await logSet(page,'Barbell row',1,{w:60,r:8});
  await setWeight(page,2).fill('60');await setReps(page,2).fill('6');
  await page.getByRole('button',{name:'Finish workout',exact:true}).click();
- await page.getByLabel('Notes (optional)').fill('Felt strong');
+ await page.locator('#review-notes').fill('Felt strong');
  const include=page.getByRole('checkbox',{name:'Include them'});
  await include.check();
  await expect(include).toBeChecked();await expect(include).toBeFocused();
  await expect(page.locator('.session-review .stat').first()).toContainText('2');
  await expect(page.locator('.session-review-list')).toContainText('60 × 8, 60 × 6');
- await expect(page.getByLabel('Notes (optional)')).toHaveValue('Felt strong');
+ await expect(page.locator('#review-notes')).toHaveValue('Felt strong');
  await include.uncheck();await expect(page.locator('.session-review-list')).not.toContainText('60 × 6');
  await include.check();
  await page.getByRole('button',{name:'Save session',exact:true}).click();
@@ -608,12 +608,12 @@ test('completed session, draft cleanup and cursor survive immediate reload atomi
  await expect.poll(async()=>{const snapshot=await readSnapshot();return snapshot?.sessions?.length??0;}).toBe(1);
  const saved=await readSnapshot();
  expect(saved.drafts?.pullA).toBeUndefined();
- await page.reload();await enterSession(page);
+ await page.reload();await expect(page.locator('#status')).toContainText(/Saved/);
  await expect.poll(async()=>{const snapshot=await readSnapshot();return snapshot?.sessions?.length??0;}).toBe(1);
  await openNested(page,'history');
  await expect(page.locator('details.hist')).toHaveCount(1);
  await page.locator('nav.tabs [data-tab=home]').click();
- await expect(page.locator('.today-workout h2')).toHaveText('Push A');
+ await expect(page.locator('.today-workout')).toContainText('Next up: Push A');
 });
 
 test('PWA metadata and all icons resolve under GitHub Pages subpath',async({page})=>{

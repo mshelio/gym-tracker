@@ -3,12 +3,22 @@
 ## [Unreleased]
 
 ### Added
+- Discarding a workout can be undone for a few seconds from the message that confirms it.
+- The review names a set saved at 0 in an exercise that was otherwise loaded, so it can be fixed before saving.
+- Screen readers hear when a rest starts and when it ends, without the countdown being read every second.
 - On a wide screen (1200px and up), Today, Progress, Lifts, Body and Settings use a second column: the workout beside the week and your numbers, insights beside the charts, the lift chart beside its records, preferences beside your data. Phones and narrower windows keep one column.
 - When a search in Plan → Exercises finds nothing, **Add "<name>" as a new exercise** opens the muscle picker for it. Once you choose its main muscle it joins the list under that muscle.
 - Metric or imperial. The welcome asks "Metric or imperial?" (kilograms and meters, or pounds and yards) instead of kilograms or pounds, and Settings has a **Units** row in place of "Default weight unit". It sets the unit for new workouts; sets already logged keep theirs.
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- A personal record is drawn in ink, not red: the PR badge, the "New best" panel and the ticked record set no longer share the colour used for errors, warnings and deleting.
+- A new record is announced once, in the exercise's "New best" panel, instead of also in a message over the session toolbar.
+- The suggestion above the sets says where it came from once today's sets pass it ("From your last session. Today you've already lifted 220 lb.") instead of contradicting them.
+- The rest bar is one line: the time sits beside −15s, +15s and Skip rest, so the next set stays in view while you rest. The rest timer drops its filler lines, and every rest control writes seconds the same way ("−15s", "Rest after (s)").
+- Session options lead with one Pause or Resume button. Stop and reset fold under "Stop or reset the timer", and the date and notes under "Date and notes". In a set's options, the drop-set settings fold under "Drop sets" (open for a drop set), and "Rev. drop" is spelled out.
+- The review labels its notes "Notes", as Session options does, and no longer says "Saved on this device" under Save session before anything is saved; on a repeating plan it says "Saving moves PPL on to Push A."
+- A collapsed exercise shows its target ("3 sets, 6–8 reps") and its progress once, in the badge, instead of the set count twice.
 - Today knows when you've trained. After you save today's workout it says **Done for today** with the session's sets and what's next on your plan ("Next up: Pull A, Monday"), with **View session** first and **Train again** a step down, instead of offering the same workout again. Workout complete names that same next workout.
 - Muscle balance counts helper work at half, as the insights above it do, so the two agree and muscles worked mostly as helpers (glutes in a squat) appear. The muscle insight says it covers the last four weeks.
 - A calmer Progress overview. Volume is written in plain units ("9,660 kg lifted a week", "Volume (kg)") instead of "kg·reps", and its definition says what it is: the total weight you moved. Big numbers have thousands separators.

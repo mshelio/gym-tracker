@@ -40,6 +40,7 @@ test('a drop chain uses the chosen percentage and count',async({page})=>{
  await page.goto('/gym-tracker/');await enterSession(page);
  await page.getByRole('textbox',{name:'Barbell row set 1 weight in pounds',exact:true}).fill('100');
  await openSetOptions(page,'Barbell row',1);
+ await page.locator('.drop-chain>summary').click();
  await page.locator('[data-act=droppercent][data-i="0"][data-j="0"]').selectOption('25');
  await page.locator('[data-act=dropcount][data-i="0"][data-j="0"]').selectOption('2');
  await expect(page.locator('.drop-preview')).toHaveText('100 → 75 → 56.5 lb');
@@ -53,10 +54,10 @@ test('a drop chain uses the chosen percentage and count',async({page})=>{
 test('drop and reverse drop sequences suggest different weights without recording reps',async({page})=>{
  await page.goto('/gym-tracker/');await enterSession(page);
  await page.getByRole('textbox',{name:'Barbell row set 1 weight in pounds',exact:true}).fill('100');
- await openSetOptions(page,'Barbell row',1);await page.locator('[data-act=chainset][data-kind=drop][data-i="0"][data-j="0"]').click();await closeSheet(page);
+ await openSetOptions(page,'Barbell row',1);if(!await page.locator('.drop-chain[open]').count())await page.locator('.drop-chain>summary').click();await page.locator('[data-act=chainset][data-kind=drop][data-i="0"][data-j="0"]').click();await closeSheet(page);
  await expect(page.getByRole('textbox',{name:'Barbell row set 2 weight in pounds',exact:true})).toHaveValue('80');
  await expect(page.getByRole('spinbutton',{name:'Barbell row set 2 reps',exact:true})).toHaveValue('');
- await openSetOptions(page,'Barbell row',1);await page.locator('[data-act=chainset][data-kind=reverse-drop][data-i="0"][data-j="0"]').click();await closeSheet(page);
+ await openSetOptions(page,'Barbell row',1);if(!await page.locator('.drop-chain[open]').count())await page.locator('.drop-chain>summary').click();await page.locator('[data-act=chainset][data-kind=reverse-drop][data-i="0"][data-j="0"]').click();await closeSheet(page);
  await expect(page.getByRole('textbox',{name:'Barbell row set 2 weight in pounds',exact:true})).toHaveValue('110');
  await openNested(page,'data');await page.locator('[data-act=export]').click();const b=JSON.parse(await page.locator('#exportOut').inputValue());
  expect(b.drafts.pullA.ex[0].sets[1].type).toBe('reverse-drop');expect(b.drafts.pullA.ex[0].sets[0].restSeconds).toBe(0);

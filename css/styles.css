@@ -83,7 +83,7 @@ p.muted{font-size:14px}
 .tag-push{--type-soft:var(--push-soft);--type-text:var(--push-text)}
 .tag-legs{--type-soft:var(--legs-soft);--type-text:var(--legs-text)}
 .tag-other{--type-soft:var(--other-soft);--type-text:var(--other-text)}
-.tag-pr{background:var(--push);color:#0b0c0e}
+.tag-pr{background:var(--ink);color:var(--bg)}
 
 /* ---------- shell ---------- */
 .wrap{position:relative;max-width:672px;margin:0 auto;min-height:100vh}
@@ -212,10 +212,10 @@ select:hover{border-color:var(--muted)}
 .view-data .subnav{display:flex;background:none;border:0;padding:0}
 .view-data .subnav button{color:var(--ink);padding-block:0 0;padding-inline:2px 8px}
 details>summary{cursor:pointer}
-.analytics-detail,.analytics-table-details,.analytics-explanation,.analytics-breakdown,.training-rest,.exercise-library{border-top:1px solid var(--line);padding-top:4px}
-.analytics-detail>summary,.analytics-table-details>summary,.analytics-explanation>summary,.analytics-breakdown>summary,.training-rest>summary,.exercise-library>summary,.muscle-analytics details>summary{min-height:48px;display:flex;align-items:center;gap:8px;font-weight:600;list-style:none}
-.analytics-detail>summary::-webkit-details-marker,.analytics-table-details>summary::-webkit-details-marker,.analytics-explanation>summary::-webkit-details-marker,.analytics-breakdown>summary::-webkit-details-marker,.training-rest>summary::-webkit-details-marker,.exercise-library>summary::-webkit-details-marker{display:none}
-.analytics-detail>summary::after,.analytics-table-details>summary::after,.analytics-explanation>summary::after,.analytics-breakdown>summary::after,.training-rest>summary::after,.exercise-library>summary::after{content:"";margin-inline-start:auto;width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-3px);transition:transform .15s}
+.analytics-detail,.analytics-table-details,.analytics-explanation,.analytics-breakdown,.training-rest,.sheet-more,.exercise-library{border-top:1px solid var(--line);padding-top:4px}
+.analytics-detail>summary,.analytics-table-details>summary,.analytics-explanation>summary,.analytics-breakdown>summary,.training-rest>summary,.sheet-more>summary,.exercise-library>summary,.muscle-analytics details>summary{min-height:48px;display:flex;align-items:center;gap:8px;font-weight:600;list-style:none}
+.analytics-detail>summary::-webkit-details-marker,.analytics-table-details>summary::-webkit-details-marker,.analytics-explanation>summary::-webkit-details-marker,.analytics-breakdown>summary::-webkit-details-marker,.training-rest>summary::-webkit-details-marker,.sheet-more>summary::-webkit-details-marker,.exercise-library>summary::-webkit-details-marker{display:none}
+.analytics-detail>summary::after,.analytics-table-details>summary::after,.analytics-explanation>summary::after,.analytics-breakdown>summary::after,.training-rest>summary::after,.sheet-more>summary::after,.exercise-library>summary::after{content:"";margin-inline-start:auto;width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-3px);transition:transform .15s}
 details[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}
 .analytics-detail[open]{display:flex;flex-direction:column;gap:12px}
 h4{font-family:var(--display);font-stretch:condensed;font-weight:700;font-size:15px;color:var(--muted)}
@@ -407,7 +407,7 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .set-badge{font:700 condensed 12px var(--display);color:var(--push-text);margin-top:2px}
 .setrow input{height:54px;width:100%;text-align:center;font:700 condensed 26px var(--display);font-variant-numeric:tabular-nums;padding:0 4px;border-radius:14px;background:var(--field)}
 /* What last time suggests is quieter than what has been entered, so an empty row never reads as a logged one. */
-.setrow input::placeholder{font:500 18px var(--body);font-stretch:normal;color:var(--muted);opacity:1}
+.setrow input::placeholder{font:400 17px var(--body);font-stretch:normal;color:var(--muted);opacity:.85}
 .setrow input.is-target::placeholder{font-weight:400;font-size:15px;opacity:.7}
 .setrow input:not(:placeholder-shown){border-color:var(--muted)}
 .setrow input:focus{border:2px solid var(--accent-line)}
@@ -435,13 +435,13 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:6px}
 .pr-target{display:flex;flex-direction:column;gap:2px;margin:0;padding:10px 12px;border-radius:var(--radius-sm);background:var(--sunk);font-size:14px}
 .pr-target b{font:700 17px var(--display);font-variant-numeric:tabular-nums}
 .pr-target small{color:var(--muted);font-size:13px}
-.pr-target.is-hit{flex-direction:row;align-items:flex-start;gap:10px;background:var(--push-soft)}
+.pr-target.is-hit{flex-direction:row;align-items:flex-start;gap:10px;background:color-mix(in srgb,var(--ink) 6%,var(--surface,#fff));border-inline-start:3px solid var(--ink)}
 .pr-target.is-hit>span:last-child{display:flex;flex-direction:column;gap:2px}
 .pr-goal{margin:4px 0 10px;font:700 17px var(--display)}
 .pr-safety{margin:12px 0 0;padding-inline-start:20px;display:grid;gap:6px;font-size:14px;color:var(--muted)}
 .toggle-row small{display:block;font-size:13px;color:var(--muted);font-weight:400}
-.setrow.is-pr .setrow__label{color:var(--push-text)}
-.setrow.is-pr .set-complete[aria-pressed=true]{background:var(--push);border-color:var(--push)}
+.setrow.is-pr .setrow__label{color:var(--ink)}
+.setrow.is-pr .set-complete[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .setrow.is-pr.pr-new{animation:pr-pop .5s var(--ease-spring)}
 @keyframes pr-pop{0%{transform:scale(1)}40%{transform:scale(1.03)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.setrow.is-pr{animation:none}}
@@ -790,7 +790,7 @@ h1,h2,h3,.display-title,.section-title,.tile-title,.metric-value,.hero h2,.page-
 .eyebrow,.eyebrow-heading,.field-label,h4,.colhead,.edhead,.tag,.week-heading h2,.set-badge,.resume-bar__cta,.range-chip,.plan-step__num,.session-title h1{font-family:var(--body)!important;font-stretch:normal!important;font-weight:600}
 .eyebrow,.eyebrow-heading,.field-label,h4{font-size:14px}
 .tag{border-radius:var(--pill);padding:4px 10px;font-weight:700}
-.tag-pr{color:#2a0a05}
+.tag-pr{color:var(--bg)}
 .session-title h1{font-size:14px!important}
 
 /* Structure: fewer boxes. */
@@ -879,7 +879,7 @@ html[data-view="log"] .toast.show,html[data-view="review"] .toast.show,html[data
 progress{height:8px;border-radius:8px}
 progress::-webkit-progress-bar,progress::-webkit-progress-value,progress::-moz-progress-bar{border-radius:8px}
 .summary-mark{position:relative;border-radius:22px}
-.pr-list{border-color:color-mix(in srgb,var(--push) 45%,var(--line))}
+.pr-list{border-color:var(--line-strong)}
 
 /* Progress: a summary in words first, then the numbers that back it up. */
 .progress-summary{display:flex;flex-direction:column;gap:6px;padding:2px 2px 6px}
@@ -1349,3 +1349,17 @@ html[data-input=pointer] .pk-option:focus-visible{box-shadow:none}
 .hist-month:first-child{margin-top:4px}
 .hist-month span{font:500 14px var(--body)}
 .template-group{margin:16px 0 8px;font:600 14px var(--body);color:var(--muted)}
+
+/* ---------- one-line rest bar ----------
+   While resting, the next set stays visible: the time sits beside its three controls instead of above them. */
+.rest-bar{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}
+.rest-bar__track{grid-column:1 / -1}
+.rest-bar__main{width:auto;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:0;padding:8px 4px 10px 16px}
+.rest-bar__main small{display:none}
+.rest-bar__main strong{font-size:34px}
+.rest-bar__actions{padding:8px 10px 10px 6px;gap:6px}
+.rest-bar__actions .btn{min-height:42px;padding-inline:6px;font-size:15px}
+
+/* Less-used controls in a sheet fold under a plain summary line. */
+.sheet-more>summary{cursor:pointer;color:var(--ink)}
+.sheet-more[open]>summary{margin-bottom:6px}
