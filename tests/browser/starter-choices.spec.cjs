@@ -3,7 +3,7 @@ const {library}=require('./flow-helpers.cjs');
 test('starter workouts are editable and do not activate a plan or timer',async({page})=>{
  await page.setViewportSize({width:320,height:800});await page.goto('/gym-tracker/');await library(page);
  await page.locator('[data-act=reviewstarter][data-preset=full]').click();
- await expect(page.locator('[data-ed=name]')).toHaveValue('Full Body');
+ await expect(page.locator('[data-ed=name]')).toHaveValue('Full body');
  await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Back squat');
  await expect(page.locator('.edrow')).toHaveCount(5);
  await expect(page.locator('.resume-bar')).toHaveCount(0);

@@ -36,9 +36,9 @@ test('replacing all data asks in the page and switching back to merge cancels it
  let dialogs=0;page.on('dialog',d=>{dialogs++;d.dismiss();});
  await page.goto('/gym-tracker/');
  await page.getByRole('button',{name:'Settings',exact:true}).click();
- await page.getByRole('button',{name:/Data & Backups/}).click();
+ await page.getByRole('button',{name:/Data and backups/}).click();
  await page.locator('[data-act="export"]').click();
- await page.locator('#importText').fill(await page.locator('#exportOut').inputValue());
+ await page.locator('[data-disclosure=paste-backup]>summary').click();await page.locator('#importText').fill(await page.locator('#exportOut').inputValue());
  await page.locator('#importMode').selectOption('replace');
  await page.locator('[data-act="import"]').click();
  await expect(page.locator('#importResult')).toContainText(/0 sessions, 0 body entries,? and 0 saved workouts/);

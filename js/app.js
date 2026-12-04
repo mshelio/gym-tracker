@@ -1,4 +1,4 @@
-import { exerciseThumbnail, exercisePhotoDetail, exerciseImageFor } from "./exercise-images.js";
+import { exerciseThumbnail, exercisePhotoDetail, exerciseImageFor, exerciseVideoLink } from "./exercise-images.js";
 import { t, fmtNum, intlLocale, weekdayName, monthName, lang, isRTL, languagePreference, setLanguage, onLanguageChange, listComma, unitWord } from "./i18n.js";
 import "./locales/fr.js";
 import "./locales/ar.js";
@@ -636,28 +636,28 @@ function viewHome(){
  <div class="home-metrics"><button class="tile" data-act="homebody"><span class="eyebrow">${t("Body weight")}</span><strong class="metric-value">${body?esc(body.weight)+' <small>'+esc(bodyUnitOf(body))+'</small>':'—'}</strong><span class="muted">${body?esc(fmtDate(body.date)):t("No entries yet")}</span><span class="tile-action">${t("+ Log weight")}</span></button>${lastTile}</div>${backupReminder()}</section>`;
 }
 const STARTER_WORKOUTS={
- full:{name:"Full Body",description:"One balanced session · squat, push, pull and core",names:["Back squat","Dumbbell bench press","Seated cable row","Romanian deadlift","Cable crunch"]},
- upper:{name:"Upper Body",description:"Upper/lower split · chest, back, shoulders and arms",names:["Dumbbell bench press","Lat pulldown","Seated cable row","Lateral raise","EZ-bar curl","Triceps pushdown"]},
- lower:{name:"Lower Body",description:"Upper/lower split · legs, hips and core",names:["Back squat","Romanian deadlift","Leg extension","Lying leg curl","Standing calf raise","Cable crunch"]}
+ full:{name:"Full body",description:"One balanced session · squat, push, pull and core",names:["Back squat","Dumbbell bench press","Seated cable row","Romanian deadlift","Cable crunch"]},
+ upper:{name:"Upper body",description:"Upper/lower split · chest, back, shoulders and arms",names:["Dumbbell bench press","Lat pulldown","Seated cable row","Lateral raise","EZ-bar curl","Triceps pushdown"]},
+ lower:{name:"Lower body",description:"Upper/lower split · legs, hips and core",names:["Back squat","Romanian deadlift","Leg extension","Lying leg curl","Standing calf raise","Cable crunch"]}
 };
 // Saves a starter as a workout of its own, once. Returns it, or null after telling the user why not.
 async function saveStarter(key,name){
  const preset=STARTER_WORKOUTS[key];if(!preset)return null;
- const existing=S.custom.find(c=>c.name===preset.name||(name&&c.name===name));if(existing)return existing;
+ const same=(a,b)=>String(a||"").toLowerCase()===String(b||"").toLowerCase(),existing=S.custom.find(c=>same(c.name,preset.name)||(name&&same(c.name,name)));if(existing)return existing;
  const definitions=allDays().flatMap(d=>d.ex),ex=preset.names.map(n=>definitions.find(e=>e.n===n));
  if(ex.some(e=>!e)){toast(t("Some starter exercises are unavailable in this program. Create your own workout instead."));return null;}
- const saved={id:uid("c"),name:name||preset.name,type:"other",unit:(S.defaultUnit||DEFAULT_UNIT)==="kg"?"kg":"lb",ex:ex.map(e=>({n:e.n,s:3,lo:e.lo,hi:e.hi,alt:[],...(e.exerciseId?{exerciseId:e.exerciseId}:{})}))};
+ const saved={id:uid("c"),name:name||t(preset.name),type:"other",unit:(S.defaultUnit||DEFAULT_UNIT)==="kg"?"kg":"lb",ex:ex.map(e=>({n:e.n,s:3,lo:e.lo,hi:e.hi,alt:[],...(e.exerciseId?{exerciseId:e.exerciseId}:{})}))};
  try{await putCustom([...S.custom,saved]);}catch{toast(t("Couldn't save. Try again."));return null;}
  return saved;
 }
 function starterChoices(){
- const describe=(id,p)=>id==="full"?t("One balanced session · squat, push, pull and core"):id==="upper"?t("Upper/lower split · chest, back, shoulders and arms"):id==="lower"?t("Upper/lower split · legs, hips and core"):p.description;return `<section class="starter-choices" aria-label="${t("Starter workout choices")}"><h2 class="eyebrow">${t("Add from starters")}</h2><div class="chip-row">${Object.entries(STARTER_WORKOUTS).map(([id,p])=>`<button class="chip-btn" data-act="reviewstarter" data-preset="${id}" title="${esc(describe(id,p))}">${icon('plus')} ${esc(p.name)}</button>`).join("")}</div><p class="muted">${t("Starters open in the editor so you can review them before saving. Combine saved workouts into a schedule under Schedule.")}</p></section>`;
+ const describe=(id,p)=>id==="full"?t("One balanced session · squat, push, pull and core"):id==="upper"?t("Upper/lower split · chest, back, shoulders and arms"):id==="lower"?t("Upper/lower split · legs, hips and core"):p.description;return `<section class="starter-choices" aria-label="${t("Starter workout choices")}"><h2 class="eyebrow">${t("Add from starters")}</h2><div class="chip-row">${Object.entries(STARTER_WORKOUTS).map(([id,p])=>`<button class="chip-btn" data-act="reviewstarter" data-preset="${id}" title="${esc(describe(id,p))}">${icon('plus')} ${esc(t(p.name))}</button>`).join("")}</div><p class="muted">${t("Starters open in the editor so you can review them before saving. Combine saved workouts into a schedule under Schedule.")}</p></section>`;
 }
 function viewLibrary(){
  if(S.editing)return viewEditor();
  if(templateId&&getDay(templateId)){
   const day=getDay(templateId);
-  return `<button class="btn small ghost back-btn" data-act="closetemplate">${icon('back')} ${t("Workouts")}</button><section class="section template-detail type-${esc(day.type)}"><div class="hero-row"><p class="eyebrow">${t("Workout template")}</p>${typeTag(day.type)}</div><h2 class="display-title">${esc(day.name)}</h2><p class="muted">${t("{exercises} exercises, {sets} sets. Starting a session keeps this template unchanged.",{exercises:day.ex.length,sets:day.ex.reduce((n,e)=>n+e.s,0)})}</p><ol class="template-exercises">${day.ex.map(e=>`<li class="exercise-photo-row">${exerciseThumbnail(e.n)}<div><strong>${exName(e.n)}</strong><span class="muted">${t("{n} sets of {lo}–{hi} reps",{n:e.s,lo:e.lo,hi:e.hi})}</span>${exercisePhotoDetail(e.n,false,false)}</div></li>`).join("")}</ol><div class="row-actions two"><button class="btn primary" data-act="starttemplate" data-id="${esc(day.id)}">${t("Start this workout")}</button><button class="btn" data-act="${BASE_DAY[day.id]?'copytemplate':'editday'}" data-id="${esc(day.id)}">${BASE_DAY[day.id]?t("Customize a copy"):t("Edit template")}</button></div></section>`;
+  return `<button class="btn small ghost back-btn" data-act="closetemplate">${icon('back')} ${t("Workouts")}</button><section class="section template-detail type-${esc(day.type)}"><div class="hero-row"><p class="eyebrow">${t("Workout template")}</p>${typeTag(day.type)}</div><h2 class="display-title">${esc(day.name)}</h2><p class="muted">${t("{exercises} exercises, {sets} sets. Starting a session keeps this template unchanged.",{exercises:day.ex.length,sets:day.ex.reduce((n,e)=>n+e.s,0)})}</p><ol class="template-exercises">${day.ex.map(e=>`<li class="exercise-photo-row">${exerciseThumbnail(e.n)}<div><strong>${exName(e.n)}</strong><span class="muted">${t("{n} sets of {lo}–{hi} reps",{n:e.s,lo:e.lo,hi:e.hi})}</span>${exerciseVideoLink(e.n,false,true)}</div></li>`).join("")}</ol><div class="row-actions two"><button class="btn primary" data-act="starttemplate" data-id="${esc(day.id)}">${t("Start this workout")}</button><button class="btn" data-act="${BASE_DAY[day.id]?'copytemplate':'editday'}" data-id="${esc(day.id)}">${BASE_DAY[day.id]?t("Customize a copy"):t("Edit template")}</button></div></section>`;
  }
  // The workouts the active schedule uses come first, so the ones in play are not lost among the rest.
  const inPlan=new Set((activeSchedule()?.days||[]).filter(id=>typeof id==="string"&&getDay(id))),all=allDays(),mine=all.filter(d=>inPlan.has(d.id)),rest=all.filter(d=>!inPlan.has(d.id));
@@ -712,7 +712,7 @@ function viewExercises(){
 function viewSettings(){
  const theme=document.documentElement?.dataset?.themePreference||"system";
  return `<section class="section settings-form" aria-label="${t("Training settings")}"><h2 class="eyebrow">${t("Preferences")}</h2><label class="setting-row"><span>${t("Appearance")}</span><select id="theme-preference" aria-label="${t("Color theme")}">${['system','light','dark'].map(th=>`<option value="${th}" ${theme===th?'selected':''}>${th==='system'?t("Auto"):th==='light'?t("Light"):t("Dark")}</option>`).join('')}</select></label><label class="setting-row"><span>${t("Language")}</span><select id="language-preference" data-key="language-preference" aria-label="${t("Language")}">${[['auto',t("Auto")],['en','English'],['fr','Français'],['ar','العربية']].map(([v,label])=>`<option value="${v}" ${languagePreference()===v?'selected':''} ${v==='auto'?'':`lang="${v}"`}>${label}</option>`).join('')}</select></label><label class="setting-row"><span>${t("Units")}</span><select data-setting="unit">${[['kg',t("Metric")],['lb',t("Imperial")]].map(([u,label])=>`<option value="${u}" ${(S.defaultUnit||DEFAULT_UNIT)===u?'selected':''}>${label}</option>`).join('')}</select></label><p class="muted setting-help">${t("Metric uses kilograms and meters, imperial pounds and yards. It applies to new workouts and new distance exercises; sets you've already logged keep their units.")}</p><label class="setting-row"><span>${t("Default rest time")}</span><select data-setting="rest">${[...new Set([30,60,90,120,180,240,300,S.globalRestSeconds])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${S.globalRestSeconds===n?'selected':''}>${restLabel(n)}</option>`).join('')}</select></label><label class="setting-row check-setting"><span>${t("Show progression suggestions")}</span><input type="checkbox" data-act="progressiontoggle" ${S.progressionEnabled===false?'':'checked'}></label></section>
- <section class="section settings-data"><h2 class="eyebrow">${t("Your data")}</h2><p class="muted data-summary">${listWords([t("{n} sessions",{n:S.sessions.length}),t("{n} saved workouts",{n:allDays().length}),t("{n} body entries",{n:S.body.length})])}. ${backupLine()}</p><button class="btn" data-destination="data">${icon('download')} ${esc(t("Data & Backups"))}</button></section>
+ <section class="section settings-data"><h2 class="eyebrow">${t("Your data")}</h2><p class="muted data-summary">${listWords([t("{n} sessions",{n:S.sessions.length}),t("{n} saved workouts",{n:allDays().length}),t("{n} body entries",{n:S.body.length})])}. ${backupLine()}</p><button class="btn" data-destination="data">${icon('download')} ${esc(t("Data and backups"))}</button></section>
  <section class="section settings-updates" aria-labelledby="updates-heading"><h2 class="eyebrow" id="updates-heading">${t("App updates")}</h2><p class="muted">${t("The app updates itself when it can. Check now to get the newest version straight away. Your workouts and drafts stay on this device.")}</p><div class="row-actions"><button type="button" class="btn" data-check-updates>${icon('download')} ${t("Check for updates")}</button></div><p class="update-status muted" data-update-status role="status" aria-live="polite"></p><p class="muted small" data-app-version></p></section>
  <section class="section settings-help" aria-labelledby="help-heading"><h2 class="eyebrow" id="help-heading">${t("Help")}</h2><p class="muted">${t("See where everything is in five short steps, or read the full guide.")}</p><div class="row-actions"><button type="button" class="btn" data-act="tourstart">${tallyMark(5)} ${t("Take the tour")}</button><a class="btn ghost" href="https://github.com/mshelio/gym-tracker/wiki" target="_blank" rel="noopener">${t("User guide")}</a></div></section>`;
 }
@@ -773,7 +773,7 @@ function viewSessionSummary(){
 }
 /* ---------- render ---------- */
 const TAB_FOR={log:"home",review:"home",summary:"home",history:"progress",lifts:"progress",body:"progress",calendar:"progress",data:"more",library:"plan",exercises:"plan"};
-const TITLES=tab=>({home:t("Today"),plan:t("Plan"),library:t("Plan"),exercises:t("Plan"),history:t("Progress"),calendar:t("Progress"),progress:t("Progress"),lifts:t("Progress"),body:t("Progress"),more:t("Settings"),data:t("Data & Backups")})[tab];
+const TITLES=tab=>({home:t("Today"),plan:t("Plan"),library:t("Plan"),exercises:t("Plan"),history:t("Progress"),calendar:t("Progress"),progress:t("Progress"),lifts:t("Progress"),body:t("Progress"),more:t("Settings"),data:t("Data and backups")})[tab];
 function subnav(label,items){
  return `<nav class="subnav" aria-label="${label}">${items.map(([dest,text])=>`<button data-destination="${dest}" ${S.tab===dest||(dest==="history"&&S.tab==="calendar")?'aria-current="page"':''}>${text}</button>`).join("")}</nav>`;
 }
@@ -1361,11 +1361,11 @@ function viewCalendar(){
    <button class="icon-btn" data-act="calendarnext" aria-label="${t("Next month")}">${icon('next')}</button>
   </div></div>
   <div class="calendar-toolbar"><label class="inline-field">${t("View")} <select data-calendar-mode aria-label="${t("Calendar view")}"><option value="month" ${calendarMode==="month"?"selected":""}>${t("Month")}</option><option value="week" ${calendarMode==="week"?"selected":""}>${t("Week")}</option></select></label>
-  <p class="calendar-adherence" aria-live="polite">${stats.percent===null?t("Adherence: nothing to score yet"):t("Adherence: <b>{percent}%</b>",{percent:stats.percent})}${stats.percent===null?"":`<small>${t("{completed} completed, {skipped} skipped",{completed:stats.completed,skipped:stats.skipped})}</small>`}</p></div>
+  <p class="calendar-adherence" aria-live="polite">${stats.percent===null?t("Planned days done: nothing planned yet"):t("Planned days done: <b>{percent}%</b>",{percent:stats.percent})}${stats.percent===null?"":`<small>${t("{completed} completed, {skipped} skipped",{completed:stats.completed,skipped:stats.skipped})}</small>`}</p></div>
   <div class="calendar-weekdays" aria-hidden="true">${WEEKDAYS.map((d,i)=>`<span>${weekdayName(i,"narrow")}</span>`).join("")}</div>
   <div class="calendar-grid" role="group" aria-label="${t("{month} calendar",{month:esc(label)})}">${cards}</div>
   <div class="calendar-legend" aria-hidden="true"><span><i class="type-pull"></i>${t("Pull")}</span><span><i class="type-push"></i>${t("Push")}</span><span><i class="type-legs"></i>${t("Legs")}</span><span><i class="type-other"></i>${t("Other")}</span></div>
-  <p class="muted">${t("Unlogged days are not counted as missed. Projected dates are shown for weekly schedules only; repeating sequences do not imply calendar dates.")}</p>
+  <p class="muted">${t("Days without a log don't count as missed. Planned dates show for weekly schedules only.")}</p>
  </section>${detail}`;
 }
 function viewHistory(){
@@ -1436,7 +1436,8 @@ function chartSVG(points, color, unit){
   if (points.length < 2) return `<div class="empty">${t("Log this at least twice to see a trend line.")}</div>`;
   const displayed=sampleChartPoints(points);
   // Drawn at phone width so the 12px labels are not scaled down on a phone.
-  const W=300,H=180,P={l:36,r:12,t:22,b:28};
+  // On a wide screen the chart is drawn at its shown width, so its labels stay at 12px instead of scaling up.
+  const wide=typeof innerWidth==="number"&&innerWidth>=900,W=wide?520:300,H=wide?220:180,P={l:36,r:12,t:22,b:28};
   // Bounded-memory extrema: spread Math.min/Math.max fails for large histories.
   let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
   for(const p of points){if(p.x<x0)x0=p.x;if(p.x>x1)x1=p.x;if(p.y<y0)y0=p.y;if(p.y>y1)y1=p.y;}
@@ -1605,8 +1606,8 @@ function viewLifts(){
   const first = pts[0] ? pts[0].y : 0, last = pts.length ? pts[pts.length-1].y : 0;
   const change = first ? Math.round(((last-first)/first)*100) : 0;
   const record=(label,value,note)=>`<div class="pr-card"><span class="eyebrow">${label}</span><strong>${value}</strong>${note?`<small class="muted">${note}</small>`:""}</div>`;
-  return `${glossary(["e1rm","volume"],pu)}<section class="section lift-hero" aria-label="${t("Estimated one-rep max trend")}"><div class="lift-controls"><label class="field-label lift-picker">${t("Exercise")}<select aria-label="${t("Exercise")}" data-act="progressEx">${names.map(n=>`<option ${n===S.progressEx?"selected":""}>${esc(n)}</option>`).join("")}</select></label>${analyticsFilterBar(filter)}</div><p class="eyebrow">${t("Best estimated 1RM")}</p><div class="lift-value"><b>${tidyNumber(best)}</b><span>${esc(pu)}</span>${pts.length>1?`<span class="delta ${change>0?"up":change<0?"down":""}">${change>0?"▲ ":change<0?"▼ ":""}${t("{percent}% since first log",{percent:Math.abs(change)})}</span>`:""}</div>${chartSVG(pts, "var(--accent-line)", t("{unit} estimated 1RM",{unit:pu}))}<p class="muted">${t("Estimated 1RM uses the Epley formula on your best set each session, so heavier weights and extra reps both count as progress. Sessions logged in a different unit are converted.")}</p></section>
-   <div class="lift-side"><section class="pr-summary" aria-label="${t("Personal records")}"><h3>${t("Personal records")}</h3><div class="pr-grid">${record(t("Heaviest"),records.heaviest?String(Math.round(records.heaviest.value*100)/100)+" "+records.unit:"—",records.heaviest?t("× {reps}, {date}",{reps:records.heaviest.reps,date:esc(fmtDate(records.heaviest.date))}):"")}${record(t("Most reps"),records.mostReps?records.mostReps.value:"—",records.mostReps?t("at {weight} {unit}, {date}",{weight:tidyNumber(records.mostReps.weight),unit:records.unit,date:esc(fmtDate(records.mostReps.date))}):"")}${record(t("Best estimated 1RM"),records.estimated1RM?tidyNumber(records.estimated1RM.value)+" "+records.unit:"—","")}${record(t("Best exercise-session volume"),records.sessionVolume&&!isAssisted(S.progressEx)?fmtNum(Math.round(records.sessionVolume.value))+" "+records.unit:"—","")}</div><p class="muted">${t("Calculated for the selected exercise in matching sessions. Warm-up sets are excluded; drop sets contribute to volume. Ties share the record; estimated 1RM is calculated, not measured.")}</p></section>${progressHighlights(filtered)}</div>`;
+  return `${glossary(["e1rm","volume"],pu)}<section class="section lift-hero" aria-label="${t("Estimated one-rep max trend")}"><div class="lift-controls"><label class="field-label lift-picker">${t("Exercise")}<select aria-label="${t("Exercise")}" data-act="progressEx">${names.map(n=>`<option ${n===S.progressEx?"selected":""}>${esc(n)}</option>`).join("")}</select></label>${analyticsFilterBar(filter)}</div><p class="eyebrow">${t("Best estimated 1RM")}</p><div class="lift-value"><b>${tidyNumber(best)}</b><span>${esc(pu)}</span>${pts.length>1?`<span class="delta ${change>0?"up":change<0?"down":""}">${change>0?"▲ ":change<0?"▼ ":""}${t("{percent}% since first log",{percent:Math.abs(change)})}</span>`:""}</div>${chartSVG(pts, "var(--accent-line)", t("{unit} estimated 1RM",{unit:pu}))}</section>
+   <div class="lift-side"><section class="pr-summary" aria-label="${t("Personal records")}"><h3>${t("Personal records")}</h3><div class="pr-grid">${record(t("Heaviest"),records.heaviest?String(Math.round(records.heaviest.value*100)/100)+" "+records.unit:"—",records.heaviest?t("× {reps}, {date}",{reps:records.heaviest.reps,date:esc(fmtDate(records.heaviest.date))}):"")}${record(t("Most reps"),records.mostReps?records.mostReps.value:"—",records.mostReps?t("at {weight} {unit}, {date}",{weight:tidyNumber(records.mostReps.weight),unit:records.unit,date:esc(fmtDate(records.mostReps.date))}):"")}${record(t("Best exercise-session volume"),records.sessionVolume&&!isAssisted(S.progressEx)?fmtNum(Math.round(records.sessionVolume.value))+" "+records.unit:"—","")}</div><p class="muted">${t("Calculated for the selected exercise in matching sessions. Warm-up sets are excluded; drop sets contribute to volume. Ties share the record; estimated 1RM is calculated, not measured.")}</p></section>${progressHighlights(filtered)}</div>`;
 }
 function viewBody(){
   const filter=S.analyticsFilter||{from:"",to:"",workout:"",exercise:""};
@@ -1614,8 +1615,8 @@ function viewBody(){
   const visibleBody=S.body.filter(b=>(!filter.from||b.date>=filter.from)&&(!filter.to||b.date<=filter.to));
   const bpts = visibleBody.filter(b=>num(b.weight)).map(b=>({x:new Date(b.date+"T12:00:00").getTime(), y:conv(b.weight, bodyUnitOf(b), bu)}));
   const wpts = visibleBody.filter(b=>num(b.waist)).map(b=>({x:new Date(b.date+"T12:00:00").getTime(), y:waistShown(num(b.waist))}));
-  const recent = visibleBody.slice().reverse().slice(0,8).map(b => `<li><span>${esc(fmtDate(b.date))}</span><span>${b.weight?esc(b.weight)+" "+bodyUnitOf(b):""}${b.weight&&b.waist?", ":""}${b.waist?(waistUnit()==="in"?t("{waist} in waist",{waist:esc(fmtNum(waistShown(num(b.waist))))}):t("{waist} cm waist",{waist:esc(fmtNum(num(b.waist)))})):""}</span>
-    <button class="btn small ghost" data-act="delbody" data-id="${esc(b.id)}" aria-label="${t("Delete body entry {date}",{date:esc(fmtDate(b.date))})}">${t("Delete")}</button></li>`).join("");
+  const recent = visibleBody.slice().reverse().slice(0,8).map(b => `<li><span>${esc(fmtDate(b.date))}</span><span>${b.weight?esc(b.weight)+" "+bodyUnitOf(b):""}${b.weight&&b.waist?listComma():""}${b.waist?(waistUnit()==="in"?t("{waist} in waist",{waist:esc(fmtNum(waistShown(num(b.waist))))}):t("{waist} cm waist",{waist:esc(fmtNum(num(b.waist)))})):""}</span>
+    <button class="link-btn quiet-delete" data-act="delbody" data-id="${esc(b.id)}" aria-label="${t("Delete body entry {date}",{date:esc(fmtDate(b.date))})}">${t("Delete")}</button></li>`).join("");
   return `<section id="progress-body" class="section progress-body" aria-labelledby="body-heading"><h2 id="body-heading" class="section-title">${t("Log a measurement")}</h2>
       <div class="form-row">
         <label class="field-label">${t("Date")}<input type="date" id="bDate" value="${today()}"></label>
@@ -1630,11 +1631,11 @@ function viewBody(){
 }
 
 function viewData(){
-  return `<div class="data-grid" role="region" aria-label="${t("Backup and restore settings")}"><div class="section stack"><span class="panel-icon">${icon("download")}</span><h2 class="section-title">${t("Back up this device")}</h2>${backupStatus()}
-    <p class="muted">${t("Export workouts, schedules, schedule progress, session drafts and preferences in one JSON backup.")}</p><button class="btn primary" data-act="export">${t("Export app data (.json)")}</button>
-    <textarea id="exportOut" readonly hidden aria-label="${t("Exported JSON")}"></textarea><button class="btn" data-act="copyexport" id="copyBtn" hidden>${t("Copy JSON instead")}</button></div>
-    <div class="section stack"><span class="panel-icon">${icon("upload")}</span><h2 class="section-title">${t("Restore a backup")}</h2><p class="muted">${t("Supports Gym Tracker backup versions 1 through 4. Restoring never requires an account or network connection.")}</p><p class="muted">${t("Choose a backup or paste its JSON. The complete file is validated before saving.")}</p><label class="file-label">${t("Choose backup file")}<input type="file" id="importFile" accept="application/json,.json" aria-label="${t("Choose JSON backup")}"></label>
-    <label class="field-label">${t("Import mode")}<select id="importMode" aria-describedby="import-mode-help"><option value="merge">${t("Merge with existing data")}</option><option value="replace">${t("Replace all local app data")}</option></select></label><p id="import-mode-help" class="muted">${t("Merge combines records by ID. Replace deletes local records not included in the backup. Export your current data first.")}</p><p id="importResult" role="status" aria-live="polite" aria-atomic="true" hidden></p><textarea id="importText" placeholder="${t("Paste your backup JSON here…")}" aria-label="${t("Paste JSON backup")}"></textarea><button class="btn" data-act="import">${t("Review and import backup")}</button></div></div>
+  return `<div class="data-grid" role="region" aria-label="${t("Backup and restore settings")}"><div class="section stack"><h2 class="section-title">${t("Back up this device")}</h2>${backupStatus()}
+    <p class="muted">${t("Puts your workouts, schedules, drafts and settings in one file you can keep anywhere.")}</p><button class="btn primary" data-act="export">${t("Export a backup file")}</button>
+    <textarea id="exportOut" readonly hidden aria-label="${t("Exported JSON")}"></textarea><button class="btn" data-act="copyexport" id="copyBtn" hidden>${t("Copy the backup as text")}</button></div>
+    <div class="section stack"><h2 class="section-title">${t("Restore a backup")}</h2><p class="muted">${t("Works offline, with a backup from any version of Gym Tracker. The whole file is checked before anything changes.")}</p><label class="file-label">${t("Choose backup file")}<input type="file" id="importFile" accept="application/json,.json" aria-label="${t("Choose JSON backup")}"></label>
+    <label class="field-label">${t("Import mode")}<select id="importMode" aria-describedby="import-mode-help"><option value="merge">${t("Add to what's here")}</option><option value="replace">${t("Replace everything here")}</option></select></label><p id="import-mode-help" class="muted">${t("Adding keeps what's here and brings in the rest. Replacing deletes anything that isn't in the backup, so export one first.")}</p><p id="importResult" role="status" aria-live="polite" aria-atomic="true" hidden></p><details class="sheet-more paste-backup" data-disclosure="paste-backup" ${openDisclosures.has("paste-backup")?"open":""}><summary>${t("Paste a backup as text")}</summary><textarea id="importText" placeholder="${t("Paste the backup text here…")}" aria-label="${t("Backup text")}"></textarea></details><button class="btn" data-act="import">${t("Review and import backup")}</button></div></div>
     <details class="section program-details sheet-more"><summary>${t("Starter program file")}</summary><div><p class="eyebrow">${t("Default program")}</p><h2 class="section-title">${t("Your workouts, one simple file.")}</h2><p class="muted">${t("Loaded from <code>ppl-default-workouts.json</code> · {source}",{source:esc(programSource==="JSON file"?t("JSON file"):programSource==="Selected JSON file"?t("Selected JSON file"):programSource==="Saved program · file unavailable"?t("Saved program · file unavailable"):programSource)})}</p><p class="muted">${t("These are starter workouts. Use Plan {arrow} Schedule to choose your own order, rest days and weekly or repeating split.",{arrow:'<span class="dir-icon">→</span>'})}</p><div class="rotation">${ORDER.map(id=>`<span class="chip type-${BASE_DAY[id].type}">${esc(BASE_DAY[id].name)}</span>`).join('<span class="dir-icon">→</span>')}</div></div><div class="stack"><button class="btn" data-act="reloadprogram">${t("Reload program")}</button><label class="file-label">${t("Load program JSON")}<input type="file" id="programFile" accept="application/json,.json" aria-label="${t("Load default workout program")}"></label></div></details>`;
 }
 function updateSessionMeter(){
@@ -1825,7 +1826,7 @@ function welcomeMarkup(){
  else body=`${barbell("welcome-barbell")}<h1 id="welcome-title" tabindex="-1">${t("The bar is loaded")}</h1>
   <p class="welcome-lead">${t("Take a one-minute walk through the app: where to start a workout, how to plan your week, and where your progress and backups live.")}</p>`;
  const actions=i<3?`${i?`<button type="button" class="btn ghost" data-welcome="back">${t("Back a step")}</button>`:"<span></span>"}<button type="button" class="btn primary" data-welcome="next">${t("Continue")}</button>`
-  :`<button type="button" class="btn ghost" data-welcome="notour">${t("Skip the tour")}</button><button type="button" class="btn primary" data-welcome="tour">${tallyMark(5)} ${t("Show me around")}</button>`;
+  :`<button type="button" class="link-btn welcome-back" data-welcome="back">${t("Back a step")}</button><button type="button" class="btn ghost" data-welcome="notour">${t("Skip the tour")}</button><button type="button" class="btn primary" data-welcome="tour">${tallyMark(5)} ${t("Show me around")}</button>`;
  return `${welcomeBackdrop()}<div class="welcome-inner step-${i}">${top}<div class="welcome-body">${body}</div><div class="welcome-actions">${actions}</div></div>`;
 }function showWelcome(i){
  welcomeStep=i;
@@ -1870,13 +1871,16 @@ document.addEventListener("click",async event=>{
  if(act==="back")showWelcome(welcomeStep-1);
  else if(act==="next"){
   // A failed save keeps them on this step with the reason on screen.
-  if(welcomeStep===2){b.disabled=true;const saved=await applyWelcome();b.disabled=false;if(!saved)return;}
   showWelcome(welcomeStep+1);
  }
- else if(act==="skip"){markTour("dismissed");closeWelcome();}
+ else if(act==="skip"||act==="notour"||act==="tour"){
+  // The plan is saved only now, so stepping back from the last screen never saves it twice.
+  if(welcomeStep===3){b.disabled=true;const saved=await applyWelcome();b.disabled=false;if(!saved)return;}
+  if(act==="skip"){markTour("dismissed");closeWelcome();}
+  else if(act==="notour"){markTour("dismissed");closeWelcome();toast(t("You can take the tour any time from Settings."));}
+  else{closeWelcome();startTour();}
+ }
  else if(act==="restore"){markTour("dismissed");closeWelcome();navigateView("data");}
- else if(act==="notour"){markTour("dismissed");closeWelcome();toast(t("You can take the tour any time from Settings."));}
- else if(act==="tour"){closeWelcome();startTour();}
 });
 document.addEventListener("keydown",event=>{
  if(welcomeStep<0||event.key!=="Tab")return;
@@ -2090,7 +2094,7 @@ $("#app").addEventListener("click", async e => {
    const preset=STARTER_WORKOUTS[b.dataset.preset];if(!preset)return;
    const definitions=allDays().flatMap(d=>d.ex),ex=preset.names.map(name=>definitions.find(e=>e.n===name));
    if(ex.some(e=>!e)){toast(t("Some starter exercises are unavailable in this program. Create your own workout instead."));return;}
-   S.editing={id:uid("c"),name:preset.name,type:"other",unit:S.defaultUnit||DEFAULT_UNIT,ex:ex.map(e=>({...structuredClone(e),s:3}))};templateId=null;
+   S.editing={id:uid("c"),name:t(preset.name),type:"other",unit:S.defaultUnit||DEFAULT_UNIT,ex:ex.map(e=>({...structuredClone(e),s:3}))};templateId=null;
    if(S.tab!=="library")navigateView("library");else{render();window.scrollTo({top:0});}return;
   }
   // A starter chosen from Today is saved as it is and shown for review, so a newcomer never lands in the editor.

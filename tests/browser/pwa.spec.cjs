@@ -106,7 +106,7 @@ test('v4 backup restores saved draft into a separate browser profile',async({pag
  await expect(page.locator('[data-save-status]')).toHaveAttribute('data-state','saved');
  await page.getByRole('button',{name:'Minimize workout',exact:true}).click();
  await page.getByRole('button',{name:'Settings',exact:true}).click();
- await page.getByRole('button',{name:/Data & Backups/}).click();
+ await page.getByRole('button',{name:/Data and backups/}).click();
  await page.locator('[data-act="export"]').click();
  const json=await page.locator('#exportOut').inputValue();
  const backup=JSON.parse(json);
@@ -119,8 +119,8 @@ test('v4 backup restores saved draft into a separate browser profile',async({pag
   const restored=await profile.newPage();
   await restored.goto('/gym-tracker/');
   await restored.getByRole('button',{name:'Settings',exact:true}).click();
-  await restored.getByRole('button',{name:/Data & Backups/}).click();
-  await restored.locator('#importText').fill(json);
+  await restored.getByRole('button',{name:/Data and backups/}).click();
+  await restored.locator('[data-disclosure=paste-backup]>summary').click();await restored.locator('#importText').fill(json);
   await restored.locator('#importMode').selectOption('replace');
   // Replacing is confirmed by a second press on the same button.
   await restored.locator('[data-act="import"]').click();
@@ -132,7 +132,7 @@ test('v4 backup restores saved draft into a separate browser profile',async({pag
   expect(immediateBackup.drafts).toEqual(backup.drafts);
   await restored.reload();
   await restored.getByRole('button',{name:'Settings',exact:true}).click();
-  await restored.getByRole('button',{name:/Data & Backups/}).click();
+  await restored.getByRole('button',{name:/Data and backups/}).click();
   await restored.locator('[data-act="export"]').click();
   const restoredBackup=JSON.parse(await restored.locator('#exportOut').inputValue());
   expect(restoredBackup.version).toBe(4);

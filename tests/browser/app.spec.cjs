@@ -435,7 +435,7 @@ test('v4 import restores preferences, merge and replace obey defaults',async({pa
  const original=JSON.parse(await page.locator('#exportOut').inputValue());
  original.preferences.exerciseDefaults={"name:barbell row":{restSeconds:145,loadIncrement:2.5,incrementUnit:"kg"}};
  original.preferences.progressionEnabled=false;
- await page.locator('#importText').fill(JSON.stringify(original));
+ await page.locator('[data-disclosure=paste-backup]>summary').click();await page.locator('#importText').fill(JSON.stringify(original));
  await page.locator('#importMode').selectOption('replace');
  await page.locator('[data-act="import"]').click();
  await expect(page.locator('#importResult')).toContainText('Replacing deletes what is on this device now');
@@ -801,7 +801,7 @@ test('calendar month/week navigation, status labels and exact adherence survive 
  await expect(page.locator('[data-calendar-date="2026-03-29"]')).toContainText('completed');
  await expect(page.locator('[data-calendar-date="2026-03-30"]')).toContainText('skipped');
  await expect(page.locator('[data-calendar-date="2026-03-31"]')).toContainText('rest');
- await expect(page.locator('.training-calendar')).toContainText('Adherence: 50%');
+ await expect(page.locator('.training-calendar')).toContainText('Planned days done: 50%');
  await page.locator('[data-calendar-date="2026-03-29"]').click();
  await expect(page.locator('.calendar-detail')).toContainText('Pull A');
  await page.getByRole('combobox',{name:'Calendar view'}).selectOption('week');

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- The last welcome step has Back, so you can change the plan you picked; the plan is saved when the welcome ends.
 - Discarding a workout can be undone for a few seconds from the message that confirms it.
 - The review names a set saved at 0 in an exercise that was otherwise loaded, so it can be fixed before saving.
 - Screen readers hear when a rest starts and when it ends, without the countdown being read every second.
@@ -12,6 +13,14 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- Data and backups speaks plainly: "Export a backup file", "Add to what's here" or "Replace everything here", and pasting a backup as text folds away under its own heading. Its sections are ruled like Settings, without icon boxes, and the page name is in sentence case.
+- Exercise photos are shown in greyscale, so on Today, in a workout and in the exercise list they read as ink on paper instead of being the loudest colour on screen.
+- A workout's detail gives each exercise one small Video link instead of a large button and a separate photo line.
+- Lifts shows the best estimated 1RM once, in the chart at the top; the records below no longer repeat it, and the explanation lives in "What these numbers mean".
+- The calendar says "Planned days done" instead of "Adherence", and its note reads "Days without a log don't count as missed."
+- Starter workouts are named in sentence case ("Full body") and in the interface language.
+- A body entry's Delete is a quiet link beside the entry instead of a row of outlined buttons.
+- On a wide screen every view starts at the same edge beside the sidebar, and charts are drawn at the width they're shown so their labels stay at 12px.
 - The sets come first on the workout card: the muscles an exercise works moved under "Muscles, form and video", and the suggestion is a plain line instead of a box inside the card.
 - Buttons say what they write: the suggestion's button reads "Use 80 kg", and "Fill from last time" is "Copy last time".
 - An untouched set shows an empty box; the check appears only once the set is done.

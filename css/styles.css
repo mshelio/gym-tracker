@@ -1395,3 +1395,18 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .session-review-list .since-last{display:block;grid-column:1/-1;font-size:13px;color:var(--muted)}
 .summary-stats{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .summary-stats b{font-size:30px}
+
+/* Batch 5c: Progress, Plan and Data. */
+.data-grid>.section,.view-data .program-details{background:none;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding-inline:0}
+.paste-backup textarea{margin-top:8px}
+.welcome-actions .welcome-back{margin-inline-end:auto;color:inherit;opacity:.8}
+.exercise-video-link.is-compact{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:600}
+.exercise-photo-detail a{display:inline-flex;align-items:center;min-height:44px}
+/* Photos read as ink on paper, so the plates and the accent stay the loudest things on screen. */
+.exercise-thumbnail,.exercise-photo-detail>img{filter:grayscale(1) contrast(1.04);mix-blend-mode:multiply}
+:root[data-theme="dark"] .exercise-thumbnail,:root[data-theme="dark"] .exercise-photo-detail>img{mix-blend-mode:normal;filter:grayscale(1) brightness(.86)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .exercise-thumbnail,:root:not([data-theme="light"]) .exercise-photo-detail>img{mix-blend-mode:normal;filter:grayscale(1) brightness(.86)}}
+/* On a wide screen every view starts at the same edge, beside the sidebar. */
+@media(min-width:1200px){#app{margin-inline-start:0}}
+.exercise-video-link.is-compact{padding-inline:0;align-self:flex-start}
+.quiet-delete{min-height:44px;padding-inline:8px;color:var(--muted);font-size:14px;font-weight:600}

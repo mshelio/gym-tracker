@@ -7,7 +7,7 @@ test('empty Today names its recommended action',async({page})=>{
  // The description is not a button; the action has its own label.
  await expect(hero.locator('button.pick.is-recommended')).toHaveCount(0);
  await hero.getByRole('button',{name:'Start with Full body',exact:true}).click();
- await expect(page.locator('.template-detail h2')).toHaveText('Full Body');
+ await expect(page.locator('.template-detail h2')).toHaveText('Full body');
 });
 
 test('empty Plan offers to set up a schedule or browse workouts',async({page})=>{
