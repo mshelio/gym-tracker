@@ -20,6 +20,12 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- The session review leads with a sentence ("3 sets logged across 1 exercise, 1,680 kg moved") instead of a row of big numbers.
+- A top set below last time's now reads "Top set 1 rep short of last time".
+- On desktop, Muscle balance spans the page below the summary and analytics, with the figures beside the bars.
+- The weekly volume chart runs left to right in every language, bars and dates together.
+- The Plan overview drops the "Active schedule" label above the schedule's name.
+- The pop when you set a record settles gently instead of bouncing.
 - The session's top menu is now labelled Workout, so it is no longer confused with each exercise's Options.
 - Workout options is calmer: Stop and Reset timer are small, quiet buttons, and the superset rests use the same choice list as rest between sets.
 - A workout's detail page offers Edit workout, and says when editing a built-in workout saves your own copy.
@@ -121,6 +127,9 @@
 - History is a plain list: rows divided by lines, with a small workout-colour dot in place of a card with a coloured stripe. A set's notes read "60×8 (failure, 90s rest)" rather than being joined with dots, and a few other dot-joined lists use commas.
 
 ### Fixed
+- Logged sets such as "80 × 7" no longer break across two lines.
+- The weekly volume average label no longer sits on top of the tallest bar.
+- "Back to plan" uses the same drawn arrow as every other Back button.
 - Body weight and waist errors now appear under the field, which is outlined and focused, instead of as a toast.
 - The session timer no longer crowds the Workout button on narrow phones.
 - On phones, an exercise's name in the workout editor has its own full-width row instead of an 80-pixel box.

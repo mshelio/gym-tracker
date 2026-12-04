@@ -1287,6 +1287,8 @@ registerLanguage("ar", {
  "After a superset round": "بعد جولة السوبرسِت",
  "No timer": "بلا مؤقّت",
  "Link 2 to 4 exercises in a row from their options, or save the superset in the workout editor. A set-specific rest overrides these defaults.": "اربط من 2 إلى 4 تمارين متتالية من خياراتها، أو احفظ السوبرسِت في محرر الحصة. الراحة المحددة للمجموعة تتجاوز هذه القيم الافتراضية.",
+ "across": "في",
+ "{unit} moved": "{unit} مرفوعة",
  "Back a step": "رجوع",
  "Choose your language": "اختر لغتك",
  "You can change this later in Settings.": "يمكنك تغييرها لاحقًا من الإعدادات.",

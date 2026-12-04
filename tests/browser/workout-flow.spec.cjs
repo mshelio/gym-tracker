@@ -125,7 +125,7 @@ test('setup stays optional and schedule management belongs to Plan', { tag: ['@m
  await page.goto('/gym-tracker/');await expect(page.locator('nav.tabs button')).toHaveText(['Today','Plan','Progress']);
  await expect(page.locator('.plan-overview')).toHaveCount(0);await expect(page.locator('.focused-exercise')).toHaveCount(0);
  await page.locator('nav.tabs [data-tab="plan"]').click();await page.getByRole('button',{name:'Set up a schedule',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Your schedules'})).toBeVisible();await page.getByRole('button',{name:'← Back to plan'}).click();
+ await expect(page.getByRole('heading',{name:'Your schedules'})).toBeVisible();await page.getByRole('button',{name:'Back to plan'}).click();
  await library(page);await page.locator('.template-card').filter({hasText:'Pull A'}).click();await expect(page.locator('.template-detail')).toContainText('Lat pulldown');await expect(page.locator('.resume-bar')).toHaveCount(0);
  await page.getByRole('button',{name:'Edit workout'}).click();await page.locator('[data-ed="name"]').fill('My pull');await page.getByRole('button',{name:'Save workout',exact:true}).click();
  await expect(page.locator('.template-detail h2')).toHaveText('My pull');await expect(page.locator('.resume-bar')).toHaveCount(0);

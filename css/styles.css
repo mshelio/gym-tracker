@@ -20,7 +20,7 @@
  /* Only things that float above the page (sheets, the rest bar, toasts) cast a shadow. */
  --hi:0 0 0 0 transparent;--e1:0 0 0 0 transparent;--e2:0 18px 44px -14px rgba(16,19,22,.3);
  /* Motion: quick out-curves for frequent actions, the spring for things that land. */
- --ease-out:cubic-bezier(.22,1,.36,1);--ease-in-out:cubic-bezier(.65,0,.35,1);--ease-spring:cubic-bezier(.3,1.12,.6,1);--ease-pop:cubic-bezier(.34,1.56,.64,1);
+ --ease-out:cubic-bezier(.22,1,.36,1);--ease-in-out:cubic-bezier(.65,0,.35,1);--ease-spring:cubic-bezier(.3,1.12,.6,1);--ease-pop:cubic-bezier(.34,1.2,.64,1);
  --radius:22px;--radius-sm:12px;--pill:999px;--tap:48px;
  --nav-h:72px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
  color-scheme:light;
@@ -39,7 +39,7 @@
  color-scheme:dark;
 }
 @supports (transition-timing-function:linear(0,1)){
- :root{--ease-pop:linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1.004 83.8%,1)}
+ :root{--ease-pop:cubic-bezier(.34,1.2,.64,1)}
 }
 .type-pull{--type:var(--pull);--type-text:var(--pull-text);--type-soft:var(--pull-soft)}
 .type-push{--type:var(--push);--type-text:var(--push-text);--type-soft:var(--push-soft)}
@@ -899,7 +899,7 @@ progress::-webkit-progress-bar,progress::-webkit-progress-value,progress::-moz-p
 .bar{border-radius:6px 6px 0 0;background:color-mix(in srgb,var(--ink) 22%,var(--surface-2))}
 .bar.is-latest{background:var(--ink)}
 .bar-average{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed var(--muted);pointer-events:none}
-.bar-average i{position:absolute;right:0;bottom:3px;font-style:normal;font-size:12px;color:var(--muted);background:var(--surface);padding:0 4px;border-radius:4px}
+.bar-average i{position:absolute;right:0;bottom:auto;top:-1px;transform:translateY(-100%);font-style:normal;font-size:12px;color:var(--muted);background:var(--surface);padding:0 4px;border-radius:4px}
 .balance{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
 .balance .muscle-map__exercise-figures{gap:0;max-width:300px;margin:0 auto;width:100%}
 .balance .muscle-map__exercise-figures svg{width:50%;max-width:none}
@@ -1039,11 +1039,13 @@ progress::-webkit-progress-bar,progress::-webkit-progress-value,progress::-moz-p
  .today-dashboard>.today-workout{grid-column:1;grid-row:2 / span 3}
  :is(.view-progress,.view-lifts,.view-body,.view-more){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 28px;align-items:start}
  :is(.view-progress,.view-lifts,.view-body,.view-more)>*{grid-column:1 / -1}
- .view-progress>.progress-summary{grid-column:1;grid-row:span 3}
- .view-progress>:is(.progress-range,.analytics-dashboard,.muscle-analytics){grid-column:2}
+ .view-progress>.progress-summary{grid-column:1;grid-row:span 2}
+ .view-progress>:is(.progress-range,.analytics-dashboard){grid-column:2}
+ /* Muscle balance spans the page below, figures beside the bars, so neither column runs on alone. */
+ .view-progress>.muscle-analytics{grid-column:1 / -1}
+ .view-progress .muscle-analytics .balance{grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:32px;align-items:center}
  .view-lifts>.lift-hero{grid-column:1}
  .view-lifts>.lift-side{grid-column:2}
- .view-progress .balance{grid-template-columns:minmax(0,1fr)}
  .view-progress .balance .muscle-map__exercise-figures{max-width:240px}
  .view-body>.progress-body{grid-column:1;grid-row:span 2}
  .view-body>.progress-body~.section{grid-column:2}
@@ -1493,3 +1495,8 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .history-toolbar .seg button{min-height:44px;padding:0 10px;border-radius:10px;color:var(--muted);text-decoration:none}
 .history-toolbar .seg button[aria-pressed=true]{background:transparent;color:var(--ink);box-shadow:inset 0 -2px 0 var(--ink);border-radius:0}
 .history-toolbar{flex-wrap:nowrap}
+/* Critique batch 3 */
+.set-pair{white-space:nowrap}
+.session-review .review-sentence{display:block;margin:12px 0 4px;font-size:18px;line-height:1.45;color:var(--muted)}
+.session-review .review-sentence .stat{display:inline;padding:0;border:0;color:var(--ink)}
+.session-review .review-sentence b{display:inline;font:inherit;font-weight:700;color:var(--ink)}

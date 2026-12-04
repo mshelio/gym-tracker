@@ -24,7 +24,7 @@ const TABLES={en:{
  "{n} custom workouts":{"one":"{n} custom workout","other":"{n} custom workouts"},
  "{n} saved workouts":{"one":"{n} saved workout","other":"{n} saved workouts"},
  "+{n} reps on your top set":{"one":"+{n} rep on your top set","other":"+{n} reps on your top set"},
- "{n} fewer reps on your top set":{"one":"{n} fewer rep on your top set","other":"{n} fewer reps on your top set"},
+ "{n} fewer reps on your top set":{"one":"Top set one rep short of last time","other":"Top set {n} reps short of last time"},
  "+{n} reps at the same weight":{"one":"+{n} rep at the same weight","other":"+{n} reps at the same weight"},
  "{n} fewer reps than last time":{"one":"{n} fewer rep than last time","other":"{n} fewer reps than last time"},
  "{n} body entries":{"one":"{n} body entry","other":"{n} body entries"},

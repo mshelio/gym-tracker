@@ -1287,6 +1287,8 @@ registerLanguage("fr", {
  "After a superset round": "Après un tour de superset",
  "No timer": "Pas de minuteur",
  "Link 2 to 4 exercises in a row from their options, or save the superset in the workout editor. A set-specific rest overrides these defaults.": "Liez 2 à 4 exercices consécutifs depuis leurs options, ou enregistrez le superset dans l’éditeur d’entraînement. Un repos propre à une série remplace ces valeurs.",
+ "across": "sur",
+ "{unit} moved": "{unit} soulevés",
  "Back a step": "Retour",
  "Choose your language": "Choisissez votre langue",
  "You can change this later in Settings.": "Vous pourrez la changer plus tard dans Réglages.",
