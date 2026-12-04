@@ -339,3 +339,19 @@ test('Settings counts the starter workouts, and Arabic writes every weight unit 
   expect(await page.locator('main').evaluate(m=>[...m.querySelectorAll('*')].filter(e=>e.closest('select')===null&&[...e.childNodes].some(n=>n.nodeType===3&&/\bkg\b/.test(n.textContent))).length)).toBe(0);
  }
 });
+test('an empty set shows an empty box, a finished rest says so with one button, and the finish compares with last time',async({page})=>{
+ await page.clock.install();
+ await page.goto('/gym-tracker/');await enterSession(page);
+ const tick=page.getByRole('button',{name:'Barbell row set 2 mark complete',exact:true});
+ expect(await tick.locator('svg').evaluate(e=>getComputedStyle(e).opacity)).toBe('0');
+ await logSet(page,'Barbell row',1,{w:100,r:8});
+ await page.clock.runFor(600000);
+ const bar=page.locator('.rest-bar');
+ await expect(bar).toContainText('Rest over');
+ await expect(bar.getByRole('button',{name:'Skip rest'})).toHaveCount(0);
+ await bar.getByRole('button',{name:'Dismiss',exact:true}).click();
+ await expect(bar).toHaveCount(0);
+ await page.getByRole('button',{name:'Finish workout',exact:true}).click();
+ await page.getByRole('button',{name:'Save session',exact:true}).click();
+ await expect(page.locator('.session-summary .since-last').first()).toContainText('First time logged');
+});

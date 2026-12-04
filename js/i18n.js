@@ -16,6 +16,8 @@ const TABLES={en:{
  "{n} sessions":{"one":"{n} session","other":"{n} sessions"},
  "{n} custom workouts":{"one":"{n} custom workout","other":"{n} custom workouts"},
  "{n} saved workouts":{"one":"{n} saved workout","other":"{n} saved workouts"},
+ "+{n} reps at the same weight":{"one":"+{n} rep at the same weight","other":"+{n} reps at the same weight"},
+ "{n} fewer reps than last time":{"one":"{n} fewer rep than last time","other":"{n} fewer reps than last time"},
  "{n} body entries":{"one":"{n} body entry","other":"{n} body entries"},
  "{n} sets":{"one":"{n} set","other":"{n} sets"},
  "sets":{"one":"set","other":"sets"},

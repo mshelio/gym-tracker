@@ -36,7 +36,7 @@ async function saveSession(page){
  await page.getByRole('button',{name:'Finish workout',exact:true}).click();
  await page.getByRole('button',{name:'Save session',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Workout complete',exact:true})).toBeVisible();
- await page.getByRole('button',{name:'View history',exact:true}).click();
+ await page.getByRole('button',{name:'History',exact:true}).click();
 }
 // Only ticked sets are saved: fill a set and tick its check button.
 const escapeRegExp=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');

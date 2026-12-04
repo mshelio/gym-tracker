@@ -243,7 +243,7 @@ test('copying previous sets requires explicit action',async ({page})=>{
  await library(page);
  await startTemplate(page,'Pull A');
  await expect(page.getByRole('textbox',{name:/Barbell row set 1 weight/})).toHaveValue('');
- await page.getByRole('button',{name:'Fill from last time'}).first().click();
+ await page.getByRole('button',{name:'Copy last time'}).first().click();
  await expect(page.getByRole('textbox',{name:/Barbell row set 1 weight/})).toHaveValue('100');
 });
 test('ticking an untouched set logs last time\'s numbers, and only when there are some',async({page})=>{
@@ -251,7 +251,7 @@ test('ticking an untouched set logs last time\'s numbers, and only when there ar
  await library(page);
  await startTemplate(page,'Pull A');
  // No history yet: nothing to accept, so the tick asks for reps and the fill button is off.
- await expect(page.getByRole('button',{name:'Fill from last time'}).first()).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Copy last time'}).first()).toBeDisabled();
  await page.getByRole('button',{name:'Barbell row set 1 mark complete',exact:true}).click();
  await expect(page.locator('.set-issue')).toHaveText(/Type the reps you did\. The target is \d+–\d+\.$/);
  await openSetOptions(page,'Barbell row',1);
@@ -357,7 +357,7 @@ test('copy last sets keeps ticked sets and warm-up types',async({page})=>{
  await saveSession(page);
  await startTemplate(page,'Pull A');
  await logSet(page,'Barbell row',2,{w:85,r:6});
- await page.getByRole('button',{name:'Fill from last time'}).first().click();
+ await page.getByRole('button',{name:'Copy last time'}).first().click();
  await expect(page.locator('#toast')).toHaveText('Copied 2 sets from last time');
  await expect(setWeight(page,1)).toHaveValue('40');await expect(setReps(page,1)).toHaveValue('10');
  await expect(page.getByRole('group',{name:'Barbell row set 1',exact:true}).locator('.set-badge')).toHaveText('W');
@@ -365,7 +365,7 @@ test('copy last sets keeps ticked sets and warm-up types',async({page})=>{
  await expect(page.getByRole('button',{name:'Barbell row set 2 mark incomplete',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(setWeight(page,3)).toHaveValue('80');await expect(setReps(page,3)).toHaveValue('7');
  await expect(page.getByRole('button',{name:'Barbell row set 3 mark complete',exact:true})).toHaveAttribute('aria-pressed','false');
- await page.getByRole('button',{name:'Fill from last time'}).first().click();
+ await page.getByRole('button',{name:'Copy last time'}).first().click();
  await expect(page.locator('#toast')).toHaveText('No empty sets to fill');
 });
 

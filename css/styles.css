@@ -125,7 +125,7 @@ nav.tabs button[aria-current=page]{color:var(--accent-text)}
 html[data-view="log"] header.top,html[data-view="review"] header.top,html[data-view="summary"] header.top{display:none}
 html[data-view="log"] #app{padding-top:0;padding-bottom:calc(200px + var(--safe-b))}
 html[data-view="review"] #app,html[data-view="summary"] #app{padding-bottom:calc(150px + var(--safe-b))}
-html[data-view="log"] .toast,html[data-view="review"] .toast,html[data-view="summary"] .toast{top:calc(14px + var(--safe-t));bottom:auto;transform:translate(-50%,-8px)}
+html[data-view="log"] .toast,html[data-view="review"] .toast{top:calc(14px + var(--safe-t));bottom:auto;transform:translate(-50%,-8px)}
 html[data-view="log"] .toast.show,html[data-view="review"] .toast.show,html[data-view="summary"] .toast.show{transform:translate(-50%,0)}
 
 /* ---------- buttons ---------- */
@@ -861,7 +861,7 @@ nav.tabs button[aria-current=page] svg{animation:tab-land .55s var(--ease-spring
 /* Floating pieces */
 .toast{border-radius:var(--pill);transform:translate(-50%,18px) scale(.9);transition:opacity .16s,transform .5s var(--ease-spring);box-shadow:var(--e2)}
 .toast.show{transform:translate(-50%,0) scale(1)}
-html[data-view="log"] .toast,html[data-view="review"] .toast,html[data-view="summary"] .toast{transform:translate(-50%,-18px) scale(.9)}
+html[data-view="log"] .toast,html[data-view="review"] .toast{transform:translate(-50%,-18px) scale(.9)}
 html[data-view="log"] .toast.show,html[data-view="review"] .toast.show,html[data-view="summary"] .toast.show{transform:translate(-50%,0) scale(1)}
 .resume-bar{background:var(--ink);color:var(--bg);border-radius:var(--pill);padding-inline-start:20px;box-shadow:var(--e2)}
 .resume-bar__cta{background:var(--accent);color:var(--accent-ink);border-radius:var(--pill);font-size:14px}
@@ -1381,3 +1381,17 @@ html[data-input=pointer] .pk-option:focus-visible{box-shadow:none}
 .week-rest{display:block;width:10px;height:2px;border-radius:1px;background:var(--line-strong)}
 /* Weeks before your first session: outlined in dashes, not counted as missed. */
 .activity-cell.before{box-shadow:none;outline:1px dashed var(--line);outline-offset:-1px;opacity:.6}
+
+/* Batch 5b: the workout screen. */
+.set-complete:not([aria-pressed=true]) svg{opacity:0}
+.suggestion.progression-hint{border:0;border-radius:0;padding:2px 0;background:none}
+.suggestion.progression-hint .btn{margin-inline-start:auto;white-space:nowrap}
+.exercise-media .target-muscles{margin:0 0 4px}
+body:has(.rest-bar) main{padding-bottom:calc(120px + var(--safe-b))}
+html:has(.rest-bar){scroll-padding-bottom:130px}
+.rest-bar.is-done{grid-template-columns:minmax(0,1fr) auto}
+.weight-now{display:inline-flex;align-items:center;justify-content:center;min-width:88px;font:700 condensed 20px var(--display);font-variant-numeric:tabular-nums}
+.field-help{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+.session-review-list .since-last{display:block;grid-column:1/-1;font-size:13px;color:var(--muted)}
+.summary-stats{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.summary-stats b{font-size:30px}

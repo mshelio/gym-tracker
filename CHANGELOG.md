@@ -12,6 +12,13 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- The sets come first on the workout card: the muscles an exercise works moved under "Muscles, form and video", and the suggestion is a plain line instead of a box inside the card.
+- Buttons say what they write: the suggestion's button reads "Use 80 kg", and "Fill from last time" is "Copy last time".
+- An untouched set shows an empty box; the check appears only once the set is done.
+- Session options lead with rest, since the toolbar already pauses and resumes the workout; stopping the timer folds below it.
+- The set options show the weight between − and +, say "Nothing entered yet" instead of "— kg × —", explain reps in reserve, drops and failure in a line each, and fold failure and the PR attempt under one heading.
+- Workout complete compares each lift with the last time you did it ("+2.5 kg on your top set", "Same as last time") and shows the session's volume next to its duration, sets and exercises. The "Session saved" message sits at the bottom, clear of the heading.
+- "View history" is "History" and "Rest today instead" is "Rest today", so neither wraps.
 - When the least-trained muscles had no hard sets at all, the insight says so in a sentence, and Muscle balance lists the muscles not trained in the range.
 - Data & Backups says it in one line, as Settings does: what's on this device, then when you last exported ("Last exported Dec 4. Check that the file is saved somewhere safe."). Starter workouts and your own are counted together as "saved workouts".
 - The starter program file folds away under "Starter program file" on the Data page, since it's rarely needed.
@@ -63,6 +70,8 @@
 - History is a plain list: rows divided by lines, with a small workout-colour dot in place of a card with a coloured stripe. A set's notes read "60×8 (failure, 90s rest)" rather than being joined with dots, and a few other dot-joined lists use commas.
 
 ### Fixed
+- When a rest ends, the rest bar says "Rest over" with a single Dismiss button, instead of offering to skip a rest that was already over.
+- While resting, the page scrolls far enough that the rest bar no longer hides the Next and Add set buttons.
 - A suggestion read from history logged in the other unit lands on a load you can put on the bar (175 lb, not 176.37 lb), and Fill writes that load.
 - "Last time" and "Fill from last time" find an exercise logged under another name for the same lift, as the suggestion above them already did.
 - Settings and Data & Backups count every workout in Plan, so choosing a starter no longer reads "0 saved workouts".

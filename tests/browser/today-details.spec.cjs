@@ -36,7 +36,7 @@ test('Today keeps its secondary choices on one row with their own icons',async({
  await seed(page,{name:'Alternate',mode:'weekly',days:[null,'pushA',null,'pushA',null,'pushA',null]});
  await page.goto('/gym-tracker/');
  const row=page.locator('.today-workout .hero-more');
- const swap=row.getByRole('button',{name:'Swap workout',exact:true}),rest=row.getByRole('button',{name:'Rest today instead',exact:true});
+ const swap=row.getByRole('button',{name:'Swap workout',exact:true}),rest=row.getByRole('button',{name:'Rest today',exact:true});
  await expect(swap).toBeVisible();
  await expect(rest).toBeVisible();
  const [a,b]=await Promise.all([swap.boundingBox(),rest.boundingBox()]);
