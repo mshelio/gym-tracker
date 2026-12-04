@@ -1468,4 +1468,28 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .welcome-workout{margin-top:18px;max-width:420px}
 .welcome-workout h2{margin:0 0 8px;font:700 condensed 22px/1.1 var(--display)}
 .welcome-workout .welcome-lineup li{display:flex;justify-content:space-between;gap:12px}
-.welcome-workout .welcome-lineup small{color:var(--muted);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.welcome-workout .welcome-lineup small{color:var(--muted);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}/* Critique batch 1: a solid backdrop when the welcome actions wrap to two rows, a visible pick for place chips and equipment. */
+.welcome-actions:has(.welcome-back)::before{background:linear-gradient(to bottom,transparent,rgba(14,17,20,.97) 18px)}
+.welcome-places .chip-btn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.welcome-pick{position:relative}
+.welcome-pick[data-welcome-equip]::after{content:"";flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line-strong);margin-inline-start:auto}
+.welcome-pick[data-welcome-equip].is-on::after{border-color:var(--accent);background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/14px no-repeat}
+/* Critique batch 2 */
+.field-label input[aria-invalid="true"],.field-pair input[aria-invalid="true"]{border-color:var(--danger,#b42318);box-shadow:inset 0 0 0 1px var(--danger,#b42318)}
+.field-error{margin-top:6px}
+.sheet .sheet-group.timer-actions{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px}
+.timer-actions>span{margin-inline-end:auto;font-size:14px}
+@media (max-width:440px){
+ .session-clock{gap:6px}
+ .session-clock strong{font-size:24px}
+}
+@media (max-width:520px){
+ .edhead,.edrow{grid-template-columns:repeat(3,minmax(0,1fr)) 44px}
+ .edhead>span:first-child{display:none}
+ .edrow>input:first-child{grid-column:1/-1;text-align:start}
+}
+/* A view switch inside a section is a small text toggle, not a second row of tabs. */
+.history-toolbar .seg{min-width:0;display:flex;gap:2px;padding:0;background:transparent!important;border:0!important}
+.history-toolbar .seg button{min-height:44px;padding:0 10px;border-radius:10px;color:var(--muted);text-decoration:none}
+.history-toolbar .seg button[aria-pressed=true]{background:transparent;color:var(--ink);box-shadow:inset 0 -2px 0 var(--ink);border-radius:0}
+.history-toolbar{flex-wrap:nowrap}

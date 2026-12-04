@@ -101,7 +101,7 @@ test('rest and workout timers recover from reload and support controls',async({p
  await dialog.getByRole('button',{name:'Resume rest',exact:true}).click();
  await dialog.locator('[data-act="timerskip"]').click();
  await expect(page.locator('[data-timer="rest"]')).toHaveCount(0);
- await page.getByRole('button',{name:'Session options',exact:true}).click();
+ await page.getByRole('button',{name:'Workout options',exact:true}).click();
  await page.locator('.sheet [data-act="clockreset"]').click();await closeSheet(page);
  await expect(page.locator('[data-timer="workout"]')).toHaveText('00:00');
 });
@@ -173,7 +173,7 @@ test('global rest default persists and restores for future drafts', async ({page
  await page.getByLabel('Rest between sets').selectOption('120');
  await expect(page.locator('#toast')).toHaveText('Preference saved');
  await page.reload();await enterSession(page);
- await page.getByRole('button',{name:'Session options',exact:true}).click();
+ await page.getByRole('button',{name:'Workout options',exact:true}).click();
  await expect(page.getByRole('combobox',{name:'Rest between sets'})).toHaveValue('120');
  const snapshot=await page.evaluate(async()=>new Promise((resolve,reject)=>{
   const open=indexedDB.open('gym-tracker',1);
@@ -592,7 +592,10 @@ test('completed session, draft cleanup and cursor survive immediate reload atomi
  await page.locator('[data-act=activateschedule][data-id=starter-ppl]').click();
  await enterSession(page);
  await logSet(page,'Barbell row',1,{r:8});
- await saveSession(page);
+ // One set of fifteen: the plan moves on only when they say the session counts.
+ await page.getByRole('button',{name:'Finish workout',exact:true}).click();
+ await page.getByRole('checkbox',{name:/as done and move the plan on/}).check();
+ await page.getByRole('button',{name:'Save session',exact:true}).click();
  await expect(page.getByText('Session saved')).toBeVisible();
  // Confirm the atomic IndexedDB snapshot, rather than assuming a toast also
  // guarantees the newly opened page has hydrated the same persisted revision.

@@ -140,10 +140,10 @@ async function persist(field, value){
   const previous = S[field]; S[field] = value;
   if (!await writeLocal()) { S[field] = previous; throw new Error(t("Browser storage unavailable")); }
 }
-async function putSession(s,advance=false){
+async function putSession(s,advance=false,move=advance){
   const previous={sessions:S.sessions,schedules:S.schedules,drafts:S.drafts,dayId:S.dayId};
   const active=activeSchedule();
-  if(advance && active?.mode==="cycle" && nextSlot()===s.dayId)S.schedules=S.schedules.map(w=>w.id===active.id?{...w,cursor:(w.cursor+1)%w.days.length}:w);
+  if(move && active?.mode==="cycle" && nextSlot()===s.dayId)S.schedules=S.schedules.map(w=>w.id===active.id?{...w,cursor:(w.cursor+1)%w.days.length}:w);
   S.sessions=sortSessions([s,...S.sessions.filter(x=>x.id!==s.id)]);
   if(advance){
     const drafts={...S.drafts};delete drafts[s.dayId];S.drafts=drafts;
@@ -573,6 +573,11 @@ function todayHero(active,day){
  }
  if(activeSchedule())return `<section class="today-workout hero is-rest" aria-label="${t("Recovery day")}">${heroPlate("rest")}<p class="eyebrow hero-plan">${heroPlanLine(true)}</p><h2>${t("Time to recover")}</h2><p class="muted">${t("Rest is part of your plan. You can still train whenever you are ready.")}</p><button class="btn primary" data-act="opensheet" data-sheet="swap">${t("Choose a workout")}</button><div class="hero-more">${weekSwapButton()}${activeSchedule().mode==='cycle'?`<button class="btn small ghost" data-act="skipscheduled">${icon('check')} ${t("Mark rest complete")}</button>`:''}</div></section>`;
  const ppl=S.schedules.some(s=>s.id==="starter-ppl");
+ let own=false;try{own=localStorage.getItem(WELCOME_KEY)==="own";}catch{}
+ // Someone who said they already have a plan gets to enter it first; the starter waits below.
+ if(own&&!S.sessions.length&&!S.custom.length)return `<section class="today-workout hero is-choose" aria-label="${t("Choose how you train")}"><h2>${t("Enter your first workout")}</h2><p class="muted">${t("Add the exercises from your plan once, and the app remembers your weights from then on.")}</p>
+ <button class="btn primary" data-act="homecreate">${icon('plus')} ${t("Create my own workout")}</button>
+ <div class="stack"><button class="btn ghost" data-act="opensheet" data-sheet="swap">${t("Choose a workout")}</button><button class="btn ghost" data-act="quickstarter" data-preset="full">${t("Start with Full body")}</button></div></section>`;
  // One clear start for a newcomer; everything else is a tap away but out of the way.
  return `<section class="today-workout hero is-choose" aria-label="${t("Choose how you train")}"><h2>${t("Choose how you train")}</h2><p class="muted">${S.sessions.length?t("Pick a workout for today, or set up a plan to follow."):t("New to the gym? Start with one full-body workout. You can change anything later.")}</p>
  <div class="start-pick"><span class="badge badge-accent" aria-hidden="true">${t("FB")}</span><span><strong>${t("Full body")}</strong><small>${t("A good first workout: 5 basic exercises, about 40 minutes")}</small></span></div>
@@ -724,7 +729,7 @@ function viewLibrary(){
  if(S.editing)return viewEditor();
  if(templateId&&getDay(templateId)){
   const day=getDay(templateId);
-  return `<button class="btn small ghost back-btn" data-act="closetemplate">${icon('back')} ${t("Workouts")}</button><section class="section template-detail type-${esc(day.type)}"><div class="hero-row"><p class="eyebrow">${t("Workout template")}</p>${typeTag(day.type)}</div><h2 class="display-title">${esc(day.name)}</h2><p class="muted">${t("{exercises} exercises, {sets} sets. Starting a session keeps this template unchanged.",{exercises:day.ex.length,sets:day.ex.reduce((n,e)=>n+e.s,0)})}</p><ol class="template-exercises">${day.ex.map(e=>`<li class="exercise-photo-row">${exerciseThumbnail(e.n)}<div><strong>${exName(e.n)}</strong><span class="template-ex-meta"><span class="muted">${t("{n} sets of {lo}–{hi} reps",{n:e.s,lo:e.lo,hi:e.hi})}</span>${exerciseVideoLink(e.n,false,true)}</span></div></li>`).join("")}</ol><div class="row-actions two"><button class="btn primary" data-act="starttemplate" data-id="${esc(day.id)}">${t("Start workout")}</button><button class="btn" data-act="${BASE_DAY[day.id]?'copytemplate':'editday'}" data-id="${esc(day.id)}">${BASE_DAY[day.id]?t("Customize a copy"):t("Edit template")}</button></div></section>`;
+  return `<button class="btn small ghost back-btn" data-act="closetemplate">${icon('back')} ${t("Workouts")}</button><section class="section template-detail type-${esc(day.type)}"><div class="hero-row"><h2 class="display-title">${esc(day.name)}</h2>${typeTag(day.type)}</div><p class="muted">${t("{exercises} exercises, {sets} sets.",{exercises:day.ex.length,sets:day.ex.reduce((n,e)=>n+e.s,0)})} ${BASE_DAY[day.id]?t("A built-in workout: editing saves your own copy, and this one stays as it is."):""}</p><ol class="template-exercises">${day.ex.map(e=>`<li class="exercise-photo-row">${exerciseThumbnail(e.n)}<div><strong>${exName(e.n)}</strong><span class="template-ex-meta"><span class="muted">${t("{n} sets of {lo}–{hi} reps",{n:e.s,lo:e.lo,hi:e.hi})}</span>${exerciseVideoLink(e.n,false,true)}</span></div></li>`).join("")}</ol><div class="row-actions two"><button class="btn primary" data-act="starttemplate" data-id="${esc(day.id)}">${t("Start workout")}</button><button class="btn" data-act="${BASE_DAY[day.id]?'copytemplate':'editday'}" data-id="${esc(day.id)}">${t("Edit workout")}</button></div></section>`;
  }
  // The workouts the active schedule uses come first, so the ones in play are not lost among the rest.
  const inPlan=new Set((activeSchedule()?.days||[]).filter(id=>typeof id==="string"&&getDay(id))),all=allDays(),mine=all.filter(d=>inPlan.has(d.id)),rest=all.filter(d=>!inPlan.has(d.id));
@@ -806,7 +811,7 @@ function viewSessionReview(){
   ${sessionReview.exercises.filter(e=>measureOf(e)==="reps"&&e.sets.some(x=>num(x.w)>0)&&e.sets.some(x=>!(num(x.w)>0))).map(e=>`<p class="notice warn" role="status">${icon('info')} ${t("{name} has a set at 0 {unit}. Go back to fix it, or save it as it is.",{name:exName(e.name),unit:esc(e.unit)})}</p>`).join("")}
   ${leftOut.length?`<p class="notice warn" role="status">${icon('info')} ${t("{items} will be left out.",{items:listWords(leftOut)})}</p>`:''}${sessionOverview(sessionReview)}
  <div class="review-fields"><label class="field-label session-date">${t("Workout date")}<input type="date" id="review-workout-date" value="${esc(sessionReview.date)}"></label>${sessionReview.date!==today()?`<p class="muted">${t("This draft is dated earlier or later than today. Check the date before saving.")}</p>`:''}${sessionReview.date!==today()?`<button class="btn small ghost" data-act="reviewtoday">${t("Use today ({date})",{date:esc(fmtDate(today()))})}</button>`:""}<label class="field-label">${t("Notes")}<textarea id="review-notes" rows="2" placeholder="${t("Energy, sleep, a new best…")}">${esc(draft.notes||'')}</textarea></label></div>
- <p id="session-validation" class="notice warn" role="alert" hidden></p><div class="bottom-actions"><button class="btn primary" data-act="save">${t("Save session")}</button>${scheduleAdvanceHint(S.dayId)?`<p class="muted">${scheduleAdvanceHint(S.dayId)}</p>`:""}</div></section>`;
+ <p id="session-validation" class="notice warn" role="alert" hidden></p><div class="bottom-actions">${scheduleAdvanceHint(S.dayId)&&sessionReview.partial?`<label class="toggle-row"><span>${t("Count {name} as done and move the plan on",{name:esc(sessionReview.dayName)})}<small>${t("Leave this off to keep {name} next, since most of it is still to do.",{name:esc(sessionReview.dayName)})}</small></span><input type="checkbox" data-act="reviewcount" ${sessionReview.keepNext?"":"checked"}></label>`:""}<button class="btn primary" data-act="save">${t("Save session")}</button>${scheduleAdvanceHint(S.dayId)&&!(sessionReview.partial&&sessionReview.keepNext)?`<p class="muted">${scheduleAdvanceHint(S.dayId)}</p>`:""}</div></section>`;
 }
 // newRecords() stores English labels; show them in the interface language.
 const recordLabel=label=>label==="heaviest"?t("heaviest"):label==="est. 1RM"?t("estimated 1RM"):label;
@@ -1216,10 +1221,10 @@ function swapSheet(){
 function restLabel(n){return n<60?t("{n} s",{n}):n%60?t("{m} min {s} s",{m:Math.floor(n/60),s:n%60}):t("{n} min",{n:n/60});}
 function sessionSheet(){
  const day=getDay(S.dayId),d=getDraft(S.dayId),clock=d.workoutTimer;
- return `${sheetHead(t("Session options"),esc(day.name),`<span>${clockState(clock)}</span> <strong data-timer="workout-panel">${timerLabel(timerTools.workoutElapsed(clock))}</strong>`)}
+ return `${sheetHead(t("Workout options"),esc(day.name),`<span>${clockState(clock)}</span> <strong data-timer="workout-panel">${timerLabel(timerTools.workoutElapsed(clock))}</strong>`)}
  <div class="sheet-group"><div class="sheet-grid"><label class="field-label">${t("Rest between sets")}<select data-act="restpreset" aria-label="${t("Rest between sets")}">${[...new Set([30,60,90,120,180,240,300,d.restSeconds])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${d.restSeconds===n?"selected":""}>${restLabel(n)}</option>`).join("")}</select></label><button type="button" class="btn" data-act="reststart">${t("Start rest")}</button></div>
- <details class="training-rest"><summary>${t("Rest between exercises &amp; supersets")}</summary>${[["betweenExercisesRest",t("Between exercises (sec)"),120],["supersetTransitionRest",t("Between superset exercises (sec)"),0],["supersetRoundRest",t("After a superset round (sec)"),90]].map(([key,label,fallback])=>`<label class="field-label">${label}<input type="number" min="0" max="600" data-f="${key}" data-key="${key}" value="${d[key]??fallback}"></label>`).join("")}<p class="muted">${t("Link 2 to 4 exercises in a row from their options, or save the superset in the workout editor. A set-specific rest overrides these defaults. Zero means no timer.")}</p></details></div>
- <div class="sheet-group"><p class="eyebrow">${t("Workout timer")}</p><div class="row-actions two"><button type="button" class="btn" data-act="clockstop" ${clock.state==="idle"||clock.state==="stopped"?"disabled":""}>${t("Stop timer")}</button><button type="button" class="btn ghost" data-act="clockreset">${t("Reset timer")}</button></div><p class="muted">${t("Stopping the timer keeps your workout draft.")}</p></div>
+ <details class="training-rest"><summary>${t("Rest between exercises &amp; supersets")}</summary>${[["betweenExercisesRest",t("Between exercises"),120],["supersetTransitionRest",t("Between superset exercises"),0],["supersetRoundRest",t("After a superset round"),90]].map(([key,label,fallback])=>{const v=Number(d[key]??fallback);return `<label class="field-label">${label}<select data-f="${key}" data-key="${key}">${[...new Set([0,15,30,45,60,90,120,180,v])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${v===n?"selected":""}>${n?restLabel(n):t("No timer")}</option>`).join("")}</select></label>`;}).join("")}<p class="muted">${t("Link 2 to 4 exercises in a row from their options, or save the superset in the workout editor. A set-specific rest overrides these defaults.")}</p></details></div>
+ <div class="sheet-group timer-actions"><span class="muted">${t("Workout timer")}</span><button type="button" class="btn small ghost" data-act="clockstop" ${clock.state==="idle"||clock.state==="stopped"?"disabled":""}>${t("Stop timer")}</button><button type="button" class="btn small ghost" data-act="clockreset">${t("Reset timer")}</button></div>
  <details class="sheet-group sheet-more" data-disclosure="session-notes" ${openDisclosures.has("session-notes")?"open":""}><summary>${t("Date and notes")}</summary><label class="field-label session-date">${t("Workout date")}<input type="date" data-f="date" data-key="date" value="${esc(d.date)}"></label><label class="field-label" for="notes">${t("Notes")}</label><textarea id="notes" data-f="notes" data-key="notes" rows="2" placeholder="${t("Energy, sleep, a new best…")}">${esc(d.notes)}</textarea></details>
  <div class="sheet-group"><p class="eyebrow">${t("This workout")}</p><div class="row-actions two"><button type="button" class="btn" data-act="opensheet" data-sheet="swap">${icon('swap')} ${t("Switch workout")}</button><button type="button" class="btn danger" data-act="discardworkout">${S.armedDelete==="draft:"+day.id?t("Tap again to discard"):t("Discard workout")}</button></div><p class="muted">${t("Switching keeps what you logged here. After discarding, you have a few seconds to undo.")}</p></div>
  <div class="sheet-actions"><button type="button" class="btn primary" data-act="closesheet">${t("Done")}</button></div>`;
@@ -1352,7 +1357,7 @@ function viewLog(){
   return `<header class="session-bar session-toolbar" aria-label="${t("Session controls")}">
     <button type="button" class="icon-btn" data-act="minimize" aria-label="${t("Minimize workout")}" title="${t("Minimize workout")}">${icon('down')}</button>
     <div class="page-intro session-title"><h1>${esc(day.name)}</h1><button type="button" class="session-clock state-${clock.state}" data-act="${startAction}" aria-label="${clockLabel}"><span class="clock-icon" aria-hidden="true">${icon(clock.state==="running"?'pause':'play')}</span><strong data-timer="workout">${timerLabel(timerTools.workoutElapsed(clock))}</strong><span class="sr-only" data-clock-state>${clockState(clock)}</span></button></div>
-    <button type="button" class="btn small session-options-btn" data-act="opensheet" data-sheet="session" aria-label="${t("Session options")}">${icon('more')}<span>${t("Options")}</span></button>
+    <button type="button" class="btn small session-options-btn" data-act="opensheet" data-sheet="session" aria-label="${t("Workout options")}">${icon('more')}<span>${t("Workout")}</span></button>
     <button type="button" class="btn primary finish-btn" data-act="reviewworkout" aria-label="${t("Finish workout")}">${t("Finish")}</button>
     <div class="session-progress"><div><span>${t("Exercise {position} of {total}",{position,total:totalExercises})}</span><span>${t("{done} / {total} sets done",{done:`<b id="loggedSets">${done}</b>`,total})}</span></div><progress class="sr-only" aria-label="${t("Completed sets")}" max="${total||1}" value="${done}" data-session-meter></progress>${sessionBarbell(d,firstOpen,done,total)}</div>
   </header>
@@ -1386,7 +1391,7 @@ function viewEditor(){
     <p class="eyebrow">${t("Workout category")}</p>
     <div class="colors" role="radiogroup" aria-label="${t("Workout category")}">${colors}</div>
     <p class="eyebrow">${t("Default weight unit")}</p>
-    <div class="colors" role="radiogroup" aria-label="${t("Default weight unit")}">${["lb","kg"].map(u => `<label class="choice"><input type="radio" name="edunit" data-ed="unit" value="${u}" ${(w.unit||DEFAULT_UNIT)===u?"checked":""}>${u}</label>`).join("")}</div>
+    <div class="colors" role="radiogroup" aria-label="${t("Default weight unit")}">${((S.defaultUnit||DEFAULT_UNIT)==="kg"?["kg","lb"]:["lb","kg"]).map(u => `<label class="choice"><input type="radio" name="edunit" data-ed="unit" value="${u}" ${(w.unit||S.defaultUnit||DEFAULT_UNIT)===u?"checked":""}>${u}</label>`).join("")}</div>
     ${exerciseSearchBox()}${exerciseNameSuggestions()}<div class="edhead" aria-hidden="true"><span>${t("Exercise")}</span><span>${t("Sets")}</span><span>${t("Min")}</span><span>${t("Max")}</span><span></span></div>
     ${rows}
     <div class="row-actions"><button class="btn small" data-act="edaddex">${icon('plus')} ${t("Add exercise")}</button></div>
@@ -1766,9 +1771,9 @@ const tourSeen=()=>{try{return localStorage.getItem(TOUR_KEY)!==null;}catch{retu
 const markTour=value=>{try{localStorage.setItem(TOUR_KEY,value);}catch{}};
 // Five steps, one tally. Each describes only what is on screen; a target may list fallbacks for a new log.
 const TOUR=[
- {tab:"home",target:".today-workout",with:".week-overview",get label(){return t("Today");},get title(){return t("Start from Today");},
-  get body(){return t("Your next workout waits here, with one button to start it. The week above shows what's planned, what's done and your rest days.");}},
- {tab:"plan",target:[".plan-overview","#app .subnav"],get label(){return t("Schedule");},get title(){return t("Your week, planned");},
+ {tab:"home",target:".today-workout",get label(){return t("Today");},get title(){return t("Start from Today");},
+  get body(){return t("Your next workout waits here, with one button to start it. Scroll up for the week: what's planned, what's done and your rest days.");}},
+ {tab:"plan",target:[".plan-overview","#app .subnav"],with:"#app .subnav",get label(){return t("Schedule");},get title(){return t("Your week, planned");},
   get body(){const mode=activeSchedule()?.mode;return mode==="weekly"?t("The schedule decides which workout comes up on Today. Tap a day to change it. Workouts and Exercises, in the tabs above, hold your workouts and over 200 exercises with photos."):mode?t("The schedule decides which workout comes up on Today. This one is a sequence: it moves to the next workout each time you train, whatever the day. Workouts and Exercises, in the tabs above, hold your workouts and over 200 exercises with photos."):t("Choose a plan here and Today will suggest a workout. Workouts and Exercises, in the tabs above, hold your workouts and over 200 exercises with photos.");}},
  {tab:"progress",target:[".progress-summary",".empty-start","#app .subnav"],get label(){return t("Progress");},get title(){return t("See what's improving");},
   get body(){return t("Once you've logged a few sessions, this page sums up your training in plain words. Lifts, History and Body, in the tabs above, hold your records, past sessions and body weight.");}},
@@ -1932,7 +1937,7 @@ function welcomeMarkup(){
   const week=plan?plan.at.map((o,k)=>`<li><span>${o===0?t("Today"):weekdayName((today+o)%7,"long")}</span><b>${t(WORKOUT_NAMES[plan.seq[k]])}</b></li>`).join(""):"";
   body=`${barbell("welcome-barbell")}<h1 id="welcome-title" tabindex="-1">${t("The bar is loaded")}</h1>
   ${plan?`<p class="welcome-lead">${esc(plan.title)}. ${t("Rest {time} between sets.",{time:restLabel(plan.rest)})}</p><ol class="welcome-week">${week}</ol>
-  ${plan.workouts.map(w=>`<div class="welcome-workout"><h2>${t(w.name)}</h2><ol class="welcome-lineup">${w.names.map(n=>`<li><span>${exName(n)}</span><small dir="ltr">${t("{sets} × {lo}–{hi}",{sets:w.sets,lo:w.reps[n][0],hi:w.reps[n][1]})}</small></li>`).join("")}</ol></div>`).join("")}
+  ${plan.workouts.map(w=>`<div class="welcome-workout"><h2>${t(w.name)}</h2><ol class="welcome-lineup">${w.names.map(n=>`<li><span>${exName(n)}</span><small dir="ltr">${t("{sets} × {lo}–{hi}",{sets:w.sets,lo:w.reps[n][0],hi:w.reps[n][1]})}</small></li>`).join("")}</ol></div>`).join("")}${plan.workouts.some(w=>w.names.some(n=>w.reps[n][1]>WELCOME_GOALS[welcomeChoice.goal].c[1]))?`<p class="welcome-note">${t("Smaller moves, like curls, raises and core work, use a few more reps.")}</p>`:""}
   <p class="welcome-note">${t("Change any workout, day or number later in Plan.")}</p>`:""}
   <p class="welcome-lead">${t("Take a one-minute walk through the app: where to start a workout, how to plan your week, and where your progress and backups live.")}</p>`;
  }
@@ -1969,7 +1974,8 @@ async function applyWelcome(){
  return true;
 }
 function closeWelcome(){
- try{localStorage.setItem(WELCOME_KEY,"done");if(!localStorage.getItem(STARTED_KEY))localStorage.setItem(STARTED_KEY,today());}catch{/* Private mode: the flow simply shows again next time. */}
+ // "own" remembers they came with a plan of their own, so Today leads with entering it rather than a starter.
+ try{localStorage.setItem(WELCOME_KEY,welcomeStep>=0&&welcomeChoice.start!=="new"?"own":"done");if(!localStorage.getItem(STARTED_KEY))localStorage.setItem(STARTED_KEY,today());}catch{/* Private mode: the flow simply shows again next time. */}
  welcomeStep=-1;const leaving=document.getElementById("welcome");document.documentElement.classList.remove("welcoming");
  if(leaving){if(matchMedia("(prefers-reduced-motion: reduce)").matches)leaving.remove();else{leaving.classList.add("welcome-leaving");leaving.inert=true;setTimeout(()=>leaving.remove(),320);}}
  if(S.tab!=="home")navigateView("home");else render();window.scrollTo({top:0});
@@ -2119,6 +2125,7 @@ $("#app").addEventListener("focusout", e => {
 $("#app").addEventListener("change", async e => {
   if(e.target.matches?.("[data-history-workout]")){historyWorkout=e.target.value;render();return;}
   if(e.target.id==="importMode"){const b=$('[data-act="import"]');if(b&&b.dataset.armed){delete b.dataset.armed;b.textContent=t("Review and import backup");const r=$("#importResult");if(r)r.hidden=true;}return;}
+  if(e.target.dataset.act==="reviewcount"&&sessionReview){sessionReview.keepNext=!e.target.checked;const at=scrollY;render();scrollTo(0,at);return;}
   if(e.target.dataset.act==="reviewinclude"&&sessionReview){
    // Rebuild the review with or without the unticked sets, keeping the date and notes typed so far.
    const date=document.querySelector("#review-workout-date")?.value,notes=document.querySelector("#review-notes")?.value;
@@ -2380,7 +2387,7 @@ d.restTimer=seconds>0?timerTools.start(seconds):null;if(d.restTimer){announce(t(
   if (act === "addextra") { workoutExpanded.add("extra-"+getDraft(S.dayId).extra.length);getDraft(S.dayId).extra.push({ name:"", unit:(S.defaultUnit||getDay(S.dayId).unit||DEFAULT_UNIT), sets:[{w:"",r:""},{w:"",r:""},{w:"",r:""}] }); saveDrafts(); render();
     const el = document.querySelector(`[data-key="xname-${getDraft(S.dayId).extra.length-1}"]`); if (el) el.focus(); return; }
   if (act === "rmextra") { getDraft(S.dayId).extra.splice(+b.dataset.i, 1); sheet=null; saveDrafts(); render(); return; }
-  if (act === "newworkout") { S.editing = { id: uid("c"), name:"", type:"other", unit:DEFAULT_UNIT, ex:[{n:"",s:3,lo:8,hi:12}] }; S.armedDelete = null; render(); window.scrollTo({top:0}); return; }
+  if (act === "newworkout") { S.editing = { id: uid("c"), name:"", type:"other", unit:S.defaultUnit||DEFAULT_UNIT, ex:[{n:"",s:3,lo:8,hi:12}] }; S.armedDelete = null; render(); window.scrollTo({top:0}); return; }
   if (act === "editday") { const c = S.custom.find(x => x.id === b.dataset.id); if (c) { S.editing = JSON.parse(JSON.stringify(c));if(S.drafts[c.id]&&(draftHasData(S.drafts[c.id])||S.drafts[c.id].workoutTimer?.state!=="idle")){S.editing.id=uid("c");S.editing.name=c.name+" copy";toast(t("Editing a copy keeps your active session safe."));} S.armedDelete = null; render(); window.scrollTo({top:0}); } return; }
   if (act === "edaddex") { S.editing.ex.push({n:"",s:3,lo:8,hi:12}); render(); const el = document.querySelector(`[data-key="ed-n-${S.editing.ex.length-1}"]`); if (el) el.focus(); return; }
   if (act === "edrmex") { const ri=+b.dataset.i,[removed]=S.editing.ex.splice(ri, 1); if(S.editing.ex[ri-1]&&!removed?.supersetNext)delete S.editing.ex[ri-1].supersetNext; if (!S.editing.ex.length) S.editing.ex.push({n:"",s:3,lo:8,hi:12}); render(); return; }
@@ -2509,13 +2516,15 @@ async function saveSession(btn,{reviewOnly=false,includeUnticked}={}){
   if(reviewOnly){
     d.workoutTimer=timerTools.pauseWorkout(d.workoutTimer);
     if(d.restTimer&&d.restTimer.pausedRemainingMs==null)d.restTimer=timerTools.pause(d.restTimer);
-    sessionReview={...s,includeUnticked:include,forcedInclude,pending};saveDrafts();navigateView("review");return;
+    // Under half the planned sets done: keep this workout next unless they say it counts.
+    const planned=[...d.ex,...d.extra].reduce((n,e)=>n+e.sets.length,0),done=exercises.reduce((n,e)=>n+e.sets.length,0);
+    sessionReview={...s,includeUnticked:include,forcedInclude,pending,partial:done*2<planned,keepNext:sessionReview?.keepNext??(done*2<planned)};saveDrafts();navigateView("review");return;
   }
   sessionSavePending=true;btn.disabled = true; btn.textContent = t("Saving…");
   try {
     clearTimeout(draftTimer);
     const before=S.sessions,elapsed=timerTools.workoutElapsed(d.workoutTimer);
-    await putSession(s,true);
+    await putSession(s,true,!(sessionReview?.partial&&sessionReview.keepNext));
     setSaveStatus("saved");
     savedSummaryMeta={elapsed,records:newRecords(before,s),count:S.sessions.length,next:activeSchedule()&&nextPlanned()?{schedule:activeSchedule().name,label:nextPlanned()}:null};
     savedSummary=s;sessionReview=null;timerWorkoutId=null;navigateView("summary");
@@ -2548,10 +2557,23 @@ async function saveWorkout(btn){
   } catch { btn.disabled = false; btn.textContent = t("Save workout"); toast(t("Couldn't save. Try again.")); }
 }
 
+// One error at a time, on the field it is about, like a set row's: red outline, a line under it, focus.
+function fieldError(input,message){
+ try{
+  document.querySelectorAll(".field-error").forEach(el=>el.remove());
+  document.querySelectorAll('[aria-describedby="field-error"]').forEach(el=>{el.removeAttribute("aria-invalid");el.removeAttribute("aria-describedby");});
+  if(!input||!message)return;
+  const note=document.createElement("p");note.className="set-issue field-error";note.id="field-error";note.setAttribute("role","alert");note.innerHTML=icon('info')+"<span></span>";note.lastChild.textContent=message;
+  (input.closest(".field-label")||input).after(note);
+  input.setAttribute("aria-invalid","true");input.setAttribute("aria-describedby","field-error");input.focus();
+  input.addEventListener("input",()=>fieldError(null),{once:true});
+ }catch{if(message)toast(message);}
+}
 async function addBody(){
-  if (!validWeightText($("#bWeight").value) || !validWeightText($("#bWaist").value)) { toast(t("Enter numbers only, like 72.5 or 72,5.")); return; }
+  const badWeight=!validWeightText($("#bWeight").value),badWaist=!validWeightText($("#bWaist").value);
+  if (badWeight || badWaist) { fieldError(badWeight?$("#bWeight"):$("#bWaist"),t("Enter numbers only, like 72.5 or 72,5.")); return; }
   const date = $("#bDate").value, weight = num($("#bWeight").value), waist = waistStored(num($("#bWaist").value)), unit = $("#bUnit").value === "lb" ? "lb" : "kg"; S.bodyUnit = unit;
-  if (!validDataDate(date) || (weight!=null && weight<=0) || (waist!=null && waist<=0) || (!weight && !waist)) { toast(t("Add a weight or waist measurement.")); return; }
+  if (!validDataDate(date) || (weight!=null && weight<=0) || (waist!=null && waist<=0) || (!weight && !waist)) { fieldError(!validDataDate(date)?$("#bDate"):$("#bWeight"),t("Add a weight or waist measurement.")); return; }
   const b = { id: "b" + date, date, weight: weight ?? null, waist: waist ?? null, unit, createdAt: Date.now() };
   try { await putBody(b); if(sheet?.kind==="weight")closeSheet(); else render(); toast(t("Entry added")); }
   catch { toast(t("Couldn't save. Try again.")); }

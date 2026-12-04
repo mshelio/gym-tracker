@@ -29,7 +29,7 @@ test('sheets have a visible Close, the session menu is ⋯, and Settings marks i
  await library(page);
  await startTemplate(page,'Pull A');
  // Horizontal dots for the session menu, unlike the vertical set menus and the labelled exercise Options.
- const menu=page.getByRole('button',{name:'Session options',exact:true});
+ const menu=page.getByRole('button',{name:'Workout options',exact:true});
  const cy=await menu.locator('svg circle').evaluateAll(cs=>cs.map(c=>c.getAttribute('cy')));
  expect(new Set(cy).size).toBe(1);
  await menu.click();

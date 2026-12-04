@@ -191,6 +191,9 @@ test('someone who already has a plan skips the equipment question and starts emp
  await expect(welcome(page).locator('.welcome-lineup')).toHaveCount(0);
  await welcome(page).getByRole('button',{name:'Skip the tour'}).click();
  await expect(page.getByRole('region',{name:'Choose how you train'})).toBeVisible();
+ // They came with a plan, so entering it is the first thing offered.
+ await expect(page.locator('.today-workout h2')).toHaveText('Enter your first workout');
+ await expect(page.locator('.today-workout .btn.primary')).toContainText('Create my own workout');
 });
 test('Skip setup goes straight to the app and Settings can replay the tour',async({page})=>{
  await page.goto('/gym-tracker/');

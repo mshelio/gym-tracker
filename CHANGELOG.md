@@ -20,6 +20,15 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- The session's top menu is now labelled Workout, so it is no longer confused with each exercise's Options.
+- Workout options is calmer: Stop and Reset timer are small, quiet buttons, and the superset rests use the same choice list as rest between sets.
+- A workout's detail page offers Edit workout, and says when editing a built-in workout saves your own copy.
+- In English, "1RM" is now written "one-rep max".
+- The History List and Calendar switch is a small text toggle beside its heading instead of a second row of tabs.
+- Someone who says they already have a plan now sees "Enter your first workout" on Today, with Create my own workout as the main button.
+- Saving a workout with most of its sets still to do asks before moving a repeating plan on; by default that workout stays next.
+- On the setup's equipment step, the chosen place is filled in and each picked piece of equipment shows a tick.
+- Setup's last screen explains why smaller moves use a few more reps than the goal's range.
 - The last setup screen shows the whole week and every exercise with its sets and reps before you start.
 - The welcome fades into the app instead of cutting from dark to light.
 - Today's week strip says what its marks mean: Logged, Planned, and Planned but not logged.
@@ -112,6 +121,12 @@
 - History is a plain list: rows divided by lines, with a small workout-colour dot in place of a card with a coloured stripe. A set's notes read "60×8 (failure, 90s rest)" rather than being joined with dots, and a few other dot-joined lists use commas.
 
 ### Fixed
+- Body weight and waist errors now appear under the field, which is outlined and focused, instead of as a toast.
+- The session timer no longer crowds the Workout button on narrow phones.
+- On phones, an exercise's name in the workout editor has its own full-width row instead of an 80-pixel box.
+- New workouts now start in the unit chosen in Settings instead of always in lb.
+- Tour step 1 no longer covers the Start workout button, and step 2 includes the Schedule, Workouts and Exercises tabs it mentions.
+- The Back and Skip the tour buttons on setup's last screen no longer float over the exercise list.
 - Ticking an empty set after you've logged one today uses today's weight, not last time's: two sets at 62.5 kg and a tick on set 3 now logs 62.5, as the row shows.
 - Changing a ticked set to a weight far above anything you've logged asks you to check it, as ticking one does.
 - On a wide screen the workout, the review and the summary sit in the middle again.

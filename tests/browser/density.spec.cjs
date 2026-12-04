@@ -106,7 +106,7 @@ test('an empty History points back to Today, and rest lengths read the same in S
  await page.getByRole('button',{name:'Settings',exact:true}).click();
  await expect(page.locator('[data-setting=rest] option[value="90"]')).toHaveText('1 min 30 s');
  await enterSession(page);
- await page.getByRole('button',{name:'Session options',exact:true}).click();
+ await page.getByRole('button',{name:'Workout options',exact:true}).click();
  await expect(page.locator('[data-act=restpreset] option[value="90"]')).toHaveText('1 min 30 s');
  await expect(page.getByRole('dialog')).toContainText('Workout date');
 });

@@ -10,6 +10,13 @@ const SUPPORTED=['en','fr','ar'];
 const TABLES={en:{
  // "Back" alone is the muscle group, so the button that goes back a step has its own key.
  "Back a step":"Back",
+ // "1RM" is gym shorthand a beginner can't read; English says it in words.
+ "Estimated 1RM":"Estimated one-rep max",
+ "estimated 1RM":"estimated one-rep max",
+ "Estimated 1RM vs previous":"Estimated one-rep max vs previous",
+ "{unit} estimated 1RM":"{unit}, estimated one-rep max",
+ "Your previous best was {weight} × {reps} (estimated 1RM {e1rm} {unit}).":"Your previous best was {weight} × {reps} (estimated one-rep max {e1rm} {unit}).",
+ "Calculated for the selected exercise in matching sessions. Warm-up sets are excluded; drop sets contribute to volume. Ties share the record; estimated 1RM is calculated, not measured.":"Calculated for the selected exercise in matching sessions. Warm-up sets are excluded; drop sets contribute to volume. Ties share the record; the estimated one-rep max is calculated, not measured.",
  "<b>{n}</b> sessions, Monday to Sunday":{"one":"<b>{n}</b> session, Monday to Sunday","other":"<b>{n}</b> sessions, Monday to Sunday"},
  "about {n} days":{"one":"about {n} day","other":"about {n} days"},
  "about {n} hours":{"one":"about {n} hour","other":"about {n} hours"},

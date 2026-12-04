@@ -41,7 +41,7 @@ test('mobile rest countdown stays accessible outside fullscreen dialog', { tag: 
  await expect(page.locator('.rest-bar')).toBeVisible();await expect(page.getByRole('button',{name:'Open rest timer',exact:true})).toBeFocused();
 });
 test('rest timer dialog traps keyboard focus and Escape restores trigger focus', { tag: ['@mobile-webkit'] },async({page})=>{
- await page.goto('/gym-tracker/');await enterSession(page);await page.getByRole('button',{name:'Session options',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Start rest',exact:true}).click();await closeSheet(page);await page.getByRole('button',{name:'Open rest timer'}).click();
+ await page.goto('/gym-tracker/');await enterSession(page);await page.getByRole('button',{name:'Workout options',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Start rest',exact:true}).click();await closeSheet(page);await page.getByRole('button',{name:'Open rest timer'}).click();
  await expect(page.getByRole('button',{name:'Close rest timer'})).toBeFocused();await page.keyboard.press('Shift+Tab');await expect(page.getByRole('dialog',{name:'Rest timer',exact:true}).getByRole('button',{name:'Skip rest'})).toBeFocused();await page.keyboard.press('Tab');await expect(page.getByRole('button',{name:'Close rest timer'})).toBeFocused();await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:'Open rest timer'})).toBeFocused();
 });
 test('workout save validation announces the error and moves focus to reps', { tag: ['@mobile-webkit'] },async({page})=>{

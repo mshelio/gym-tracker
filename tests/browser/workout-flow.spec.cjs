@@ -2,7 +2,7 @@ const {test,expect}=require('@playwright/test');
 const {enterSession,library,startTemplate,openNested,closeSheet,logSet,reloadPage}=require('./flow-helpers.cjs');
 const elapsed=page=>page.locator('[data-timer="workout"]');
 const rest=page=>page.locator('[data-timer="rest"]');
-const sessionOptions=async page=>{await page.getByRole('button',{name:'Session options',exact:true}).click();return page.getByRole('dialog');};
+const sessionOptions=async page=>{await page.getByRole('button',{name:'Workout options',exact:true}).click();return page.getByRole('dialog');};
 
 test('resuming a draft after its workout template changes preserves the original session', { tag: ['@mobile-webkit','@cross-engine'] },async({page})=>{
  const program=await (await page.request.get('/gym-tracker/ppl-default-workouts.json')).json();
@@ -127,7 +127,7 @@ test('setup stays optional and schedule management belongs to Plan', { tag: ['@m
  await page.locator('nav.tabs [data-tab="plan"]').click();await page.getByRole('button',{name:'Set up a schedule',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Your schedules'})).toBeVisible();await page.getByRole('button',{name:'← Back to plan'}).click();
  await library(page);await page.locator('.template-card').filter({hasText:'Pull A'}).click();await expect(page.locator('.template-detail')).toContainText('Lat pulldown');await expect(page.locator('.resume-bar')).toHaveCount(0);
- await page.getByRole('button',{name:'Customize a copy'}).click();await page.locator('[data-ed="name"]').fill('My pull');await page.getByRole('button',{name:'Save workout',exact:true}).click();
+ await page.getByRole('button',{name:'Edit workout'}).click();await page.locator('[data-ed="name"]').fill('My pull');await page.getByRole('button',{name:'Save workout',exact:true}).click();
  await expect(page.locator('.template-detail h2')).toHaveText('My pull');await expect(page.locator('.resume-bar')).toHaveCount(0);
  await page.getByRole('button',{name:'Start workout'}).click();await expect(page.locator('.page-intro h1')).toHaveText('My pull');
 });
@@ -151,6 +151,6 @@ test('a minimized workout resumes from Progress and abandoned reviews cannot be 
 });
 
 test('editing a template with an active session protects its draft by making a copy', { tag: ['@mobile-webkit'] },async({page})=>{
- await page.goto('/gym-tracker/');await library(page);await page.locator('.template-card').filter({hasText:'Pull A'}).click();await page.getByRole('button',{name:'Customize a copy'}).click();await page.locator('[data-ed=name]').fill('My session');await page.getByRole('button',{name:'Save workout',exact:true}).click();await page.getByRole('button',{name:'Start workout'}).click();await page.getByRole('spinbutton',{name:'Barbell row set 1 reps',exact:true}).fill('9');await expect(page.locator('[data-save-status]')).toHaveAttribute('data-state','saved');
- await library(page);await page.locator('.template-card').filter({has:page.getByText('My session',{exact:true})}).click();await page.getByRole('button',{name:'Edit template',exact:true}).click();await expect(page.locator('[data-ed=name]')).toHaveValue('My session copy');await page.getByLabel('Exercise 1 name').fill('Different exercise');await page.getByRole('button',{name:'Save workout',exact:true}).click();await enterSession(page);await expect(page.getByRole('spinbutton',{name:'Barbell row set 1 reps',exact:true})).toHaveValue('9');
+ await page.goto('/gym-tracker/');await library(page);await page.locator('.template-card').filter({hasText:'Pull A'}).click();await page.getByRole('button',{name:'Edit workout'}).click();await page.locator('[data-ed=name]').fill('My session');await page.getByRole('button',{name:'Save workout',exact:true}).click();await page.getByRole('button',{name:'Start workout'}).click();await page.getByRole('spinbutton',{name:'Barbell row set 1 reps',exact:true}).fill('9');await expect(page.locator('[data-save-status]')).toHaveAttribute('data-state','saved');
+ await library(page);await page.locator('.template-card').filter({has:page.getByText('My session',{exact:true})}).click();await page.getByRole('button',{name:'Edit workout',exact:true}).click();await expect(page.locator('[data-ed=name]')).toHaveValue('My session copy');await page.getByLabel('Exercise 1 name').fill('Different exercise');await page.getByRole('button',{name:'Save workout',exact:true}).click();await enterSession(page);await expect(page.getByRole('spinbutton',{name:'Barbell row set 1 reps',exact:true})).toHaveValue('9');
 });

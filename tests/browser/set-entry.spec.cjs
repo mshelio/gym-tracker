@@ -54,7 +54,10 @@ test('body weight accepts a decimal comma and rejects text',async({page})=>{
  await page.locator('#bUnit').selectOption('kg');
  await page.locator('#bWeight').fill('7a');
  await page.getByRole('button',{name:'Add entry',exact:true}).click();
- await expect(page.locator('#toast')).toHaveText('Enter numbers only, like 72.5 or 72,5.');
+ // The error sits on the field, as a set row's does.
+ await expect(page.locator('.field-error')).toHaveText('Enter numbers only, like 72.5 or 72,5.');
+ await expect(page.locator('#bWeight')).toHaveAttribute('aria-invalid','true');
+ await expect(page.locator('#bWeight')).toBeFocused();
  expect((await readSnapshot(page))?.body??[]).toHaveLength(0);
  await page.locator('#bWeight').fill('72,5');
  await page.getByRole('button',{name:'Add entry',exact:true}).click();

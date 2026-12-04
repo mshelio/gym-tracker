@@ -2,7 +2,7 @@ const {test,expect}=require('@playwright/test');
 const {enterSession,openNested,saveSession,openExerciseOptions,openSetOptions,closeSheet}=require('./flow-helpers.cjs');
 test('superset alternates exercises, rests after a round, and backs up failure tracking',async({page})=>{
  await page.goto('/gym-tracker/');await enterSession(page);
- await page.getByRole('button',{name:'Session options',exact:true}).click();await page.locator('.training-rest>summary').click();await page.locator('[data-f=supersetRoundRest]').fill('45');await closeSheet(page);
+ await page.getByRole('button',{name:'Workout options',exact:true}).click();await page.locator('.training-rest>summary').click();await page.locator('[data-f=supersetRoundRest]').selectOption('45');await closeSheet(page);
  await openExerciseOptions(page,0);await page.locator('[data-act=supersetpair][data-i="0"]').check();await closeSheet(page);
  await page.getByRole('spinbutton',{name:'Barbell row set 1 reps',exact:true}).fill('8');
  await openSetOptions(page,'Barbell row',1);await page.locator('.sheet [data-disclosure=set-more]>summary').click();await page.locator('[data-act=setfailure][data-i="0"][data-j="0"]').check();await closeSheet(page);
