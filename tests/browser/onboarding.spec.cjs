@@ -1,4 +1,4 @@
-﻿const {test,expect}=require('@playwright/test');
+const {test,expect}=require('@playwright/test');
 const {reloadPage}=require('./flow-helpers.cjs');
 
 // The shared config starts every test past the welcome flow. These tests are about it, so they start clean.
@@ -25,7 +25,7 @@ test('first run: language, unit and plan, then the five-step tour', { tag: ['@cr
  await expect(page.locator('nav.tabs')).toBeHidden();
 
  // Choosing a language translates the screen in place, and switching back works.
- await welcome(page).getByRole('button',{name:'FranÃ§ais'}).click();
+ await welcome(page).getByRole('button',{name:'Français'}).click();
  await expect(title(page)).toHaveText('Choisissez votre langue');
  await expect(page.locator('html')).toHaveAttribute('lang','fr');
  // In French the button that goes back a step is not the word for the back muscle.
@@ -97,10 +97,10 @@ test('first run: language, unit and plan, then the five-step tour', { tag: ['@cr
 
 test('Arabic chosen on the first screen carries through setup and the tour',async({page})=>{
  await page.goto('/gym-tracker/');
- await welcome(page).getByRole('button',{name:'Ø§Ù„Ø¹Ø±Ø¨ÙŠØ©'}).click();
+ await welcome(page).getByRole('button',{name:'العربية'}).click();
  await expect(page.locator('html')).toHaveAttribute('dir','rtl');
- await expect(title(page)).toHaveText('Ø§Ø®ØªØ± Ù„ØºØªÙƒ');
- const go=welcome(page).getByRole('button',{name:'Ù…ØªØ§Ø¨Ø¹Ø©',exact:true});
+ await expect(title(page)).toHaveText('اختر لغتك');
+ const go=welcome(page).getByRole('button',{name:'متابعة',exact:true});
  await go.click();await go.click();await go.click();await go.click();
  await welcome(page).locator('[data-welcome=tour]').click();
  await expect(tourCard(page)).toBeVisible();
