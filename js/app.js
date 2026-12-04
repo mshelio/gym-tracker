@@ -183,6 +183,19 @@ function nextDayId(){
   if(s){for(let offset=0;offset<s.days.length;offset++){const id=s.days[(scheduleIndex(s)+offset)%s.days.length];if(id && getDay(id))return id;}}
   return ORDER.find(id=>getDay(id)) || S.custom[0]?.id;
 }
+// After today's workout: the next planned workout, with its day on a weekly plan.
+function nextPlanned(){
+  const s=activeSchedule();if(!s)return null;
+  if(s.mode==="cycle"){const id=nextDayId();return id&&getDay(id)?getDay(id).name:null;}
+  const i=scheduleIndex(s);
+  for(let o=1;o<=7;o++){
+    const ev=(S.calendarEvents||[]).find(e=>e.date===dateOffset(today(),o)&&(e.type==="planned"||e.type==="rest"));if(ev?.type==="rest")continue;
+    const id=ev?.workoutId&&getDay(ev.workoutId)?ev.workoutId:s.days[(i+o)%7];
+    if(id&&getDay(id))return t("{name}, {day}",{name:getDay(id).name,day:o===1?t("tomorrow"):weekdayName((i+o)%7)});
+  }
+  return null;
+}
+const doneToday=()=>sortSessions(S.sessions).find(x=>x.date===today())||null;
 function nextScheduleLabel(){if(!activeSchedule())return t("Choose a plan");return nextSlot()==null ? t("Rest day") : getDay(nextSlot())?.name || t("Choose workout");}
 function validateSchedules(list,custom=S.custom){
   if(!Array.isArray(list) || !list.length || new Set(list.map(s=>s.id)).size!==list.length)throw new Error(t("Schedules must have unique IDs and include at least one schedule."));
@@ -539,6 +552,11 @@ function heroThumbs(day){
  return `<ul class="hero-thumbs" aria-label="${t("Exercises in {name}",{name:esc(day.name)})}">${shown.map(e=>`<li>${exerciseThumbnail(e.n)}</li>`).join('')}${rest>0?`<li class="more">+${rest}</li>`:''}</ul>`;
 }
 function todayHero(active,day){
+ const finished=!active&&doneToday();
+ if(finished){
+  const type=getDay(finished.dayId)?.type,next=nextPlanned(),sets=finished.exercises.reduce((n,e)=>n+e.sets.length,0);
+  return `<section class="today-workout hero is-done${TYPE_LABEL[type]?" type-"+esc(type):""}" aria-label="${t("Done for today")}">${heroPlate(TYPE_LABEL[type]?type:"other")}<div class="hero-row"><p class="eyebrow hero-plan">${t("Done for today")}</p>${typeTag(type)}</div><h2>${esc(finished.dayName)}</h2><p class="muted">${t("{n} sets logged.",{n:sets})}${next?" "+t("Next up: {workout}",{workout:`<b>${esc(next)}</b>`}):""}</p><button class="btn primary" data-act="opensession" data-id="${esc(finished.id)}">${t("View session")}</button><div class="hero-more"><button class="btn small ghost" data-act="opensheet" data-sheet="swap">${icon('plus')} ${t("Train again")}</button></div></section>`;
+ }
  if(active&&day){
   const d=getDraft(day.id),{done,total}=draftProgress(d),clock=d.workoutTimer;
   return `<section class="today-workout hero is-active" aria-label="${t("Workout in progress")}">${heroPlate(TYPE_LABEL[day.type]?day.type:"other")}<div class="hero-row"><p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>${t("In progress: {state}",{state:`<span data-clock-state>${clockState(clock)}</span>`})}</p><strong class="hero-clock" data-timer="workout" role="timer" aria-label="${t("Workout elapsed time")}">${timerLabel(timerTools.workoutElapsed(clock))}</strong></div><h2>${esc(day.name)}</h2><div class="hero-progress"><div><span>${t("Next: {set}",{set:esc(nextSetLabel(d))})}</span><span>${done} / ${total}</span></div><span class="bar" aria-hidden="true"><span style="width:${total?Math.round(done/total*100):0}%"></span></span></div><button class="btn primary" data-act="homecontinue" data-id="${esc(day.id)}">${t("Resume workout")} ${icon('arrow')}</button><button class="btn ghost" data-act="opensheet" data-sheet="swap">${icon('swap')} ${t("Switch workout")}</button></section>`;
@@ -606,10 +624,10 @@ function viewHome(){
  const active=activeWorkoutId(),day=getDay(active||nextSlot()),last=sortSessions(S.sessions)[0],week=dashboardWeek();
  const body=sortBody(S.body).filter(b=>num(b.weight)>0).at(-1);
  const thisWeekStart=dateOffset(today(),-((new Date(today()+"T12:00:00Z").getUTCDay()+6)%7));
- const weeklyCount=S.sessions.filter(x=>x.date>=thisWeekStart&&x.date<=today()).length;
- const lastTile=last?`<button class="tile today-last" data-act="opensession" data-id="${esc(last.id)}"><span class="eyebrow">${t("Last session")}</span><strong class="tile-title">${esc(last.dayName)}</strong><span class="muted">${t("{date}, {n} sets",{date:esc(fmtDate(last.date)),n:last.exercises.reduce((n,e)=>n+e.sets.length,0)})}</span><span class="tile-action">${t("View session")}</span></button>`
+ const weeklyCount=S.sessions.filter(x=>x.date>=thisWeekStart&&x.date<=today()).length,finished=!active&&doneToday();
+ const lastTile=finished?"":last?`<button class="tile today-last" data-act="opensession" data-id="${esc(last.id)}"><span class="eyebrow">${t("Last session")}</span><strong class="tile-title">${esc(last.dayName)}</strong><span class="muted">${t("{date}, {n} sets",{date:esc(fmtDate(last.date)),n:last.exercises.reduce((n,e)=>n+e.sets.length,0)})}</span><span class="tile-action">${t("View session")}</span></button>`
   :`<div class="tile today-last"><span class="eyebrow">${t("Last session")}</span><p class="muted">${t("Your first completed workout will appear here.")}</p></div>`;
- return `<section class="today-dashboard" aria-label="${t("Today dashboard")}">${weekOverview(week,weeklyCount)}${todayHero(active,day)}${day||S.sessions.length||activeSchedule()?todayMuscles(day,!day&&!!activeSchedule()):""}
+ return `<section class="today-dashboard" aria-label="${t("Today dashboard")}">${weekOverview(week,weeklyCount)}${todayHero(active,day)}${finished?todayMuscles(null,true):day||S.sessions.length||activeSchedule()?todayMuscles(day,!day&&!!activeSchedule()):""}
  <div class="home-metrics"><button class="tile" data-act="homebody"><span class="eyebrow">${t("Body weight")}</span><strong class="metric-value">${body?esc(body.weight)+' <small>'+esc(bodyUnitOf(body))+'</small>':'—'}</strong><span class="muted">${body?esc(fmtDate(body.date)):t("No entries yet")}</span><span class="tile-action">${t("+ Log weight")}</span></button>${lastTile}</div>${backupReminder()}</section>`;
 }
 const STARTER_WORKOUTS={
@@ -1436,7 +1454,9 @@ function progressInsights(){
  const recent=analyticsSummary(S.sessions,{from:recentFrom,to:recentTo,unit,includeExercisePoints:false,excludeVolume:isAssisted});
  const before=analyticsSummary(S.sessions,{from:beforeFrom,to:beforeTo,unit,includeExercisePoints:false,excludeVolume:isAssisted});
  const schedule=activeSchedule(),planned=schedule?.mode==="weekly"?schedule.days.filter(Boolean).length:null;
- const perWeek=recent.sessions/4,items=[];
+ const firstDate=S.sessions.reduce((a,s)=>!a||s.date<a?s.date:a,""),firstMonday=dateOffset(firstDate,-((new Date(firstDate+"T12:00:00Z").getUTCDay()+6)%7));
+ const recentWeeks=Math.max(1,Math.min(4,Math.round((Date.parse(recentTo+"T12:00:00Z")-Date.parse((firstMonday>recentFrom?firstMonday:recentFrom)+"T12:00:00Z"))/604800000)));
+ const perWeek=recent.sessions/recentWeeks,items=[];
  // Consistency: weeks in a row with at least one session, counting this week if it already has one.
  const weeks=new Set(S.sessions.map(s=>dateOffset(s.date,-((new Date(s.date+"T12:00:00Z").getUTCDay()+6)%7))));
  let streak=0,cursor=weeks.has(monday)?monday:dateOffset(monday,-7);
@@ -1444,7 +1464,7 @@ function progressInsights(){
  const lastDate=S.sessions.reduce((latest,s)=>s.date>latest?s.date:latest,""),idle=Math.round((Date.parse(now+"T12:00:00Z")-Date.parse(lastDate+"T12:00:00Z"))/86400000);
  if(idle>=5)items.push({tone:"watch",title:t("Your last session was {n} days ago",{n:idle}),detail:streak?t("You had trained {n} weeks in a row before that.",{n:streak}):t("Pick a workout on Today to get going again.")});
  else if(streak>=2)items.push({tone:"good",title:t("{n} weeks in a row",{n:streak}),detail:planned?t("You plan {n} sessions a week and averaged {average} lately.",{n:planned,average:+tidyNumber(perWeek)}):t("At least one session in each of them.")});
- if(before.volume>0&&recent.volume>0){
+ if(firstMonday<=beforeFrom&&before.volume>0&&recent.volume>0){
   const change=Math.round((recent.volume-before.volume)/before.volume*100);
   items.push(Math.abs(change)<5?{tone:"info",title:t("Training volume is steady"),detail:t("About {volume} {unit} lifted a week, the same as the four weeks before.",{volume:compactNumber(recent.volume/4),unit})}
    :{tone:change>0?"good":change<-10?"watch":"info",title:change>0?t("Volume is up {percent}%",{percent:Math.abs(change)}):t("Volume is down {percent}%",{percent:Math.abs(change)}),detail:t("{volume} {unit} lifted a week, against {before} in the four weeks before.",{volume:compactNumber(recent.volume/4),unit,before:compactNumber(before.volume/4)})});
@@ -1453,7 +1473,7 @@ function progressInsights(){
  const windowStart=dateOffset(monday,-56),byLift=new Map();
  for(const s of S.sessions)if(s.date>=windowStart)for(const name of new Set((s.exercises||[]).map(e=>e.name).filter(n=>!isAssisted(n)))){
   const best=calculateRecords([s],name,unit).estimated1RM;
-  if(best){if(!byLift.has(name))byLift.set(name,[]);byLift.get(name).push({date:s.date,createdAt:s.createdAt||0,value:best.value});}
+  if(best?.value>0){if(!byLift.has(name))byLift.set(name,[]);byLift.get(name).push({date:s.date,createdAt:s.createdAt||0,value:best.value});}
  }
  let riser=null,stalled=null;
  for(const [name,points] of byLift){
@@ -1462,13 +1482,13 @@ function progressInsights(){
   // Start from the average of the first two sessions, and ignore jumps so large they mean a
   // warm-up week or a different machine setting, not strength.
   const first=(points[0].value+points[1].value)/2,last=points.at(-1).value,gain=first>0?(last-first)/first*100:0;
-  if(gain>=3&&first>=last*.5&&(!riser||gain>riser.gain))riser={name,gain,first,last};
+  if(gain>=3&&first>=last*.5&&(!riser||gain>riser.gain))riser={name,gain,first,last,weeks:Math.max(1,Math.round((Date.parse(points.at(-1).date)-Date.parse(points[0].date))/604800000))};
   if(points.length>=5){
    const earlier=Math.max(...points.slice(0,-3).map(p=>p.value)),latest=Math.max(...points.slice(-3).map(p=>p.value));
    if(latest<=earlier&&(!stalled||points.length>stalled.count))stalled={name,count:points.length,best:earlier};
   }
  }
- if(riser)items.push({tone:"good",title:t("{name} is up {percent}%",{name:riser.name,percent:Math.round(riser.gain)}),detail:t("Estimated one-rep max went from {from} to {to} {unit} in eight weeks.",{from:+tidyNumber(riser.first),to:+tidyNumber(riser.last),unit}),lift:riser.name});
+ if(riser)items.push({tone:"good",title:t("{name} is up {percent}%",{name:riser.name,percent:Math.round(riser.gain)}),detail:t("Estimated one-rep max went from {from} to {to} {unit} in {n} weeks.",{from:+tidyNumber(riser.first),to:+tidyNumber(riser.last),unit,n:riser.weeks}),lift:riser.name});
  const levelled=stalled&&stalled.name!==riser?.name?{tone:"watch",title:t("{name} has levelled off",{name:stalled.name}),detail:t("No new best in your last three sessions (best {best} {unit}). A small change in reps or load can restart it.",{best:+tidyNumber(stalled.best),unit}),lift:stalled.name}:null;
  // Balance: the muscles that get the least direct work each week.
  const muscles=muscleVolumeSummary(S.sessions,{from:recentFrom,to:recentTo,unit,secondaryCredit:0.5});
@@ -1476,7 +1496,7 @@ function progressInsights(){
  const sets=new Map();for(const m of [...muscles.primary,...muscles.secondary])sets.set(m.muscle,(sets.get(m.muscle)||0)+m.hardSets/4);
  const ranked=Object.keys(MUSCLE_HEADS).filter(m=>m!=="forearms"&&m!=="adductors").map(m=>[m,sets.get(m)||0]).sort((a,b)=>a[1]-b[1]);
  const low=ranked.filter(([,n])=>n<4).slice(0,2),top=ranked.at(-1);
- if(recent.sessions&&low.length&&top[1]>0)items.push({tone:"watch",title:t("{muscles} get the least work",{n:low.length,muscles:capitalize(listWords(low.map(([m])=>muscleWord(m))))}),detail:t("{counts} hard sets a week, against {top} for {muscle}.",{n:low.length===1?low[0][1]:low.length,counts:listWords(low.map(([,n])=>tidyNumber(n))),top:+tidyNumber(top[1]),muscle:muscleWord(top[0])})+" "+t("Work as a helper muscle counts as half a set."),section:"progress-muscles"});
+ if(recent.sessions&&low.length&&top[1]>0)items.push({tone:"watch",title:t("{muscles} get the least work",{n:low.length,muscles:capitalize(listWords(low.map(([m])=>muscleWord(m))))}),detail:t("{counts} hard sets a week over the last four weeks, against {top} for {muscle}.",{n:low.length===1?low[0][1]:low.length,counts:listWords(low.map(([,n])=>tidyNumber(n))),top:+tidyNumber(top[1]),muscle:muscleWord(top[0])})+" "+t("Work as a helper muscle counts as half a set."),section:"progress-muscles"});
  if(levelled)items.push(levelled);
  const lead=recent.sessions?t("{n} sessions a week",{n:+tidyNumber(perWeek)}):t("No sessions in the last four weeks");
  const sub=recent.sessions?(planned?t("Your average over the last four full weeks, with {n} planned.",{n:planned}):t("Your average over the last four full weeks.")):t("The summary below fills in as you log workouts.");
@@ -1518,13 +1538,15 @@ function viewProgress(){
       for(const row of values)contributors.push({muscle:row.muscle,name,kind,hardSets:row.hardSets,volume:row.volume});
     }
   }
-  const top=[...muscle.primary].filter(m=>m.hardSets>0).sort((a,b)=>b.hardSets-a.hardSets);
+  // Helper work counts at half, as in the insights above, so glutes trained by squats show up.
+  const combined=new Map();for(const m of [...muscle.primary,...muscle.secondary])combined.set(m.muscle,Math.round(((combined.get(m.muscle)||0)+m.hardSets)*10)/10);
+  const top=[...combined].map(([muscle,hardSets])=>({muscle,hardSets})).filter(m=>m.hardSets>0).sort((a,b)=>b.hardSets-a.hardSets);
   const weeksTrained=Math.max(1,summary.weekly.length);
   const balanceFigure=top.length?renderMuscleFigure(head=>({kind:"heat",level:mapData.heads[head]||0}),{prefix:"balance",label:top.length>1?t("Body figure shaded by how much each muscle was trained: most for {most}, least for {least}",{most:muscleWord(top[0].muscle),least:muscleWord(top.at(-1).muscle)}):t("Body figure shaded by how much each muscle was trained: most for {most}",{most:muscleWord(top[0].muscle)})}):"";
   let most=1;for(const m of top)if(m.hardSets>most)most=m.hardSets;
   const muscleMapHTML=`<div class="muscle-map-controls"><label class="field-label">${t("Muscle map metric")} <select data-muscle-map-metric><option value="hardSets" ${muscleMapMetric==="hardSets"?"selected":""}>${t("Primary hard sets")}</option><option value="volume" ${muscleMapMetric==="volume"?"selected":""}>${t("Primary volume")}</option></select></label></div>${renderMuscleMap(mapData,{selected:muscleMapSelected,contributors})}`;
   const muscleRows=(entries,kind)=>entries.map(entry=>`<tr><td>${esc(muscleWord(entry.muscle))}</td><td>${entry.hardSets}</td><td>${entry.volume}</td><td>${kind}</td></tr>`).join("");
-  const muscleHTML=`<section id="progress-muscles" class="section muscle-analytics" aria-label="${t("Muscle balance")}"><div class="section-heading"><h2>${t("Muscle balance")}</h2><span class="muted">${t("hard sets a week")}</span></div>
+  const muscleHTML=`<section id="progress-muscles" class="section muscle-analytics" aria-label="${t("Muscle balance")}"><div class="section-heading"><h2>${t("Muscle balance")}</h2><span class="muted">${t("hard sets a week, helper work at half")}</span></div>
     ${top.length?`<div class="balance">${balanceFigure}<ul class="meter-list">${top.map(m=>`<li><span>${esc(muscleName(m.muscle))}</span><span class="meter" aria-hidden="true"><span style="width:${Math.round(m.hardSets/most*100)}%"></span></span><b title="${t("{count} hard sets in this range",{count:m.hardSets})}">${tidyNumber(m.hardSets/weeksTrained)}</b></li>`).join("")}</ul></div>`:`<p class="empty">${t("Log working sets to see which muscles you train.")}</p>`}
     <details class="analytics-detail" data-disclosure="muscles" ${openDisclosures.has("muscles")?"open":""}><summary>${t("Body map &amp; details")}</summary>
     <details class="analytics-explanation"><summary>${t("How muscle estimates work")}</summary><p class="muted">${t("Primary sets count once; secondary credit is shown separately at 0.5 per hard set. Warm-ups are excluded; drop sets add volume but not hard sets. Unclassified exercises appear under Unknown. The figure shades each muscle head: an exercise that emphasises a head (overhead triceps work for the long head, for example) counts in full for that head and at half for the other heads of the same muscle. That split is this app&#39;s own estimate, not a measurement. Recovery on Today is also an estimate: a muscle is given 24 hours plus 6 hours for each hard set it did, up to 72 hours, with secondary work counted at half.")}</p></details>
@@ -2160,6 +2182,7 @@ $("#app").addEventListener("click", async e => {
     // Only accept what the row is showing; a warm-up stays a warm-up, as with "Fill from last time".
     const lastR=measureOf(ex)==="distance"?String(convDistance(last?.r,distanceUnitOf(previous),distanceUnitOf(ex))):String(last?.r);
     if(last&&num(last.r)>0&&shown===lastR){entry.w=String(tidy(conv(last.w??0,previous.unit,ex.unit),ex.unit));entry.r=lastR;if(last.type&&last.type!=="working"&&(!entry.type||entry.type==="working"))entry.type=last.type;}}
+   if(String(entry.w??"").trim()===""&&String(entry.r??"").trim()!==""){const shownW=String(b.closest(".setrow")?.querySelector('[data-f="w"]')?.placeholder||"").trim();if(validWeightText(shownW)&&num(shownW.replace(",","."))>0)entry.w=shownW;}
    {const g=b.dataset.g||"",i=+b.dataset.i,j=+b.dataset.j,key=setKey(g,i,j),problem=setProblem(entry,grp(),{ticking:true});
     // A rep target in an empty field is a hint, so say what to type and repeat the target.
     const target=b.closest(".setrow")?.querySelector('[data-f="r"].is-target')?.placeholder;
@@ -2338,7 +2361,7 @@ async function saveSession(btn,{reviewOnly=false,includeUnticked}={}){
     const before=S.sessions,elapsed=timerTools.workoutElapsed(d.workoutTimer);
     await putSession(s,true);
     setSaveStatus("saved");
-    savedSummaryMeta={elapsed,records:newRecords(before,s),count:S.sessions.length,next:activeSchedule()?{schedule:activeSchedule().name,label:nextScheduleLabel()}:null};
+    savedSummaryMeta={elapsed,records:newRecords(before,s),count:S.sessions.length,next:activeSchedule()&&nextPlanned()?{schedule:activeSchedule().name,label:nextPlanned()}:null};
     savedSummary=s;sessionReview=null;timerWorkoutId=null;navigateView("summary");
     toast(t("Session saved"));
     // Browsers are likelier to grant persistence once the site holds real data, so ask again after the first save.

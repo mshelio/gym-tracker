@@ -9,6 +9,8 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- Today knows when you've trained. After you save today's workout it says **Done for today** with the session's sets and what's next on your plan ("Next up: Pull A, Monday"), with **View session** first and **Train again** a step down, instead of offering the same workout again. Workout complete names that same next workout.
+- Muscle balance counts helper work at half, as the insights above it do, so the two agree and muscles worked mostly as helpers (glutes in a squat) appear. The muscle insight says it covers the last four weeks.
 - A calmer Progress overview. Volume is written in plain units ("9,660 kg lifted a week", "Volume (kg)") instead of "kg·reps", and its definition says what it is: the total weight you moved. Big numbers have thousands separators.
 - The date range and Filters sit once at the top of the page, above the sections they set, instead of inside Training analytics with a sentence explaining their reach. "What these numbers mean" appears once, at the top of Overview and of Lifts, so the terms are explained before the numbers that use them, instead of in three cards.
 - Bars, muscle-balance meters, consistency days and strength gains are drawn in ink rather than cobalt, so colour is left for workouts and warnings.
@@ -39,6 +41,9 @@
 - History is a plain list: rows divided by lines, with a small workout-colour dot in place of a card with a coloured stripe. A set's notes read "60×8 (failure, 90s rest)" rather than being joined with dots, and a few other dot-joined lists use commas.
 
 ### Fixed
+- Typing only the reps on a set that shows a suggested weight logs that weight, as ticking an untouched row does, instead of saving the set at 0 kg.
+- Right after a workout, Today no longer warns that the muscles you just trained are recovering and suggests switching workout.
+- Progress insights only compare weeks you were training in: a new lifter no longer sees "Volume is up 78%" from an average over weeks before they started, and sessions a week are averaged over the weeks since you began. Lifts with no load (a hanging knee raise) no longer "level off at 0 kg", and the strength insight gives its real span instead of always "eight weeks".
 - A set that can't be logged says why under its own row, and the field is marked: "Reps must be a whole number, 1 or more." for −5, instead of "Enter reps" in a toast at the top of the screen. Typing a correction clears it.
 - A rep target in an empty field ("5–8") is drawn lighter and smaller than last time's numbers, so it reads as a hint rather than something already typed. Ticking it says "Type the reps you did. The target is 5–8." instead of "Enter reps before completing a set."
 - When nothing is ticked, the review says so in one sentence ("You didn't tick any sets, so every set with reps will be saved. To save only some, go back and tick them.") instead of pairing "Nothing is ticked, so they're included" with a checkbox that was checked but locked.

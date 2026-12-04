@@ -213,3 +213,45 @@ test('wide screens put the workout and the week side by side; phones keep one co
  expect(e.y+e.height).toBeLessThanOrEqual(c.y+1);
  expect(c.width).toBeGreaterThan(300);
 });
+test('Today says the day is done once you have trained, and warns about nothing you just did',async({page})=>{
+ await page.addInitScript(()=>{if(localStorage.getItem('ppl-tracker-v1'))return;localStorage.setItem('gt-welcome-v1','done');
+  localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[{id:'old',date:'2026-10-01',dayId:'pullA',dayName:'Pull A',type:'pull',createdAt:1,notes:'',exercises:[{name:'Barbell row',unit:'lb',sets:[{w:200,r:8,type:'working',completed:true}]}]}],body:[],custom:[],schedules:[],drafts:{},preferences:{}}));});
+ await page.goto('/gym-tracker/');
+ await startTemplate(page,'Pull A');
+ await logSet(page,'Barbell row',1,{w:200,r:8});
+ await page.getByRole('button',{name:'Finish workout',exact:true}).click();
+ await page.getByRole('button',{name:'Save session',exact:true}).click();
+ await page.getByRole('button',{name:'Back to Today',exact:true}).click();
+ const hero=page.locator('.today-workout');
+ await expect(hero).toHaveClass(/is-done/);
+ await expect(hero).toContainText('Done for today');
+ await expect(hero).toContainText('Pull A');
+ await expect(hero.getByRole('button',{name:'View session',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Start workout',exact:true})).toHaveCount(0);
+ await expect(page.locator('.today-muscles__warn')).toHaveCount(0);
+});
+
+test('typing only the reps keeps the weight the row was showing',async({page})=>{
+ await page.addInitScript(()=>{if(localStorage.getItem('ppl-tracker-v1'))return;localStorage.setItem('gt-welcome-v1','done');
+  localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[{id:'old',date:'2026-10-01',dayId:'pullA',dayName:'Pull A',type:'pull',createdAt:1,notes:'',exercises:[{name:'Barbell row',unit:'lb',sets:[{w:200,r:8,type:'working',completed:true}]}]}],body:[],custom:[],schedules:[],drafts:{},preferences:{}}));});
+ await page.goto('/gym-tracker/');
+ await startTemplate(page,'Pull A');
+ const weight=page.getByLabel(/^Barbell row set 1 weight in /),shown=await weight.getAttribute('placeholder');
+ expect(Number(shown)).toBeGreaterThan(0);
+ await logSet(page,'Barbell row',1,{r:6});
+ await expect(weight).toHaveValue(shown);
+});
+
+test('insights only compare weeks you trained in, and a lift with no load never "levels off"',async({page})=>{
+ const day=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.toLocaleDateString('en-CA');};
+ const sessions=[];for(let w=0;w<6;w++)sessions.push({id:'s'+w,date:day(7*w+1),dayId:'legsA',dayName:'Legs A',type:'legs',createdAt:w+1,notes:'',exercises:[{name:'Back squat',unit:'kg',sets:[{w:100+w,r:5,type:'working',completed:true}]},{name:'Hanging knee raise',unit:'kg',sets:[{w:0,r:12,type:'working',completed:true}]}]});
+ await page.addInitScript(data=>{if(localStorage.getItem('ppl-tracker-v1'))return;localStorage.setItem('gt-welcome-v1','done');
+  localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:data,body:[],custom:[],schedules:[],drafts:{},preferences:{}}));},sessions);
+ await page.goto('/gym-tracker/');
+ await page.locator('nav.tabs [data-tab=progress]').click();
+ const summary=page.locator('.progress-summary');
+ await expect(summary).toBeVisible();
+ await expect(summary).not.toContainText(/Volume is (up|down)|Training volume is steady/);
+ await expect(summary).not.toContainText('Hanging knee raise has levelled off');
+ await expect(summary).not.toContainText('in eight weeks');
+});
