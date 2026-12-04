@@ -1501,3 +1501,16 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .session-review .review-sentence{display:block;margin:12px 0 4px;font-size:var(--fs-l);line-height:1.45;color:var(--muted)}
 .session-review .review-sentence .stat{display:inline;padding:0;border:0;color:var(--ink)}
 .session-review .review-sentence b{display:inline;font:inherit;font-weight:700;color:var(--ink)}
+
+/* Exercise library: a type filter above the muscle chips, and each exercise's start and end photos with its steps. */
+.exercise-kind-nav{margin:4px 0 8px;grid-auto-columns:max-content;overflow-x:auto;scrollbar-width:none}
+.exercise-kind-nav button{padding:0 14px}
+.exercise-shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.exercise-shots figure{margin:0;display:flex;flex-direction:column;gap:4px}
+.exercise-shots img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;background:#fff;border-radius:var(--radius-sm)}
+.exercise-shots figcaption{font-size:var(--fs-xs);color:var(--muted)}
+.exercise-steps{margin:10px 0 0;padding-inline-start:20px;display:flex;flex-direction:column;gap:6px;font-size:var(--fs-s);line-height:1.5;max-width:60ch}
+.exercise-steps li::marker{color:var(--muted);font-variant-numeric:tabular-nums}
+.exercise-shots img{filter:grayscale(1) contrast(1.04);mix-blend-mode:multiply}
+:root[data-theme="dark"] .exercise-shots img{mix-blend-mode:normal;filter:grayscale(1) brightness(.86)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .exercise-shots img{mix-blend-mode:normal;filter:grayscale(1) brightness(.86)}}

@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- Plan › Exercises now lists 935 exercises: the 206 curated ones plus 729 from the free-exercise-db library (public domain), with stretching and conditioning moves. A type filter (strength, stretching, conditioning) sits above the muscle filter. Library exercises show their English name in French and Arabic for now.
+- Each exercise shows how to do it: a photo of the start and the end of the movement, and numbered steps. 202 of the 206 curated exercises have photos now (62 before). A photo of a related movement says so.
 - First-run setup asks what you're training for (build muscle, get stronger, or get fit), which sets reps, sets and rest time, with each goal explained in plain words.
 - First-run setup asks how many days a week (2 to 5) and how long each workout can be (30, 45 or 60 minutes), then builds a full-body or upper/lower week and puts it on the calendar from today.
 - The equipment step offers quick presets (a full gym, at home with dumbbells, no equipment), and each piece of equipment has a photo and a one-line description.
@@ -20,6 +22,7 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- Exercise photos are no longer part of the app download. The photos of the workouts in your plan download once the app is installed, so the gym still works offline; any other photo downloads the first time you open it and is kept.
 - Plan › Workouts is one list instead of a grid of identical cards. Each row has a coloured stripe for the workout type, the name, how many exercises and about how long it takes, and when you last did it (or Not done yet).
 - Workout complete says what happened in a sentence ("6 sets logged across 2 exercises in 41:20, 3,240 kg moved") instead of a row of big numbers.
 - Text uses nine sizes, from 12 to 72 pixels, instead of twenty-three. Some small text is a touch larger.

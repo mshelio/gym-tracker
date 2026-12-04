@@ -1,4 +1,4 @@
-import { exerciseThumbnail, exercisePhotoDetail, exerciseImageFor, exerciseVideoLink, setExerciseLabel } from "./exercise-images.js";
+import { exerciseThumbnail, exercisePhotoDetail, exerciseImageFor, exerciseVideoLink, setExerciseLabel, hydrateExerciseSteps, exercisePhotoUrls } from "./exercise-images.js";
 import { t, exerciseNameIn, fmtNum, intlLocale, weekdayName, monthName, lang, isRTL, languagePreference, setLanguage, onLanguageChange, listComma, unitWord } from "./i18n.js";
 import "./locales/fr.js";
 import "./locales/ar.js";
@@ -119,6 +119,13 @@ function saveDrafts(){
  clearTimeout(draftTimer);
  if(!hasConflict())draftTimer=setTimeout(flushDrafts,250);
 }
+// Exercise steps load the first time their section opens (toggle does not bubble, so listen while capturing).
+document.addEventListener("toggle",event=>{
+ const d=event.target;if(!d?.open)return;
+ const body=d.querySelector?.(":scope>.exercise-row__body[data-row-name]");
+ if(body&&!body.childElementCount)body.innerHTML=exerciseRowBody(body.dataset.rowName);
+ hydrateExerciseSteps(d);
+},true);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")void flushDrafts();});
 window.addEventListener("pagehide",()=>{void flushDrafts();});
 function setStatus(t){ $("#status").textContent = t; }
@@ -741,9 +748,22 @@ function viewLibrary(){
   const type=TYPE_LABEL[day.type]?`<span class="sr-only">${esc(TYPE_LABEL[day.type])}. </span>`:"";
   return `<button class="template-card type-${esc(day.type)}" data-act="opentemplate" data-id="${esc(day.id)}"><span class="stripe" aria-hidden="true"></span><span class="template-main">${type}<strong>${esc(day.name)}</strong><span class="muted">${t("{exercises} exercises, about {minutes} min",{exercises:day.ex.length,minutes:Math.max(5,Math.round(sets*2.5/5)*5)})}</span></span><span class="template-last">${last?t("Last done {date}",{date:esc(fmtDate(last.date))}):t("Not done yet")}</span>${icon('next')}</button>`;}
 }
+// Every row shows what the app actually counts: the built-in values, or the user's own edit of them.
+const resolvedExercise=name=>{const m=resolveExerciseMetadata(name);return {primaryMuscle:m?.primaryMuscle||null,secondaryMuscles:m?.secondaryMuscles||[],equipment:m?.equipment||'other',focus:m?.focus||[],edited:!!m?.edited};};
+// The open part of a row in Plan › Exercises. Built when the row opens: with 900-odd exercises,
+// building every row's muscles and photos up front would make the list slow to draw.
+function exerciseRowBody(name){
+ const e={name,...resolvedExercise(name)};
+ const muscles=[e.primaryMuscle,...e.secondaryMuscles].filter(Boolean);
+ const targets=muscles.length?`<span class="exercise-target-primary">${t("Primary: {muscle}",{muscle:esc(muscleName(e.primaryMuscle))})}</span>${e.focus?.length?`<span>${t("Emphasis: {focus}",{focus:esc(e.focus.map(headLabel).reduce((a,b)=>t("{list} and {last}",{list:a,last:b})).toLowerCase())})}</span>`:''}${e.secondaryMuscles.length?`<span>${t("Secondary: {muscles}",{muscles:esc(e.secondaryMuscles.map(muscleName).join(listComma()))})}</span>`:''}`:`<span class="muted">${t("Muscles not linked yet")}</span>`;
+ const edit=`<button type="button" class="link-btn" data-act="opensheet" data-sheet="muscles" data-name="${esc(e.name)}">${muscles.length?t("Edit muscles"):t("Link muscles")}</button>${e.edited?`<span class="exercise-edited">${t("Edited by you")}</span>`:''}`;
+ return `<span class="exercise-targets">${targets}<span class="exercise-equipment">${t("Equipment: {equipment}",{equipment:esc(equipmentName(e.equipment||'other'))})}</span></span><span class="exercise-edit">${edit}</span>${exercisePhotoDetail(e.name,true)}`;
+}
+// Strength covers powerlifting and olympic lifts; conditioning covers plyometrics, strongman and cardio.
+const KIND_GROUP={strength:"strength",powerlifting:"strength",olympic:"strength",stretching:"stretching",plyometrics:"conditioning",strongman:"conditioning",cardio:"conditioning"};
+let exerciseKind="";
 function viewExercises(){
- // Every row shows what the app actually counts: the built-in values, or the user's own edit of them.
- const resolved=name=>{const m=resolveExerciseMetadata(name);return {primaryMuscle:m?.primaryMuscle||null,secondaryMuscles:m?.secondaryMuscles||[],equipment:m?.equipment||'other',focus:m?.focus||[],edited:!!m?.edited};};
+ const resolved=resolvedExercise;
  const catalog=getExerciseCatalog().map(e=>({...e,...resolved(e.name)}));
  // The person's own exercises: names in their workouts, then names added here by linking muscles.
  const own=[...allDays().flatMap(d=>d.ex.flatMap(e=>[e.n,...(e.alt||[])])),...Object.keys(S.exerciseDefaults||{}).filter(k=>k.startsWith("muscles:")).map(k=>capitalize(k.slice(8)))];
@@ -753,11 +773,9 @@ function viewExercises(){
  const row=e=>{
   const muscles=[e.primaryMuscle,...e.secondaryMuscles].filter(Boolean);
   const search=[exSearch([e.name]),...muscles.map(muscleName),e.equipment,equipmentName(e.equipment||'other')].join(' ').toLowerCase();
-  const targets=muscles.length?`<span class="exercise-target-primary">${t("Primary: {muscle}",{muscle:esc(muscleName(e.primaryMuscle))})}</span>${e.focus?.length?`<span>${t("Emphasis: {focus}",{focus:esc(e.focus.map(headLabel).reduce((a,b)=>t("{list} and {last}",{list:a,last:b})).toLowerCase())})}</span>`:''}${e.secondaryMuscles.length?`<span>${t("Secondary: {muscles}",{muscles:esc(e.secondaryMuscles.map(muscleName).join(listComma()))})}</span>`:''}`:`<span class="muted">${t("Muscles not linked yet")}</span>`;
-  const edit=`<button type="button" class="link-btn" data-act="opensheet" data-sheet="muscles" data-name="${esc(e.name)}">${muscles.length?t("Edit muscles"):t("Link muscles")}</button>${e.edited?`<span class="exercise-edited">${t("Edited by you")}</span>`:''}`;
   // One line per exercise; the detail opens on tap so the list can be scanned.
   const brief=[e.primaryMuscle?muscleName(e.primaryMuscle):"",e.equipment&&e.equipment!=="other"?equipmentName(e.equipment).toLocaleLowerCase(intlLocale()):""].filter(Boolean).join(listComma());
-  return `<li class="exercise-row" data-exercise-search-item="${esc(search)}"><details><summary>${exerciseThumbnail(e.name)}<span class="exercise-row__name"><strong>${exName(e.name)}</strong>${brief?`<small>${esc(brief)}</small>`:""}</span></summary><div class="exercise-row__body"><span class="exercise-targets">${targets}<span class="exercise-equipment">${t("Equipment: {equipment}",{equipment:esc(equipmentName(e.equipment||'other'))})}</span></span><span class="exercise-edit">${edit}</span>${exercisePhotoDetail(e.name,false)}</div></details></li>`;
+  return `<li class="exercise-row" data-exercise-search-item="${esc(search)}" data-kind="${KIND_GROUP[e.kind]||"strength"}"><details><summary>${exerciseThumbnail(e.name)}<span class="exercise-row__name"><strong>${exName(e.name)}</strong>${brief?`<small>${esc(brief)}</small>`:""}</span></summary><div class="exercise-row__body" data-row-name="${esc(e.name)}"></div></details></li>`;
  };
  // Grouped by primary muscle, in head-to-toe order. The buttons filter the list in place.
  const ORDER=["chest","back","shoulders","biceps","triceps","forearms","core","glutes","quadriceps","hamstrings","adductors","calves"];
@@ -767,7 +785,10 @@ function viewExercises(){
  if(exerciseGroup&&!groups.get(exerciseGroup)?.length)exerciseGroup="";
  const groupName=m=>m!=="none"?muscleName(m):t("Not linked");
  const chip=(m,label,count)=>`<button type="button" class="chip-btn" data-act="filtergroup" data-group="${esc(m)}" aria-pressed="${exerciseGroup===m}">${esc(label)} <span>${count}</span></button>`;
- const nav=`<div class="exercise-group-nav" role="group" aria-label="${t("Show one muscle")}">${chip("",t("All"),entries.length)}${filled.map(([m,list])=>chip(m,groupName(m),list.length)).join('')}</div>`;
+ const kindCount=k=>entries.filter(e=>(KIND_GROUP[e.kind]||"strength")===k).length;
+ const kindChip=(k,label)=>`<button type="button" data-act="filterkind" data-kind="${k}" aria-pressed="${exerciseKind===k}">${esc(label)}</button>`;
+ const kinds=`<div class="seg exercise-kind-nav" role="group" aria-label="${t("Show one type")}">${kindChip("",t("All types"))}${kindChip("strength",t("Strength"))}${kindCount("stretching")?kindChip("stretching",t("Stretching")):""}${kindCount("conditioning")?kindChip("conditioning",t("Conditioning")):""}</div>`;
+ const nav=kinds+`<div class="exercise-group-nav" role="group" aria-label="${t("Show one muscle")}">${chip("",t("All"),entries.length)}${filled.map(([m,list])=>chip(m,groupName(m),list.length)).join('')}</div>`;
  const sections=filled.map(([m,list])=>`<section class="exercise-group" data-exercise-group="${esc(m)}" aria-labelledby="exercise-group-title-${esc(m)}"><h3 id="exercise-group-title-${esc(m)}">${esc(groupName(m))} <span class="muted">${list.length}</span></h3><ul>${list.map(row).join('')}</ul></section>`).join('');
  return `${exerciseSearchBox(true)}<p class="muted exercise-library-intro">${t("{n} exercises, grouped by the muscle they train most.",{n:entries.length})}</p><section class="section exercise-library" aria-label="${t("Exercise encyclopedia")}">${nav}${sections}</section>`;
 }function viewPlan(){
@@ -895,8 +916,13 @@ function changeLanguage(){
 }
 onLanguageChange(changeLanguage);
 document.addEventListener("change",event=>{if(event.target?.id==="language-preference")setLanguage(event.target.value);});
+// Keep the photos of every workout in the plan on this device, so the gym works offline.
+// Other photos download the first time they are shown. Only sent when the list changes.
+let keptPhotos="";
+function keepPlanPhotos(){try{const sw=navigator.serviceWorker?.controller;if(!sw)return;const urls=exercisePhotoUrls([...new Set(allDays().flatMap(d=>(d.ex||[]).flatMap(e=>[e.n,...(e.alt||[])])))]);const sig=urls.join("|");if(sig===keptPhotos)return;keptPhotos=sig;sw.postMessage({type:"KEEP_PHOTOS",urls});}catch{}}
+try{navigator.serviceWorker?.addEventListener("controllerchange",()=>{keptPhotos="";keepPlanPhotos();});}catch{}
 function render(){
-  syncMuscleLinks();  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === (TAB_FOR[S.tab] || S.tab) ? "page" : "false"));
+  syncMuscleLinks();keepPlanPhotos();  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === (TAB_FOR[S.tab] || S.tab) ? "page" : "false"));
   document.querySelector(".settings-launch")?.setAttribute?.("aria-current",S.tab==="more"||S.tab==="data"?"page":"false");
   const active = document.activeElement, key = active && active.dataset ? active.dataset.key : null;
   const mapFocus = S.tab==="progress" && active?.matches?.(".muscle-map [data-muscle]") ? {muscle:active.dataset.muscle,id:active.id} : null;
@@ -1132,7 +1158,7 @@ function applyExerciseFilter(){
  let shown=0;
  for(const item of items){
   const group=item.closest?.('[data-exercise-group]')?.dataset.exerciseGroup;
-  const match=(item.dataset.exerciseSearchItem||"").toLocaleLowerCase().includes(needle)&&(!exerciseGroup||group===undefined||group===exerciseGroup);
+  const match=(item.dataset.exerciseSearchItem||"").toLocaleLowerCase().includes(needle)&&(!exerciseGroup||group===undefined||group===exerciseGroup)&&(!exerciseKind||!item.dataset.kind||item.dataset.kind===exerciseKind);
   item.hidden=!match;
   if(match)shown++;
  }
@@ -2215,6 +2241,7 @@ $("#app").addEventListener("click", async e => {
   if(act==="editplan"){const s=activeSchedule();if(!s)return;S.scheduleEditing=JSON.parse(JSON.stringify(s));S.manageSchedules=false;S.editing=null;sheet=null;navigateView("plan");render();return;}
   if(act==="minimize"){if(saveStatus==="pending")void flushDrafts();navigateView("home");return;}
   if(act==="resetmuscles"){const prior=S.exerciseDefaults||{},all={...prior};delete all[muscleLinkKey(muscleLinkName(b.dataset.name))];delete all[muscleLinkKey(b.dataset.name)];S.exerciseDefaults=all;if(!await writeLocal()){S.exerciseDefaults=prior;toast(t("Could not save. Try again."));}else toast(t("Back to the built-in setting"));render();return;}
+  if(act==="filterkind"){exerciseKind=b.dataset.kind||"";document.querySelectorAll('[data-act="filterkind"]').forEach(x=>x.setAttribute("aria-pressed",String(x===b)));applyExerciseFilter();return;}
   if(act==="filtergroup"){const g=b.dataset.group||"";exerciseGroup=exerciseGroup===g?"":g;applyExerciseFilter();b.scrollIntoView?.({block:"nearest",inline:"nearest"});return;}
   if(act==="historymode"){historyMode=b.dataset.mode==="calendar"?"calendar":"list";if(historyMode==="calendar"&&!calendarSelected){calendarSelected=today();calendarMonth=today().slice(0,7);}render();return;}
   if(act==="calendarday"){calendarSelected=calendarSelected===b.dataset.date?null:b.dataset.date;render();document.querySelector(`[data-act="calendarday"][data-date="${CSS.escape(b.dataset.date)}"]`)?.focus({preventScroll:true});return;}

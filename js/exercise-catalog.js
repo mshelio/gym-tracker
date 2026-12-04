@@ -1,3 +1,4 @@
+import { CURATED, LIBRARY } from "./exercise-db.js";
 // Stable semantic IDs are assigned only to known names; unknown user names
 // stay uncategorized. Never infer identity from workout position.
 // Aliases are true synonyms only (same implement and movement). A different
@@ -230,23 +231,27 @@ const FOCUS_RULES={
  forearms:[[/reverse|extension/,["forearm-extensors"]],[/wrist curl|carry|grip|hang/,["forearm-flexors"]]]
 };
 const focusFor=(name,primaryMuscle,explicit)=>explicit?.length?explicit:(FOCUS_RULES[primaryMuscle]||[]).find(([pattern])=>pattern.test(name.toLowerCase()))?.[1]||[];
+// Level (1 beginner, 2 intermediate, 3 expert) and kind (s strength, p powerlifting, o olympic lifting,
+// m strongman, y plyometrics, c cardio, t stretching) come from the exercise library; curated entries
+// take them from their photo's exercise when it is the same movement.
+const KINDS={s:"strength",p:"powerlifting",o:"olympic",m:"strongman",y:"plyometrics",c:"cardio",t:"stretching"};
+const entries=[
+ ...known.map(([id,name,primaryMuscle,secondaryMuscles,equipment,aliases,focus])=>{const c=CURATED[normalize(name)]||[];return {id:"catalog:"+id,name,primaryMuscle,secondaryMuscles,equipment,aliases,focus:focusFor(name,primaryMuscle,focus),level:c[3]||2,kind:KINDS[c[4]]||"strength",library:false};}),
+ // Library exercises (from free-exercise-db) keep their own IDs, apart from the curated ones.
+ ...LIBRARY.map(([id,name,primaryMuscle,secondaryMuscles,equipment,focus,level,kind,,,compound])=>({id:"catalog:lib-"+id,name,primaryMuscle,secondaryMuscles,equipment,aliases:[],focus:focusFor(name,primaryMuscle,focus),level,kind:KINDS[kind]||"strength",compound:!!compound,library:true}))
+];
 const lookup=new Map();
-for(const [id,name,primaryMuscle,secondaryMuscles,equipment,aliases,focus] of known){
- const value={id:"catalog:"+id,name,primaryMuscle,secondaryMuscles,equipment,focus:focusFor(name,primaryMuscle,focus)};
- lookup.set(normalize(name),value);
-}
-for(const [id,name,primaryMuscle,secondaryMuscles,equipment,aliases,focus] of known){
- const value={id:"catalog:"+id,name,primaryMuscle,secondaryMuscles,equipment,focus:focusFor(name,primaryMuscle,focus)};
- for(const alias of aliases){const k=normalize(alias);if(!lookup.has(k))lookup.set(k,value);}
-}
-export const EQUIPMENT_TYPES=[...new Set([...known.map(entry=>entry[4]),"other"])].sort();
-export function getExerciseCatalog(){
- return known.map(([id,name,primaryMuscle,secondaryMuscles,equipment,aliases,focus])=>({exerciseId:"catalog:"+id,name,primaryMuscle,secondaryMuscles:[...secondaryMuscles],equipment,focus:[...focusFor(name,primaryMuscle,focus)]}));
+for(const value of entries)if(!lookup.has(normalize(value.name)))lookup.set(normalize(value.name),value);
+for(const value of entries)for(const alias of value.aliases){const k=normalize(alias);if(!lookup.has(k))lookup.set(k,value);}
+export const EQUIPMENT_TYPES=[...new Set([...entries.map(entry=>entry.equipment),"other"])].sort();
+// Curated exercises first, then the library. curatedOnly leaves the library out.
+export function getExerciseCatalog({curatedOnly=false}={}){
+ return entries.filter(e=>!curatedOnly||!e.library).map(e=>({exerciseId:e.id,name:e.name,primaryMuscle:e.primaryMuscle,secondaryMuscles:[...e.secondaryMuscles],equipment:e.equipment,focus:[...e.focus],level:e.level,kind:e.kind,library:e.library}));
 }
 // The built-in values for a name, ignoring anything the user changed. Null for unknown names.
 export function builtInExerciseMetadata(name){
  const item=lookup.get(normalize(name));
- return item?{exerciseId:item.id,name:item.name,primaryMuscle:item.primaryMuscle,secondaryMuscles:[...item.secondaryMuscles],equipment:item.equipment,focus:[...item.focus]}:null;
+ return item?{exerciseId:item.id,name:item.name,primaryMuscle:item.primaryMuscle,secondaryMuscles:[...item.secondaryMuscles],equipment:item.equipment,focus:[...item.focus],level:item.level,kind:item.kind,library:item.library}:null;
 }
 // The user's own muscle settings for an exercise, by name: main muscle, the muscles that also work,
 // which heads of the main muscle it emphasises, and equipment. They apply to the user's own

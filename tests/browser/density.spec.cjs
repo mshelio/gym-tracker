@@ -194,7 +194,9 @@ test('Arabic lists use the Arabic comma and built-in exercise names show in Arab
  await page.locator('nav.tabs [data-tab=plan]').click();
  await page.locator('.subnav [data-destination=exercises]').click();
  await expect(page.locator('.exercise-row__name strong').filter({hasText:/^ضغط الصدر بالبار$/})).toHaveCount(1);
- await expect(page.locator('.exercise-row__name bdi[lang=en]')).toHaveCount(0);
+ // Translated exercises show no English. Library exercises not yet translated keep their English name, marked as English.
+ await expect(page.locator('.exercise-row__name bdi[lang=en]')).toHaveCount(729);
+ await expect(page.locator('.exercise-row').filter({has:page.locator('.exercise-row__name strong',{hasText:/^\u0636\u063a\u0637 \u0627\u0644\u0635\u062f\u0631 \u0628\u0627\u0644\u0628\u0627\u0631$/})}).locator('bdi[lang=en]')).toHaveCount(0);
  // Search finds an exercise by its Arabic name and by its stored English name.
  for(const query of ['ضغط الصدر بالبار','Barbell bench press']){
   await page.locator('[data-exercise-search]').fill(query);
@@ -208,7 +210,7 @@ test('Arabic lists use the Arabic comma and built-in exercise names show in Arab
  await expect(bench.locator('.exercise-equipment')).toHaveText('المعدات: بار');
  // So do its photos' alt text.
  await expect(bench.locator('.exercise-thumbnail')).toHaveAttribute('alt','ضغط الصدر بالبار');
- await expect(bench.locator('.exercise-photo-detail img')).toHaveAttribute('alt','ضغط الصدر بالبار');
+ await expect(bench.locator('.exercise-shots img').first()).toHaveAttribute('alt',`${'\u0636\u063a\u0637 \u0627\u0644\u0635\u062f\u0631 \u0628\u0627\u0644\u0628\u0627\u0631'}\u060c \u0628\u062f\u0627\u064a\u0629 \u0627\u0644\u062d\u0631\u0643\u0629`);
 });
 
 test('wide screens put the workout and the week side by side; phones keep one column',async({page})=>{

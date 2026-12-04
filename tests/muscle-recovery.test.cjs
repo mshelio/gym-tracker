@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs"),path=require("node:path");
 const root=path.join(__dirname,"..");
 const strip=file=>fs.readFileSync(path.join(root,"js",file),"utf8").replace(/^import .*;\s*/gm,"").replace(/export /g,"");
-const api=new Function(strip("exercise-catalog.js")+strip("muscle-map-data.js")+strip("muscle-analytics.js")+"\nreturn {muscleRecovery,resolveExerciseMetadata,MUSCLE_HEADS};")();
+const api=new Function(strip("exercise-db.js")+strip("exercise-catalog.js")+strip("muscle-map-data.js")+strip("muscle-analytics.js")+"\nreturn {muscleRecovery,resolveExerciseMetadata,MUSCLE_HEADS};")();
 const HOUR=3600000,now=new Date(2026,10,20,12,0,0).getTime();
 const local=t=>{const d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 const session=(hoursAgo,name,sets,extra={})=>{const t=now-hoursAgo*HOUR;return {date:local(t),createdAt:t,exercises:[{name,unit:"kg",sets:Array.from({length:sets},()=>({w:50,r:8,completed:true,...extra}))}]};};
@@ -42,7 +42,7 @@ for(const name of ["Incline dumbbell curl","Preacher curl","Triceps pushdown","Y
 }
 // Muscles set by hand are cleaned up, count toward recovery, and override built-in values.
 
-const links=new Function(strip("exercise-catalog.js")+strip("muscle-map-data.js")+strip("muscle-analytics.js")+"\nreturn {muscleRecovery,resolveExerciseMetadata,setUserExerciseMuscles};")();
+const links=new Function(strip("exercise-db.js")+strip("exercise-catalog.js")+strip("muscle-map-data.js")+strip("muscle-analytics.js")+"\nreturn {muscleRecovery,resolveExerciseMetadata,setUserExerciseMuscles};")();
 links.setUserExerciseMuscles([["Zercher Carry",{primaryMuscle:"core",secondaryMuscles:["forearms","core","nonsense","forearms"]}],["Lat pulldown",{primaryMuscle:"calves"}],["Bad",{primaryMuscle:"wings"}]]);
 assert.deepEqual({...links.resolveExerciseMetadata("zercher  carry")},{exerciseId:null,primaryMuscle:"core",secondaryMuscles:["forearms"],equipment:"other",focus:[],linked:true});
 const lat=links.resolveExerciseMetadata("Lat pulldown");assert.equal(lat.primaryMuscle,"calves","an edit overrides the built-in value");assert.equal(lat.exerciseId,"catalog:lat-pulldown","an edited built-in keeps its identity");assert.equal(lat.edited,true);assert.deepEqual(lat.focus,[],"a new main muscle drops the old emphasis");
@@ -61,7 +61,7 @@ assert.equal(api.resolveExerciseMetadata("45° back extension").exerciseId,"cata
 links.setUserExerciseMuscles([["45° back extension",{primaryMuscle:"back"}]]);assert.deepEqual(links.resolveExerciseMetadata("Lower back extensions").secondaryMuscles,["glutes","hamstrings"],"an old link that matches the built-in main muscle is ignored");links.setUserExerciseMuscles([]);
 
 // An assist machine's counterweight is not weight lifted: hard sets count, volume doesn't.
-{const mv=new Function(strip("exercise-catalog.js")+strip("muscle-map-data.js")+strip("muscle-analytics.js")+"\nreturn {muscleVolumeSummary};")();
+{const mv=new Function(strip("exercise-db.js")+strip("exercise-catalog.js")+strip("muscle-map-data.js")+strip("muscle-analytics.js")+"\nreturn {muscleVolumeSummary};")();
  const out=mv.muscleVolumeSummary([{id:"a",date:"2026-11-02",exercises:[{name:"Assisted pull-up machine",unit:"kg",sets:[{w:50,r:8,type:"working",completed:true}]}]}],{unit:"kg",secondaryCredit:0.5});
  assert.equal(out.volume,0,"assist weight is not volume");assert.equal(out.hardSets,1,"the assisted set is still a hard set");
  console.log("PASS: assisted sets add hard sets but no volume");}

@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..');
-const source=fs.readFileSync(path.join(root,'js/exercise-images.js'),'utf8').replace(/^import .*;$/gm,'').replace(/export /g,'');
+const source=fs.readFileSync(path.join(root,'js/exercise-db.js'),'utf8').replace(/export /g,'')+fs.readFileSync(path.join(root,'js/exercise-images.js'),'utf8').replace(/^import .*;$/gm,'').replace(/export /g,'');
 const context=vm.createContext({});
 vm.runInContext(source,context);
 const resolve=name=>vm.runInContext(`exerciseImageFor(${JSON.stringify(name)})`,context);
@@ -13,8 +13,10 @@ assert.notEqual(resolve('Lat pulldown').id,resolve('Neutral-grip pulldown').id);
 const program=JSON.parse(fs.readFileSync(path.join(root,'ppl-default-workouts.json')));
 for(const workout of program.workouts)for(const exercise of workout.exercises){
  const photo=resolve(exercise.name);assert.ok(photo,exercise.name);
- const bytes=fs.readFileSync(path.join(root,'assets/exercises',photo.id+'.jpg'));
- assert.equal(bytes.readUInt16BE(0),0xffd8,exercise.name+' must have a real JPEG');
+ for(let n=0;n<photo.count;n++){
+  const bytes=fs.readFileSync(path.join(root,'assets/exercise-photos',photo.id,n+'.jpg'));
+  assert.equal(bytes.readUInt16BE(0),0xffd8,exercise.name+' must have a real JPEG');
+ }
 }
 console.log('PASS: default exercise photo coverage, explicit variants, and unknown custom names');
 
@@ -37,8 +39,11 @@ const thumb=name=>alt(vm.runInContext(`exerciseThumbnail(${JSON.stringify(name)}
 assert.equal(thumb('Barbell bench press'),'Barbell Bench Press - Medium Grip');
 vm.runInContext(`setExerciseLabel(name=>({"Barbell bench press":"Développé couché à la barre","Hanging knee raise":"Relevé de genoux suspendu"})[name]||name)`,altContext);
 assert.equal(thumb('Barbell bench press'),'Développé couché à la barre');
-assert.equal(alt(vm.runInContext('exercisePhotoDetail("Barbell bench press",true)',altContext)),'Développé couché à la barre');
+// The detail shows the start and the end of the movement, each described by the translated name.
+ const detail=vm.runInContext('exercisePhotoDetail("Barbell bench press",true)',altContext);
+assert.deepEqual([...detail.matchAll(/alt="([^"]*)"/g)].map(m=>m[1]),['Développé couché à la barre, start of the movement','Développé couché à la barre, end of the movement']);
+assert.match(detail,/Barbell_Bench_Press_-_Medium_Grip\/1\.jpg/);
 assert.equal(thumb('Hanging knee raise'),'Relevé de genoux suspendu (related movement)');
 assert.equal(thumb('Lat pulldown'),'Wide-Grip Lat Pulldown','an untranslated name keeps the photo name');
-assert.match(vm.runInContext('exerciseThumbnail("Barbell bench press")',altContext),/Barbell_Bench_Press_-_Medium_Grip\.jpg/);
+assert.match(vm.runInContext('exerciseThumbnail("Barbell bench press")',altContext),/Barbell_Bench_Press_-_Medium_Grip\/0\.jpg/);
 console.log('PASS: photo alt text follows the translated exercise name');

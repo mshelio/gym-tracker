@@ -24,8 +24,9 @@ SOFTWARE.
 
 Third-party files keep their own licenses:
 
-- assets/exercises/: exercise photos, public domain under the Unlicense
-  (see assets/exercises/LICENSE.md).
+- assets/exercise-photos/ and js/exercise-db.js: exercise photos, names,
+  muscles and instructions from free-exercise-db, public domain under the
+  Unlicense (see assets/exercise-photos/LICENSE.md).
 - assets/vendor/body-muscles/: Apache License 2.0
   (see assets/vendor/body-muscles/LICENSE and NOTICE).
 - assets/vendor/muscle-graph/: MIT, Copyright (c) 2026 lilbuda (see its LICENSE,

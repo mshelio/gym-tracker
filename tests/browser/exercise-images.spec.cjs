@@ -23,12 +23,17 @@ test('exercise photos follow substitutions and remain available offline',async({
  await expect(video).toHaveAttribute('target','_blank');
  await expect(video).toHaveAttribute('rel','noopener noreferrer');
  await expect(first.locator('.exercise-photo-detail')).toHaveAttribute('open','');
- const photo=first.locator('.exercise-photo-detail>img');
+ // The start and the end of the movement, side by side.
+ const photos=first.locator('.exercise-photo-detail .exercise-shots img');
+ await expect(photos).toHaveCount(2);
+ const photo=photos.first();
  await expect(photo).toBeVisible();
- expect((await photo.boundingBox()).width).toBeGreaterThan(250);
+ expect((await photo.boundingBox()).width).toBeGreaterThan(110);
  await expect.poll(()=>photo.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
  await page.evaluate(()=>navigator.serviceWorker.ready);
  await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
+ // Photos are not part of the app download: the app asks for the plan's photos (alternatives too) once it is installed.
+ await expect.poll(()=>page.evaluate(async()=>!!(await caches.match(new URL('assets/exercise-photos/V-Bar_Pulldown/0.jpg',location.href).href))),{timeout:20000}).toBe(true);
  await expect(page.locator('[data-save-status]')).toHaveAttribute('data-state','saved');
  await context.setOffline(true);
  await page.reload();
@@ -60,6 +65,8 @@ test('exercise encyclopedia searches by name, target muscle, and equipment',asyn
  await expect(page.locator('.exercise-library-intro')).toHaveText(/^\d+ exercises, grouped/);
  const rows=page.locator('[data-exercise-search-item]');
  const bench=rows.filter({has:page.getByText('Barbell bench press',{exact:true})});
+ // A row's detail is built when it opens.
+ await bench.locator('summary').first().click();
  await expect(bench).toContainText('Primary: Chest');
  await expect(bench).toContainText('Secondary: Triceps, Shoulders');
  await page.locator('[data-exercise-search]').fill('hamstrings');
@@ -69,5 +76,9 @@ test('exercise encyclopedia searches by name, target muscle, and equipment',asyn
  await expect(page.locator('[data-exercise-search-empty]')).toBeHidden();
  await page.locator('[data-exercise-search]').fill('kettlebell');
  await expect(visible.first()).toBeVisible();
+ await visible.first().locator('summary').first().click();
  await expect(visible.first()).toContainText('Equipment: Kettlebell');
+ // Each exercise shows how to do it: two photos and numbered steps.
+ await expect(visible.first().locator('.exercise-shots img')).toHaveCount(2);
+ await expect(visible.first().locator('.exercise-steps li').first()).toBeVisible();
 });
