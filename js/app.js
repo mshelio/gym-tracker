@@ -80,7 +80,8 @@ const withCurrentIds=list=>list.map(c=>Array.isArray(c?.ex)?{...c,ex:c.ex.map(e=
 const $ = s => document.querySelector(s);
 let toastTimer;
 function announce(msg){const el=$("#announce");if(!el)return;el.textContent="";setTimeout(()=>{el.textContent=msg;},60);}
-let lastRestPhase=null;
+let lastRestPhase=null,restDoneSince=null;
+const REST_DONE_LINGER_MS=12000;
 function toast(msg,action){
  const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastTimer);
  const withAction=!!(action&&document.createElement); t.classList?.toggle?.("has-action",withAction);
@@ -748,11 +749,14 @@ function sinceLastTime(session,e){
  if(measureOf(e)!=="reps"||isAssisted(e.name))return "";
  const target=resolveExerciseIdentity(e.name,e.exerciseId),same=x=>x.name===e.name||(target&&resolveExerciseIdentity(x.name,x.exerciseId)===target);
  const top=(sets,from)=>sets.filter(x=>(x.type||"working")==="working"&&num(x.r)>0).map(x=>({w:conv(num(x.w)||0,from,e.unit),r:num(x.r)})).sort((a,b)=>b.w-a.w||b.r-a.r)[0];
- const now=top(e.sets,e.unit);if(!now)return "";
+ const vol=(sets,from)=>sets.filter(x=>(x.type||"working")==="working").reduce((n,x)=>n+conv(num(x.w)||0,from,e.unit)*num(x.r),0);
+  const now=top(e.sets,e.unit);if(!now)return "";
  for(const p of S.sessions){if(p.id===session.id||(p.date||"")>(session.date||""))continue;const x=(p.exercises||[]).find(same);if(!x)continue;
   const was=top(x.sets||[],x.unit||p.unit||e.unit);if(!was)continue;
   const dw=Math.round((now.w-was.w)*100)/100,v={weight:tidy(Math.abs(dw),e.unit),unit:esc(e.unit),reps:now.r-was.r};
-  return dw>0.01?t("+{weight} {unit} on your top set",v):dw<-0.01?t("{weight} {unit} lighter than last time",v):now.r>was.r?t("+{n} reps at the same weight",{n:now.r-was.r}):now.r===was.r?t("Same as last time"):t("{n} fewer reps than last time",{n:was.r-now.r});}
+  const main=dw>0.01?t("+{weight} {unit} on your top set",v):dw<-0.01?t("Top set {weight} {unit} lighter than last time",v):now.r>was.r?t("+{n} reps on your top set",{n:now.r-was.r}):now.r===was.r?t("Top set matched last time"):t("{n} fewer reps on your top set",{n:was.r-now.r});
+   const more=vol(e.sets,e.unit)>vol(x.sets||[],x.unit||p.unit||e.unit)*1.005;
+   return more&&!(dw>0.01||now.r>was.r)?main+listComma()+t("more total volume"):main;}
  return t("First time logged");
 }
 function sessionVolume(session){
@@ -922,16 +926,18 @@ function restBar(d){
  const rest=d.restTimer;if(!rest||restOverlayOpen)return "";
  const remaining=timerTools.remaining(rest),paused=rest.pausedRemainingMs!=null;
  const width=rest.durationSeconds?Math.min(100,Math.round(remaining/rest.durationSeconds*100)):0;
- if(remaining<=0&&!paused)return `<section class="rest-bar is-done" aria-label="${t("Rest timer")}"><button type="button" class="rest-bar__main" data-act="timeropen" aria-label="${t("Open rest timer")}"><span><span class="eyebrow">${t("Rest over")}</span><small>${t("Next: {set}",{set:esc(nextSetLabel(d))})}</small></span><strong data-timer="rest" role="timer">${t("Done")}</strong></button><div class="rest-bar__actions"><button type="button" class="btn light" data-act="timerskip">${t("Dismiss")}</button></div></section>`;
+ if(remaining<=0&&!paused)return `<section class="rest-bar is-done" aria-label="${t("Rest timer")}"><button type="button" class="rest-bar__main" data-act="timeropen" aria-label="${t("Open rest timer")}"><span><span class="eyebrow">${t("Rest over")}</span><small>${t("Next: {set}",{set:esc(nextSetLabel(d))})}</small></span><strong data-timer="rest" role="timer">${timerLabel(0)}</strong></button><div class="rest-bar__actions"><button type="button" class="btn light" data-act="timerskip">${t("Dismiss")}</button></div></section>`;
  return `<section class="rest-bar ${paused?"is-paused":""}" aria-label="${t("Rest timer")}"><span class="rest-bar__track" aria-hidden="true"><span data-rest-progress style="width:${width}%"></span></span><button type="button" class="rest-bar__main" data-act="timeropen" aria-label="${t("Open rest timer")}"><span><span class="eyebrow">${paused?t("Rest paused"):t("Rest")}</span><small>${t("Next: {set}",{set:esc(nextSetLabel(d))})}</small></span><strong data-timer="rest" role="timer">${remaining>0?timerLabel(remaining):t("Done")}</strong></button><div class="rest-bar__actions"><button type="button" class="btn" data-act="timeradjust" data-seconds="-15" aria-label="${t("Subtract 15 seconds")}">${t("−15s")}</button><button type="button" class="btn" data-act="timeradjust" data-seconds="15" aria-label="${t("Add 15 seconds")}">${t("+15s")}</button><button type="button" class="btn light" data-act="timerskip">${t("Skip rest")}</button></div></section>`;
 }
 function updateTimers(){
  if(!S.ready||(!activeWorkoutId()&&S.tab!=="log"))return;
  const {draft:d}=timerContext(),rest=d.restTimer;
- const restText=!rest?"—":timerTools.remaining(rest)>0?timerLabel(timerTools.remaining(rest)):t("Done");
+ const restText=!rest?"—":timerLabel(timerTools.remaining(rest));
  // The countdown isn't read out each second; its start and its end are, once.
  const restPhase=!rest?"none":timerTools.remaining(rest)>0?"running":"done";
  if(restPhase!==lastRestPhase){if(restPhase==="done"&&lastRestPhase==="running"){announce(t("Rest complete"));const bar=document.querySelector(".rest-bar");if(bar){const had=bar.contains(document.activeElement);bar.outerHTML=restBar(d);if(had)document.querySelector(".rest-bar [data-act=timerskip]")?.focus();}}lastRestPhase=restPhase;}
+ // A finished rest stays on screen briefly, then gets out of the way of the next set.
+ if(restPhase==="done"&&rest.pausedRemainingMs==null){restDoneSince??=Date.now();const bar=document.querySelector(".rest-bar.is-done");if(bar&&!restOverlayOpen&&Date.now()-restDoneSince>=REST_DONE_LINGER_MS&&!bar.contains(document.activeElement)){d.restTimer=null;saveDrafts();bar.remove();lastRestPhase="none";restDoneSince=null;return;}}else restDoneSince=null;
  const restState=document.querySelector('[data-rest-state]');
  if(restState){const text=!rest?t("Timer is not running"):timerTools.remaining(rest)===0?t("Rest complete"):rest.pausedRemainingMs!=null?t("Paused"):t("Counting down");if(restState.textContent!==text)restState.textContent=text;}
  const track=document.querySelector('[data-rest-progress]');
@@ -976,16 +982,19 @@ function clearSetIssue(){
 }
 const holdSeconds=()=>holdTimer?Math.max(0,Math.floor((Date.now()-holdTimer.startedAt)/1000)):0;
 const isHolding=(g,i,j)=>holdTimer&&holdTimer.dayId===S.dayId&&holdTimer.g===g&&holdTimer.i===i&&holdTimer.j===j;
+// The weight an empty row suggests: today's last working set once one is ticked, otherwise last time's.
+function todayWeight(sets,j){for(let k=j-1;k>=0;k--){const p=sets[k];if(p&&p.completed===true&&(p.type||"working")==="working"&&num(p.w)>0)return String(p.w).trim();}return null;}
 function setRows(i, prefix, name, sets, last, lo, hi, unit, measure="reps", best=null, du="m"){
   const word=measureWordText(measure,du),yd=measure==="distance"&&du==="yd",at=j=>({name:esc(name),n:j+1});
   const issueAt=j=>setIssue?.key===setKey(prefix,i,j)?setIssue:null,invalid=(j,f)=>issueAt(j)?.field===f?' aria-invalid="true" aria-describedby="set-issue"':"";
   return sets.map((s, j) => {
-    const ph = last && last.sets[j] ? { w: tidy(conv(last.sets[j].w ?? 0, last.unit, unit), unit), r: measure==="distance"?convDistance(last.sets[j].r,distanceUnitOf(last),du):last.sets[j].r } : null;
+    const ph = last && last.sets[j] ? { w: tidy(conv(last.sets[j].w ?? 0, last.unit, unit), unit), r: measure==="distance"?convDistance(last.sets[j].r,distanceUnitOf(last),du):last.sets[j].r } : null, todayW=todayWeight(sets,j);
+    if(ph&&todayW)ph.w=todayW;
     const badge = setTypeBadge(s.type) || (s.toFailure ? t("F") : "") || (s.prAttempt ? t("PR") : "");
     const drop=s.type==="drop"||s.type==="reverse-drop",holding=measure==="time"&&isHolding(prefix,i,j);
     const hold=measure==="time"&&s.completed!==true?`<button type="button" class="hold-btn ${holding?"is-running":""}" data-act="holdtimer" data-g="${prefix}" data-i="${i}" data-j="${j}" aria-label="${holding?t("Stop {name} set {n} timer",at(j)):t("Start {name} set {n} timer",at(j))}" aria-pressed="${!!holding}">${holding?`<span data-timer="hold" role="timer">${timerLabel(holdSeconds())}</span> ${t("Stop")}`:t("Start timer")}</button>`:"";
     return `<div class="setrow workout-set-row ${s.completed===true?"is-complete":""} ${isPRSet(s,best)?"is-pr":""} ${prJustHit===`${prefix}-${i}-${j}`?"pr-new":""} ${drop?"is-drop":""} ${hold?"has-hold":""}" role="group" aria-label="${drop?t("{name} set {n} (drop)",at(j)):t("{name} set {n}",at(j))}"><span class="setrow__label">${drop?`<span class="drop-arrow" aria-hidden="true">↳</span>`:""}${j+1}${badge?`<small class="set-badge" title="${esc(s.prAttempt&&!SET_TYPE_BADGE[s.type]&&!s.toFailure?t("PR attempt"):s.type==="warmup"?t("warmup"):s.type==="drop"?t("drop"):s.type==="reverse-drop"?t("reverse-drop"):s.type==="working"?t("working"):s.type||t("to failure"))}">${badge}</small>`:""}</span>
-      <input type="text" inputmode="decimal" autocomplete="off" aria-label="${unit === "kg" ? t("{name} set {n} weight in kilograms",at(j)) : t("{name} set {n} weight in pounds",at(j))}" data-f="w" data-g="${prefix}" data-i="${i}" data-j="${j}" data-key="${prefix}w-${i}-${j}"${invalid(j,"w")} value="${esc(s.w)}" placeholder="${ph ? esc(ph.w) : measure==="reps"?" ":"+"+unit}">
+      <input type="text" inputmode="decimal" autocomplete="off" aria-label="${unit === "kg" ? t("{name} set {n} weight in kilograms",at(j)) : t("{name} set {n} weight in pounds",at(j))}" data-f="w" data-g="${prefix}" data-i="${i}" data-j="${j}" data-key="${prefix}w-${i}-${j}"${invalid(j,"w")} value="${esc(s.w)}" placeholder="${ph ? esc(ph.w) : todayW ? esc(todayW) : measure==="reps"?" ":"+"+unit}">
       <input type="number" inputmode="numeric" step="1" min="0" aria-label="${measure==="time"?t("{name} set {n} seconds",at(j)):measure==="distance"?(yd?t("{name} set {n} yards",at(j)):t("{name} set {n} meters",at(j))):t("{name} set {n} reps",at(j))}" data-f="r" data-g="${prefix}" data-i="${i}" data-j="${j}" data-key="${prefix}r-${i}-${j}"${invalid(j,"r")}${!ph&&lo?' class="is-target"':""} value="${esc(s.r)}" placeholder="${ph ? esc(ph.r ?? "") : (lo ? (measure==="reps"?lo+"–"+hi:measure==="time"?t("{lo}–{hi} sec",{lo,hi}):yd?t("{lo}–{hi} yd",{lo,hi}):t("{lo}–{hi} m",{lo,hi})) : word)}">
       <button type="button" class="set-complete" data-act="completeset" data-g="${prefix}" data-i="${i}" data-j="${j}" aria-label="${s.completed===true ? t("{name} set {n} mark incomplete",at(j)) : t("{name} set {n} mark complete",at(j))}" data-label-complete="${t("{name} set {n} mark complete",at(j))}" aria-pressed="${s.completed===true}" title="${s.completed===true?t("Mark set incomplete"):t("Complete set and start rest timer")}">${icon('check')}</button>
       <button type="button" class="set-more" data-act="opensheet" data-sheet="set" data-g="${prefix}" data-i="${i}" data-j="${j}" aria-label="${t("{name} set {n} options",at(j))}">${icon('moreV')}</button>${hold}
@@ -995,7 +1004,7 @@ function lastBlock(name, e, unit, measure="reps"){
   const last = lastFor(name,e?.exerciseId);
   if (!last || !name) return { last:null, html:`<p class="last workout-previous">${t("No history yet. Start light and focus on form.")}</p>` };
   const text=measure==="reps"?`${last.sets.map(s => `${esc(s.w ?? 0)}&thinsp;×&thinsp;${esc(s.r)}`).join(listComma())} ${esc(unitWord(last.unit))}`:last.sets.map(s=>{const v={value:esc(s.r),weight:esc(s.w),unit:esc(last.unit)};return Number(s.w)>0?(measure==="time"?t("{value}&thinsp;sec with {weight} {unit}",v):distanceUnitOf(last)==="yd"?t("{value}&thinsp;yd with {weight} {unit}",v):t("{value}&thinsp;m with {weight} {unit}",v)):(measure==="time"?t("{value}&thinsp;sec",v):distanceUnitOf(last)==="yd"?t("{value}&thinsp;yd",v):t("{value}&thinsp;m",v));}).join(listComma());
-  return { last, html:`<p class="last workout-previous" aria-label="${t("Previous performance")}"><span class="eyebrow">${t("Last time, {date}",{date:esc(fmtDate(last.date))})}</span> <span>${text}</span>${last.unit !== unit ? ` <small>${t("(placeholders converted to {unit})",{unit})}</small>` : ""}<small class="workout-previous__tip">${t("Tick an empty set to log the same numbers.")}</small></p>` };
+  return { last, html:`<p class="last workout-previous" aria-label="${t("Previous performance")}"><span class="eyebrow">${t("Last time, {date}",{date:esc(fmtDate(last.date))})}</span> <span>${text}</span>${last.unit !== unit ? ` <small>${t("(placeholders converted to {unit})",{unit})}</small>` : ""}<small class="workout-previous__tip">${t("Tick an empty set to log the numbers it shows.")}</small></p>` };
 }
 
 function exerciseDefaultControls(e,i,group,d){
@@ -1013,10 +1022,10 @@ const isAssisted=name=>resolveExerciseMetadata(name)?.equipment==="assisted";
 // The single weight suggestion per exercise; it never edits the draft unless the user taps Fill.
 function progressionHint(e,definition,group="",i=0,result=suggestionFor(e,definition)){
  const tv={weight:result.weight,unit:result.unit},assisted=isAssisted(e.name),title=result.weight==null?t("No load suggestion"):result.kind==="increase"?(assisted?t("Try {weight} {unit} assistance",tv):t("Try {weight} {unit}",tv)):(assisted?t("Stay at {weight} {unit} assistance",tv):t("Stay at {weight} {unit}",tv));
-  const fillable=result.weight!=null&&e.sets.some(s=>s.completed!==true&&String(s.w??"").trim()==="");
+  const fillable=result.weight!=null&&!e.sets.some(s=>s.completed===true&&(s.type||"working")==="working")&&e.sets.some(s=>s.completed!==true&&String(s.w??"").trim()==="");
  // Once today's sets pass the suggestion, it says where it came from instead of contradicting them.
  const todayTop=Math.max(0,...e.sets.filter(s=>s.completed===true&&(s.type||"working")==="working").map(s=>num(s.w)||0));
- const reason=!assisted&&result.weight!=null&&todayTop>result.weight?t("From your last session. Today you've already lifted {weight} {unit}.",{weight:tidy(todayTop,e.unit),unit:e.unit}):result.reason;
+ const reason=!assisted&&result.weight!=null&&todayTop>result.weight?t("From your last session. Today you've already lifted {weight} {unit}.",{weight:tidy(todayTop,e.unit),unit:e.unit}):!assisted&&result.weight!=null&&todayTop>0&&todayTop<result.weight?t("From your last session. Today you're working at {weight} {unit}.",{weight:tidy(todayTop,e.unit),unit:e.unit}):result.reason;
  return `<div class="progression-hint suggestion kind-${esc(result.kind)}" role="status">${icon('trend')}<span><strong>${esc(title)}</strong><small>${esc(reason)}</small></span>${fillable?`<button type="button" class="btn small" data-act="applysuggestion" data-g="${group}" data-i="${i}" aria-label="${t("Use {weight} {unit} in empty {name} sets",{weight:esc(result.weight),unit:esc(result.unit),name:esc(e.name)})}">${t("Use {weight} {unit}",{weight:esc(result.weight),unit:esc(result.unit)})}</button>`:""}</div>`;
 }
 // One recommendation per exercise: the weight suggestion leads, and last time and the numbers
@@ -1204,11 +1213,11 @@ function dropControls(e,s,g,i,j){
 function setSheet(g,i,j){
  const d=getDraft(S.dayId),e=(g==="x"?d.extra:d.ex)[i],s=e?.sets[j];if(!s)return "";
  const name=e.name||t("Extra exercise"),previous=lastFor(e.name,e.exerciseId),prior=previous?.sets[j],sv={name:esc(name),n:j+1};
- const ph=prior?{w:tidy(conv(prior.w??0,previous.unit,e.unit),e.unit),r:prior.r}:null;
+ const ph=prior?{w:todayWeight(e.sets,j)??tidy(conv(prior.w??0,previous.unit,e.unit),e.unit),r:prior.r}:null;
  const saved=settingFor(e,i,g),amount=Number(e.loadIncrement||saved.loadIncrement)||(e.unit==="kg"?2.5:5);
  const step=Math.round(convertIncrement(amount,e.incrementUnit||saved.incrementUnit||e.unit,e.unit)*100)/100;
  const at=`data-g="${g}" data-i="${i}" data-j="${j}"`;
- return `${sheetHead(esc(name),t("Set {n}",{n:j+1}),String(s.w??"").trim()||String(s.r??"").trim()?`${esc(String(s.w??"").trim()||"—")} ${esc(unitWord(e.unit))} × ${esc(String(s.r??"").trim()||"—")}`:t("Nothing entered yet"))}
+ return `${sheetHead(esc(name),t("Set {n}",{n:j+1}),String(s.w??"").trim()||String(s.r??"").trim()?`${esc(String(s.w??"").trim()||"—")} ${esc(unitWord(e.unit))} × ${esc(String(s.r??"").trim()||"—")}`:ph&&num(ph.r)>0?(num(ph.w)>0?t("Empty. Ticking logs {weight} {unit} × {reps}",{weight:esc(ph.w),unit:esc(unitWord(e.unit)),reps:esc(ph.r)}):t("Empty. Ticking logs {reps}",{reps:esc(ph.r)})):t("Nothing entered yet"))}
  <div class="sheet-group"><p class="eyebrow" id="set-type-label">${t("Set type")}</p><div class="seg" role="group" aria-labelledby="set-type-label">${[["working",t("Working")],["warmup",t("Warm-up")],["drop",t("Drop")],["reverse-drop",t("Reverse drop")]].map(([type,l])=>`<button type="button" data-act="settype" data-type="${type}" ${at} aria-pressed="${(s.type||"working")===type}">${l}</button>`).join("")}</div><p class="muted setting-help">${t("Warm-ups don't count toward your records. A drop is lighter, straight after the set before; a reverse drop is heavier.")}</p></div>
  <div class="sheet-grid"><label class="field-label">${t("Reps in reserve")}<small class="field-help">${t("Reps you could still have done")}</small><input type="number" min="0" max="10" step="1" inputmode="numeric" aria-label="${t("{name} set {n} RIR",sv)}" data-f="rir" ${at} data-key="rir-${g}-${i}-${j}" value="${s.rir??""}" placeholder="—"></label><label class="field-label">${t("Rest after (s)")}<input type="number" min="0" max="600" step="5" data-f="setrest" ${at} data-key="setrest-${g}-${i}-${j}" value="${s.restSeconds??""}" placeholder="${t("Default")}"></label></div>
  <div class="sheet-group"><p class="eyebrow">${t("Weight")}</p><div class="row-actions"><button type="button" class="btn" data-act="adjustweight" ${at} data-direction="-1" aria-label="${t("Decrease {name} set {n} weight",sv)}" ${s.completed?"disabled":""}>− ${step}</button><output class="weight-now" aria-live="polite">${esc(String(s.w??"").trim()||"—")} ${esc(unitWord(e.unit))}</output><button type="button" class="btn" data-act="adjustweight" ${at} data-direction="1" aria-label="${t("Increase {name} set {n} weight",sv)}" ${s.completed?"disabled":""}>+ ${step}</button>${ph?`<button type="button" class="btn ghost" data-act="uselastset" ${at} aria-label="${t("Use previous {name} set {n}",sv)}" ${s.completed?"disabled":""}>${t("Use last: {weight} {unit} × {reps}",{weight:esc(ph.w),unit:esc(e.unit),reps:esc(ph.r)})}</button>`:""}</div></div>
@@ -1826,7 +1835,7 @@ function welcomeMarkup(){
  else body=`${barbell("welcome-barbell")}<h1 id="welcome-title" tabindex="-1">${t("The bar is loaded")}</h1>
   <p class="welcome-lead">${t("Take a one-minute walk through the app: where to start a workout, how to plan your week, and where your progress and backups live.")}</p>`;
  const actions=i<3?`${i?`<button type="button" class="btn ghost" data-welcome="back">${t("Back a step")}</button>`:"<span></span>"}<button type="button" class="btn primary" data-welcome="next">${t("Continue")}</button>`
-  :`<button type="button" class="link-btn welcome-back" data-welcome="back">${t("Back a step")}</button><button type="button" class="btn ghost" data-welcome="notour">${t("Skip the tour")}</button><button type="button" class="btn primary" data-welcome="tour">${tallyMark(5)} ${t("Show me around")}</button>`;
+  :`<button type="button" class="btn ghost welcome-back" data-welcome="back">${t("Back a step")}</button><button type="button" class="btn ghost" data-welcome="notour">${t("Skip the tour")}</button><button type="button" class="btn primary" data-welcome="tour">${tallyMark(5)} ${t("Show me around")}</button>`;
  return `${welcomeBackdrop()}<div class="welcome-inner step-${i}">${top}<div class="welcome-body">${body}</div><div class="welcome-actions">${actions}</div></div>`;
 }function showWelcome(i){
  welcomeStep=i;
@@ -1939,6 +1948,8 @@ document.addEventListener("toggle",e=>{
 
 $("#app").addEventListener("change",e=>{
  if(e.target.matches("[data-calendar-mode]")){calendarMode=e.target.value;calendarWeekOffset=0;render();}
+ if(e.target.matches('[data-f="w"][data-i][data-j]')&&S.tab==="log"){const tg=e.target,g=tg.dataset.g||"",i=+tg.dataset.i,j=+tg.dataset.j,d=getDraft(S.dayId),ex=(g==="x"?d.extra:d.ex)[i],set=ex?.sets[j];
+  if(set&&set.completed===true&&unlikelyWeight(set,ex))showSetIssue({key:setKey(g,i,j),g,i,j,field:"w",confirm:String(set.w),message:t("{weight} {unit} is far heavier than anything you've logged. Check it before you finish.",{weight:tidy(num(set.w),ex.unit),unit:ex.unit})});}
 });
 $("#app").addEventListener("click",e=>{
  const b=e.target.closest("button[data-act]");
@@ -2214,11 +2225,11 @@ $("#app").addEventListener("click", async e => {
    holdTimer={dayId:S.dayId,g,i,j,startedAt:Date.now()};saveDrafts();render();return;
   }
   if (act === "completeset") { if(isHolding(b.dataset.g||"",+b.dataset.i,+b.dataset.j)){const list=b.dataset.g==="x"?getDraft(S.dayId).extra:getDraft(S.dayId).ex,set=list[+b.dataset.i].sets[+b.dataset.j],secs=holdSeconds();if(secs>0)set.r=String(secs);holdTimer=null;} const entry=grp().sets[+b.dataset.j]; if(entry.completed===true){entry.completed=false;delete entry.completedAt;}else{
-   // Ticking an untouched row logs the numbers it shows from last time, converted the same way as "Use last".
+   // Ticking an untouched row logs the numbers it shows: last time's reps, and today's weight once a set is logged.
    if(String(entry.w??"").trim()===""&&String(entry.r??"").trim()===""){const ex=grp(),previous=lastFor(ex.name,ex.exerciseId),last=previous?.sets[+b.dataset.j],shown=b.closest(".setrow")?.querySelector('[data-f="r"]')?.placeholder;
     // Only accept what the row is showing; a warm-up stays a warm-up, as with "Fill from last time".
     const lastR=measureOf(ex)==="distance"?String(convDistance(last?.r,distanceUnitOf(previous),distanceUnitOf(ex))):String(last?.r);
-    if(last&&num(last.r)>0&&shown===lastR){entry.w=String(tidy(conv(last.w??0,previous.unit,ex.unit),ex.unit));entry.r=lastR;if(last.type&&last.type!=="working"&&(!entry.type||entry.type==="working"))entry.type=last.type;}}
+    if(last&&num(last.r)>0&&shown===lastR){const shownW=String(b.closest(".setrow")?.querySelector('[data-f="w"]')?.placeholder||"").trim();entry.w=validWeightText(shownW)&&num(shownW.replace(",","."))>0?shownW:String(tidy(conv(last.w??0,previous.unit,ex.unit),ex.unit));entry.r=lastR;if(last.type&&last.type!=="working"&&(!entry.type||entry.type==="working"))entry.type=last.type;}}
    if(String(entry.w??"").trim()===""&&String(entry.r??"").trim()!==""){const shownW=String(b.closest(".setrow")?.querySelector('[data-f="w"]')?.placeholder||"").trim();if(validWeightText(shownW)&&num(shownW.replace(",","."))>0)entry.w=shownW;}
    {const g=b.dataset.g||"",i=+b.dataset.i,j=+b.dataset.j,key=setKey(g,i,j),problem=setProblem(entry,grp(),{ticking:true});
     // A rep target in an empty field is a hint, so say what to type and repeat the target.

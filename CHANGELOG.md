@@ -13,6 +13,11 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- A finished rest shows 00:00 and clears itself after a few seconds, so it doesn't cover the next set. Its buttons are 48px tall.
+- The set sheet says what ticking an empty set will log, instead of "Nothing entered yet".
+- Once you've logged a working set, the weight suggestion stops offering a different weight and says what you're lifting today.
+- The finish names the top set in every comparison and says when a lighter top set came with more total volume.
+- On a wide screen the body weight field in Body has room for its number.
 - Data and backups speaks plainly: "Export a backup file", "Add to what's here" or "Replace everything here", and pasting a backup as text folds away under its own heading. Its sections are ruled like Settings, without icon boxes, and the page name is in sentence case.
 - Exercise photos are shown in greyscale, so on Today, in a workout and in the exercise list they read as ink on paper instead of being the loudest colour on screen.
 - A workout's detail gives each exercise one small Video link instead of a large button and a separate photo line.
@@ -79,6 +84,10 @@
 - History is a plain list: rows divided by lines, with a small workout-colour dot in place of a card with a coloured stripe. A set's notes read "60×8 (failure, 90s rest)" rather than being joined with dots, and a few other dot-joined lists use commas.
 
 ### Fixed
+- Ticking an empty set after you've logged one today uses today's weight, not last time's: two sets at 62.5 kg and a tick on set 3 now logs 62.5, as the row shows.
+- Changing a ticked set to a weight far above anything you've logged asks you to check it, as ticking one does.
+- On a wide screen the workout, the review and the summary sit in the middle again.
+- The last welcome step's buttons fit on a phone: Back and Skip the tour sit above a full-width Show me around.
 - When a rest ends, the rest bar says "Rest over" with a single Dismiss button, instead of offering to skip a rest that was already over.
 - While resting, the page scrolls far enough that the rest bar no longer hides the Next and Add set buttons.
 - A suggestion read from history logged in the other unit lands on a load you can put on the bar (175 lb, not 176.37 lb), and Fill writes that load.

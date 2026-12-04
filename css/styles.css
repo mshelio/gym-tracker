@@ -1361,7 +1361,7 @@ html[data-input=pointer] .pk-option:focus-visible{box-shadow:none}
 .rest-bar__main small{display:none}
 .rest-bar__main strong{font-size:34px}
 .rest-bar__actions{padding:8px 10px 10px 6px;gap:6px}
-.rest-bar__actions .btn{min-height:42px;padding-inline:6px;font-size:15px}
+.rest-bar__actions .btn{min-height:48px;padding-inline:6px;font-size:15px}
 
 /* Less-used controls in a sheet fold under a plain summary line. */
 .sheet-more>summary{cursor:pointer;color:var(--ink)}
@@ -1399,7 +1399,9 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 /* Batch 5c: Progress, Plan and Data. */
 .data-grid>.section,.view-data .program-details{background:none;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding-inline:0}
 .paste-backup textarea{margin-top:8px}
-.welcome-actions .welcome-back{margin-inline-end:auto;color:inherit;opacity:.8}
+.welcome-actions .welcome-back{margin-inline-end:auto}
+.welcome-actions:has(.welcome-back){flex-wrap:wrap}
+.welcome-actions:has(.welcome-back) .btn.primary{order:3;flex:1 1 100%}
 .exercise-video-link.is-compact{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:600}
 .exercise-photo-detail a{display:inline-flex;align-items:center;min-height:44px}
 /* Photos read as ink on paper, so the plates and the accent stay the loudest things on screen. */
@@ -1407,6 +1409,8 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 :root[data-theme="dark"] .exercise-thumbnail,:root[data-theme="dark"] .exercise-photo-detail>img{mix-blend-mode:normal;filter:grayscale(1) brightness(.86)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .exercise-thumbnail,:root:not([data-theme="light"]) .exercise-photo-detail>img{mix-blend-mode:normal;filter:grayscale(1) brightness(.86)}}
 /* On a wide screen every view starts at the same edge, beside the sidebar. */
-@media(min-width:1200px){#app{margin-inline-start:0}}
+@media(min-width:1200px){html:not([data-view="log"],[data-view="review"],[data-view="summary"]) #app{margin-inline-start:0}}
 .exercise-video-link.is-compact{padding-inline:0;align-self:flex-start}
 .quiet-delete{min-height:44px;padding-inline:8px;color:var(--muted);font-size:14px;font-weight:600}
+/* Batch 6a. On a wide screen the body weight field gets the room it needs. */
+@media(min-width:900px){.progress-body .form-row:has(.weight-field){grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)}}
