@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- First-run setup asks what you're training for (build muscle, get stronger, or get fit), which sets reps, sets and rest time, with each goal explained in plain words.
+- First-run setup asks how many days a week (2 to 5) and how long each workout can be (30, 45 or 60 minutes), then builds a full-body or upper/lower week and puts it on the calendar from today.
+- The equipment step offers quick presets (a full gym, at home with dumbbells, no equipment), and each piece of equipment has a photo and a one-line description.
 - The welcome now asks **Do you already have a plan?** after language and units. If you do, you start with an empty plan. If you're new, it asks **What does your gym have?** (machines, cable station, dumbbells, barbell and rack, pull-up bar) and builds your first full-body workout from what you tick: one exercise each for legs, push, pull, hinge and core, with body-weight moves filling any gap. The last step lists the workout before you start. Tick nothing and you get the standard Full body workout. The ready-made Upper/lower and Push / Pull / Legs plans are still under Plan.
 - The 206 built-in exercises show their names in French and Arabic, in the words gyms use (Développé couché à la barre, ضغط الصدر بالبار), everywhere a name appears: Today, the workout, its summary, History, Lifts, Progress, Plan › Exercises and workout details. Search and name suggestions match the translated name or the English one. Only the display changes: workouts, history and backups keep the English name, so nothing logged before is affected and backups stay version 4.
 - Plan › Exercises names each exercise's equipment in French or Arabic as well (Barre, Haltère, Poulie; بار، دمبل، كابل), and searching for an equipment word in either language finds its exercises.
@@ -17,6 +20,7 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- The last setup screen shows the whole week and every exercise with its sets and reps before you start.
 - The welcome fades into the app instead of cutting from dark to light.
 - Today's week strip says what its marks mean: Logged, Planned, and Planned but not logged.
 - The workout's menu button reads "Options" beside its icon.

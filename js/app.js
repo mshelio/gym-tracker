@@ -649,24 +649,63 @@ const STARTER_WORKOUTS={
  upper:{name:"Upper body",description:"Upper/lower split · chest, back, shoulders and arms",names:["Dumbbell bench press","Lat pulldown","Seated cable row","Lateral raise","EZ-bar curl","Triceps pushdown"]},
  lower:{name:"Lower body",description:"Upper/lower split · legs, hips and core",names:["Back squat","Romanian deadlift","Leg extension","Lying leg curl","Standing calf raise","Cable crunch"]}
 };
-// First-run equipment choices. Bodyweight moves are always available, so nobody is left without a workout.
-const EQUIPMENT_CHOICES=[["machine","Machines","MC","Leg press, chest press, rows"],["cable","Cable station","CB","Pulldowns, cable rows"],["dumbbell","Dumbbells","DB","Squats, presses, rows"],["barbell","Barbell and rack","BB","Squats, bench, deadlifts"],["bar","Pull-up bar","PU","Pull-ups and hangs"]];
-// One exercise for each basic movement, taking the first option the gym can do. Easier machines come first.
-// Each option: [equipment needed (null for none), exercise, min reps, max reps].
-const FIRST_WORKOUT_SLOTS=[
- [["machine","Leg press",8,12],["dumbbell","Goblet squat",8,12],["barbell","Back squat",6,10],[null,"Step-up",8,12]],
- [["machine","Machine chest press",8,12],["dumbbell","Dumbbell bench press",8,12],["barbell","Barbell bench press",6,10],[null,"Push-up",6,15]],
- [["cable","Seated cable row",8,12],["machine","Machine row",8,12],["dumbbell","Single-arm dumbbell row",8,12],["barbell","Barbell row",6,10],[null,"Inverted row",6,12]],
- [["cable","Lat pulldown",8,12],["machine","Assisted pull-up machine",6,10],["bar","Pull-ups",4,8]],
- [["machine","Seated leg curl",10,15],["dumbbell","Dumbbell Romanian deadlift",8,12],["barbell","Romanian deadlift",8,12],[null,"Glute bridge",12,20]],
- [["cable","Cable crunch",10,15],[null,"Crunch",12,20]]
-];
-// With nothing ticked we cannot tailor, so the person gets the standard full-body workout instead.
-function tailoredFirstWorkout(equip){
- if(!equip||!equip.size)return null;
- const names=[],reps={};
- FIRST_WORKOUT_SLOTS.forEach(options=>{const o=options.find(([need])=>!need||equip.has(need));if(o){names.push(o[1]);reps[o[1]]=[o[2],o[3]];}});
- return {name:"Full body",names,reps};
+// First-run equipment choices, each shown with a lift a beginner would recognise. Bodyweight moves are always available.
+const EQUIPMENT_CHOICES=[["machine","Machines","Leg press","Seats with a weight stack and a pin, like the leg press or chest press."],["cable","Cable station","Lat pulldown","A tall frame with a pulley and a handle, for pulldowns and rows."],["dumbbell","Dumbbells","Dumbbell bench press","Hand weights in pairs, from light to heavy."],["barbell","Barbell and rack","Back squat","A long bar you load with plates, and a rack that holds it."],["bar","Pull-up bar","Pull-ups","A bar overhead to hang and pull up from."]];
+// "Where do you train?" fills in the list; the person can still tick or untick anything.
+const WELCOME_PLACES=[["gym","A full gym",["machine","cable","dumbbell","barbell","bar"]],["home","At home with dumbbells",["dumbbell"]],["body","No equipment",[]]];
+// What each goal changes: rep ranges for big lifts (c) and smaller ones (i), sets, and rest between sets.
+const WELCOME_GOALS={muscle:{c:[8,12],i:[10,15],sets:3,rest:90},strength:{c:[5,8],i:[8,12],sets:3,rest:150},fitness:{c:[10,15],i:[12,15],sets:2,rest:60}};
+// How a week of 2 to 5 days is split, and which days after today they fall on, so the first one is today.
+const WELCOME_SPLITS={2:{seq:["full","full"],at:[0,3]},3:{seq:["full","full","full"],at:[0,2,4]},4:{seq:["upper","lower","upper","lower"],at:[0,1,3,4]},5:{seq:["upper","lower","upper","lower","full"],at:[0,1,2,4,5]}};
+// One exercise per movement, taking the first option the gym can do; easier machines come first.
+// A slot: [c for a big lift or i for a smaller one, the shortest workout in minutes that includes it, options].
+// An option: [equipment needed (null for none), exercise, and for body-weight moves their own rep range].
+const WORKOUT_SLOTS={
+ full:[
+  ["c",30,[["machine","Leg press"],["dumbbell","Goblet squat"],["barbell","Back squat"],[null,"Step-up",8,12]]],
+  ["c",30,[["machine","Machine chest press"],["dumbbell","Dumbbell bench press"],["barbell","Barbell bench press"],[null,"Push-up",6,15]]],
+  ["c",30,[["cable","Seated cable row"],["machine","Machine row"],["dumbbell","Single-arm dumbbell row"],["barbell","Barbell row"],[null,"Inverted row",6,12]]],
+  ["c",45,[["cable","Lat pulldown"],["machine","Assisted pull-up machine"],["bar","Pull-ups",4,8]]],
+  ["i",30,[["machine","Seated leg curl"],["dumbbell","Dumbbell Romanian deadlift"],["barbell","Romanian deadlift"],[null,"Glute bridge",12,20]]],
+  ["i",45,[["cable","Cable crunch"],[null,"Crunch",12,20]]],
+  ["c",60,[["machine","Machine shoulder press"],["dumbbell","Seated dumbbell shoulder press"],["barbell","Standing overhead press"]]]],
+ upper:[
+  ["c",30,[["machine","Machine chest press"],["dumbbell","Dumbbell bench press"],["barbell","Barbell bench press"],[null,"Push-up",6,15]]],
+  ["c",30,[["cable","Seated cable row"],["machine","Machine row"],["dumbbell","Single-arm dumbbell row"],["barbell","Barbell row"],[null,"Inverted row",6,12]]],
+  ["c",30,[["cable","Lat pulldown"],["machine","Assisted pull-up machine"],["bar","Pull-ups",4,8]]],
+  ["c",45,[["machine","Machine shoulder press"],["dumbbell","Seated dumbbell shoulder press"],["barbell","Standing overhead press"]]],
+  ["i",45,[["dumbbell","Lateral raise"],["cable","Cable lateral raise"],["machine","Machine lateral raise"]]],
+  ["i",60,[["dumbbell","Dumbbell curl"],["cable","Cable curl"],["barbell","EZ-bar curl"]]],
+  ["i",60,[["cable","Triceps pushdown"],["dumbbell","Overhead triceps extension"],[null,"Bench dip",8,15]]]],
+ lower:[
+  ["c",30,[["machine","Leg press"],["dumbbell","Goblet squat"],["barbell","Back squat"],[null,"Step-up",8,12]]],
+  ["c",30,[["dumbbell","Dumbbell Romanian deadlift"],["barbell","Romanian deadlift"],["machine","Machine hip thrust"],[null,"Glute bridge",12,20]]],
+  ["i",45,[["machine","Leg extension"],["dumbbell","Bulgarian split squat"],[null,"Split squat",8,12]]],
+  ["i",45,[["machine","Lying leg curl"],[null,"Glute bridge",12,20]]],
+  ["i",60,[["machine","Standing calf raise"],[null,"Single-leg calf raise",10,15]]],
+  ["i",60,[["cable","Cable crunch"],["bar","Hanging knee raise",8,15],[null,"Crunch",12,20]]]]
+};
+const WORKOUT_NAMES={full:"Full body",upper:"Upper body",lower:"Lower body"};
+// The equipment to plan for: nothing ticked means a standard gym, unless they said they have no equipment.
+function welcomeEquipment(choice=welcomeChoice){return choice.place!=="body"&&!choice.equip.size?new Set(WELCOME_PLACES[0][2]):choice.equip;}
+// One workout of a kind, from the gym's equipment, the goal's rep ranges and the time they have.
+function tailoredWorkout(kind,equip,goal="muscle",minutes=45){
+ const g=WELCOME_GOALS[goal]||WELCOME_GOALS.muscle,names=[],reps={};
+ for(const [size,from,options] of WORKOUT_SLOTS[kind]){
+  if(from>minutes)continue;
+  const o=options.find(([need,name])=>(!need||equip.has(need))&&!names.includes(name));if(!o)continue;
+  names.push(o[1]);reps[o[1]]=o[2]!=null?[o[2],o[3]]:g[size];
+ }
+ return {key:kind,name:WORKOUT_NAMES[kind],names,reps,sets:g.sets};
+}
+// Kept for callers that tailor only the full-body workout to a gym's equipment.
+function tailoredFirstWorkout(equip){return equip&&equip.size?tailoredWorkout("full",equip):null;}
+// The whole first plan: its workouts, the days they fall on counted from today, and the rest between sets.
+function tailoredPlan(choice=welcomeChoice){
+ const days=WELCOME_SPLITS[choice.days]?choice.days:3,split=WELCOME_SPLITS[days],equip=welcomeEquipment(choice);
+ const workouts=[...new Set(split.seq)].map(k=>tailoredWorkout(k,equip,choice.goal,choice.minutes));
+ return {days,workouts,seq:split.seq,at:split.at,rest:(WELCOME_GOALS[choice.goal]||WELCOME_GOALS.muscle).rest,
+  title:days<4?t("Full body, {n} days a week",{n:days}):t("Upper and lower, {n} days a week",{n:days})};
 }
 // Saves a starter as a workout of its own, once. Returns it, or null after telling the user why not.
 async function saveStarter(key,name,tailored){
@@ -674,7 +713,7 @@ async function saveStarter(key,name,tailored){
  const same=(a,b)=>String(a||"").toLowerCase()===String(b||"").toLowerCase(),existing=S.custom.find(c=>same(c.name,preset.name)||(name&&same(c.name,name)));if(existing)return existing;
  const definitions=allDays().flatMap(d=>d.ex),ex=preset.names.map(n=>tailored?{n,lo:tailored.reps[n][0],hi:tailored.reps[n][1],...(resolveExerciseIdentity(n)?{exerciseId:resolveExerciseIdentity(n)}:{})}:definitions.find(e=>e.n===n));
  if(ex.some(e=>!e)){toast(t("Some starter exercises are unavailable in this program. Create your own workout instead."));return null;}
- const saved={id:uid("c"),name:name||t(preset.name),type:"other",unit:(S.defaultUnit||DEFAULT_UNIT)==="kg"?"kg":"lb",ex:ex.map(e=>({n:e.n,s:3,lo:e.lo,hi:e.hi,alt:[],...(e.exerciseId?{exerciseId:e.exerciseId}:{})}))};
+ const saved={id:uid("c"),name:name||t(preset.name),type:"other",unit:(S.defaultUnit||DEFAULT_UNIT)==="kg"?"kg":"lb",ex:ex.map(e=>({n:e.n,s:tailored?.sets||3,lo:e.lo,hi:e.hi,alt:[],...(e.exerciseId?{exerciseId:e.exerciseId}:{})}))};
  try{await putCustom([...S.custom,saved]);}catch{toast(t("Couldn't save. Try again."));return null;}
  return saved;
 }
@@ -1819,9 +1858,10 @@ function endTour(how){
 }
 // First run: pick a language, answer two setup questions, then take the tour or go straight in.
 const WELCOME_KEY="gt-welcome-v1",WELCOME_LANGS=[["en","English"],["fr","Français"],["ar","العربية"]];
-var welcomeStep=-1,welcomeChoice={unit:null,start:"new",equip:new Set()};
-// Someone who already has a plan skips the equipment question, so their setup is one step shorter.
-function welcomeSteps(){return ["lang","unit","plan",...(welcomeChoice.start==="new"?["equip"]:[]),"done"];}
+var welcomeStep=-1,welcomeChoice={unit:null,start:"new",goal:"muscle",place:null,equip:new Set(),days:3,minutes:45};
+// Someone who already has a plan skips the questions that build one, so their setup is three steps shorter.
+function welcomeSteps(){return ["lang","unit","plan",...(welcomeChoice.start==="new"?["goal","equip","days"]:[]),"done"];}
+const welcomeAt=name=>welcomeSteps().indexOf(name);
 function welcomeSeen(){try{return !!localStorage.getItem(WELCOME_KEY)||tourSeen();}catch{return true;}}
 function maybeWelcome(){if(typeof document.getElementById==="function"&&welcomeStep<0&&S.ready&&!welcomeSeen()&&!welcomeHasData())showWelcome(0);}
 // Anything the person has already made or chosen means they are not new, and setup must not replace it.
@@ -1861,13 +1901,39 @@ function welcomeMarkup(){
   <p class="welcome-lead">${t("If you do, you can enter it yourself. If not, we'll build a first workout for you. Every workout and day can be changed later in Plan.")}</p>
   <div class="welcome-picks">${welcomePlans().map(([v,label,desc,badge,tone])=>pick("start",v,welcomeChoice.start===v,`<span class="badge ${tone==="none"?"badge-quiet":"badge-"+tone}">${badge}</span><span><strong>${label}</strong><small>${desc}</small></span>`)).join("")}</div>
   <button type="button" class="link-btn welcome-restore" data-welcome="restore">${t("Moving from another phone? Restore a backup")}</button>`;
- else if(step==="equip")body=`<h1 id="welcome-title" tabindex="-1">${t("What does your gym have?")}</h1>
-  <p class="welcome-lead">${t("Tick everything you can use. Body-weight moves are always included. Not sure? Skip ahead and we'll pick a standard gym workout.")}</p>
-  <div class="welcome-picks">${EQUIPMENT_CHOICES.map(([v,label,badge,desc])=>pick("equip",v,welcomeChoice.equip.has(v),`<span class="badge badge-quiet">${badge}</span><span><strong>${t(label)}</strong><small>${t(desc)}</small></span>`)).join("")}</div>`;
+ else if(step==="goal")body=`<h1 id="welcome-title" tabindex="-1">${t("What are you training for?")}</h1>
+  <p class="welcome-lead">${t("This sets how many reps and sets you do, and how long you rest between sets. Not sure? Building muscle suits most beginners.")}</p>
+  <div class="welcome-picks">${[["muscle",t("Build muscle"),t("3 sets of 8 to 12 reps, with 90 seconds' rest. A weight you could lift a couple more times."),"8–12"],
+   ["strength",t("Get stronger"),t("Heavier weights for fewer reps: 3 sets of 5 to 8, with 2½ minutes' rest."),"5–8"],
+   ["fitness",t("Get fit and stay healthy"),t("Lighter weights for more reps: 2 sets of 12 to 15, with a minute's rest."),"12–15"]]
+   .map(([v,label,desc,reps])=>pick("goal",v,welcomeChoice.goal===v,`<span class="goal-reps" aria-hidden="true"><b>${reps}</b><i>${t("reps")}</i></span><span><strong>${label}</strong><small>${desc}</small></span>`)).join("")}</div>`;
+ else if(step==="equip"){
+  const none=welcomeChoice.place!=="body"&&!welcomeChoice.equip.size;
+  body=`<h1 id="welcome-title" tabindex="-1">${t("Where do you train?")}</h1>
+  <p class="welcome-lead">${t("Pick a place to fill in the list, then tick or untick anything. Body-weight moves are always included.")}</p>
+  <div class="welcome-places" role="group" aria-label="${t("Where you train")}">${WELCOME_PLACES.map(([v,label])=>`<button type="button" class="chip-btn" data-welcome-place="${v}" aria-pressed="${welcomeChoice.place===v}">${t(label)}</button>`).join("")}</div>
+  <div class="welcome-picks">${EQUIPMENT_CHOICES.map(([v,label,example,desc])=>pick("equip",v,welcomeChoice.equip.has(v),`<span class="equip-photo" aria-hidden="true">${exerciseThumbnail(example)}</span><span><strong>${t(label)}</strong><small>${t(desc)}</small></span>`)).join("")}</div>
+  <p class="welcome-note">${welcomeChoice.place==="body"?t("Your plan will use body-weight moves you can do anywhere."):none?t("Nothing ticked yet, so we'll plan for a standard gym."):""}</p>`;
+ }
+ else if(step==="days"){
+  const plan=tailoredPlan(),count=Math.max(...plan.workouts.map(w=>w.names.length));
+  const split={2:t("Full body twice a week, with at least two days between."),3:t("Full body three times a week, with a rest day between each. The classic way to start."),4:t("Upper body and lower body on alternate days."),5:t("Upper, lower, upper, lower, then a full-body day.")}[plan.days];
+  body=`<h1 id="welcome-title" tabindex="-1">${t("How often can you train?")}</h1>
+  <p class="welcome-lead">${t("Plan for a normal week. Muscles grow on rest days, so more days isn't always better.")}</p>
+  <p class="welcome-label" id="welcome-days-label">${t("Days a week")}</p>
+  <div class="welcome-days" role="group" aria-labelledby="welcome-days-label">${[2,3,4,5].map(n=>`<button type="button" data-welcome-days="${n}" aria-pressed="${plan.days===n}" aria-label="${t("{n} days a week",{n})}">${n}</button>`).join("")}</div>
+  <p class="welcome-note" aria-live="polite">${split}</p>
+  <p class="welcome-label" id="welcome-minutes-label">${t("Time per workout")}</p>
+  <div class="welcome-minutes seg" role="group" aria-labelledby="welcome-minutes-label">${[30,45,60].map(n=>`<button type="button" data-welcome-minutes="${n}" aria-pressed="${welcomeChoice.minutes===n}">${t("{n} min",{n})}</button>`).join("")}</div>
+  <p class="welcome-note">${t("About {n} exercises a workout, with a few minutes to warm up.",{n:count})}</p>`;
+ }
  else{
-  const plan=welcomeChoice.start==="new"?tailoredFirstWorkout(welcomeChoice.equip)||STARTER_WORKOUTS.full:null;
+  const plan=welcomeChoice.start==="new"?tailoredPlan():null,today=(new Date().getDay()+6)%7;
+  const week=plan?plan.at.map((o,k)=>`<li><span>${o===0?t("Today"):weekdayName((today+o)%7,"long")}</span><b>${t(WORKOUT_NAMES[plan.seq[k]])}</b></li>`).join(""):"";
   body=`${barbell("welcome-barbell")}<h1 id="welcome-title" tabindex="-1">${t("The bar is loaded")}</h1>
-  ${plan?`<p class="welcome-lead">${t("Your first workout, 3 days a week:")}</p><ol class="welcome-lineup">${plan.names.map(n=>`<li>${exName(n)}</li>`).join("")}</ol>`:""}
+  ${plan?`<p class="welcome-lead">${esc(plan.title)}. ${t("Rest {time} between sets.",{time:restLabel(plan.rest)})}</p><ol class="welcome-week">${week}</ol>
+  ${plan.workouts.map(w=>`<div class="welcome-workout"><h2>${t(w.name)}</h2><ol class="welcome-lineup">${w.names.map(n=>`<li><span>${exName(n)}</span><small dir="ltr">${t("{sets} × {lo}–{hi}",{sets:w.sets,lo:w.reps[n][0],hi:w.reps[n][1]})}</small></li>`).join("")}</ol></div>`).join("")}
+  <p class="welcome-note">${t("Change any workout, day or number later in Plan.")}</p>`:""}
   <p class="welcome-lead">${t("Take a one-minute walk through the app: where to start a workout, how to plan your week, and where your progress and backups live.")}</p>`;
  }
  const actions=!last?`${i?`<button type="button" class="btn ghost" data-welcome="back">${t("Back a step")}</button>`:"<span></span>"}<button type="button" class="btn primary" data-welcome="next">${t("Continue")}</button>`
@@ -1875,7 +1941,7 @@ function welcomeMarkup(){
  return `${welcomeBackdrop()}<div class="welcome-inner step-${i}">${top}<div class="welcome-body">${body}</div><div class="welcome-actions">${actions}</div></div>`;
 }function showWelcome(i){
  welcomeStep=i;
- if(i===1&&!welcomeChoice.unit)welcomeChoice.unit=S.defaultUnit||(/^en-(US|LR|MM)$/i.test(navigator.language||"")?"lb":"kg");
+ if(welcomeSteps()[i]==="unit"&&!welcomeChoice.unit)welcomeChoice.unit=S.defaultUnit||(/^en-(US|LR|MM)$/i.test(navigator.language||"")?"lb":"kg");
  let layer=document.getElementById("welcome");
  if(!layer){layer=document.createElement("section");layer.id="welcome";layer.setAttribute("role","dialog");layer.setAttribute("aria-modal","true");layer.setAttribute("aria-labelledby","welcome-title");document.body.append(layer);document.documentElement.classList.add("welcoming");}
  const plate=layer.querySelector(".welcome-plate");
@@ -1886,16 +1952,18 @@ function welcomeMarkup(){
 // Saves the unit and the chosen starting plan. A weekly plan keeps rest days predictable for a beginner.
 async function applyWelcome(){
  const unit=welcomeChoice.unit==="lb"?"lb":"kg";S.defaultUnit=unit;S.bodyUnit=unit;
+ if(welcomeChoice.start==="new")S.globalRestSeconds=tailoredPlan().rest;
  if(!await writeLocal()){toast(t("Could not save preference. Try again."));return false;}
  const start=welcomeChoice.start;
  try{
   if(start==="new"){
-   // The workout is built from the equipment they ticked, or the standard full-body one when they ticked none.
-   const a=await saveStarter("full",t("Full body"),tailoredFirstWorkout(welcomeChoice.equip));if(!a)return false;
-   const plan={id:"welcome-full",name:t("Full body, 3 days a week"),days:[a.id,null,a.id,null,a.id,null,null]};
-   // The pattern starts on the day they set up, so a newcomer's first screen is a workout, not a rest day.
-   const shift=(new Date().getDay()+6)%7,days=plan.days.map((_,k)=>plan.days[(k-shift+7)%7]);
-   await saveScheduleList([...S.schedules.filter(s=>s.id!==plan.id),{...plan,days,mode:"weekly",cursor:0}],plan.id);
+   // The workouts come from the goal, equipment, days and time they chose; only the result is saved, not the answers.
+   const plan=tailoredPlan(),ids={};
+   for(const w of plan.workouts){const saved=await saveStarter(w.key,t(w.name),w);if(!saved)return false;ids[w.key]=saved.id;}
+   // The week starts on the day they set up, so a newcomer's first screen is a workout, not a rest day.
+   const today=(new Date().getDay()+6)%7,days=Array(7).fill(null);plan.at.forEach((o,k)=>{days[(today+o)%7]=ids[plan.seq[k]];});
+   const id="welcome-plan";
+   await saveScheduleList([...S.schedules.filter(s=>s.id!==id),{id,name:plan.title,days,mode:"weekly",cursor:0}],id);
   }
  }catch(err){toast(err.message);return false;}
  return true;
@@ -1909,9 +1977,13 @@ function closeWelcome(){
 document.addEventListener("click",async event=>{
  const b=event.target.closest?.("#welcome button");if(!b||welcomeStep<0)return;
  if(b.dataset.welcomeLang){setLanguage(b.dataset.welcomeLang);return;}
- if(b.dataset.welcomeUnit){welcomeChoice.unit=b.dataset.welcomeUnit;showWelcome(1);document.querySelector(`[data-welcome-unit="${welcomeChoice.unit}"]`)?.focus();return;}
- if(b.dataset.welcomeStart){welcomeChoice.start=b.dataset.welcomeStart;showWelcome(2);document.querySelector(`[data-welcome-start="${welcomeChoice.start}"]`)?.focus();return;}
- if(b.dataset.welcomeEquip){const e=b.dataset.welcomeEquip;welcomeChoice.equip.has(e)?welcomeChoice.equip.delete(e):welcomeChoice.equip.add(e);const at=welcomeStep;showWelcome(at);document.querySelector(`[data-welcome-equip="${e}"]`)?.focus();return;}
+ if(b.dataset.welcomeUnit){welcomeChoice.unit=b.dataset.welcomeUnit;showWelcome(welcomeAt("unit"));document.querySelector(`[data-welcome-unit="${welcomeChoice.unit}"]`)?.focus();return;}
+ if(b.dataset.welcomeStart){welcomeChoice.start=b.dataset.welcomeStart;showWelcome(welcomeAt("plan"));document.querySelector(`[data-welcome-start="${welcomeChoice.start}"]`)?.focus();return;}
+ if(b.dataset.welcomeGoal){welcomeChoice.goal=b.dataset.welcomeGoal;showWelcome(welcomeStep);document.querySelector(`[data-welcome-goal="${welcomeChoice.goal}"]`)?.focus();return;}
+ if(b.dataset.welcomePlace){const p=WELCOME_PLACES.find(([v])=>v===b.dataset.welcomePlace);welcomeChoice.place=p[0];welcomeChoice.equip=new Set(p[2]);showWelcome(welcomeStep);document.querySelector(`[data-welcome-place="${p[0]}"]`)?.focus();return;}
+ if(b.dataset.welcomeDays){welcomeChoice.days=+b.dataset.welcomeDays;showWelcome(welcomeStep);document.querySelector(`[data-welcome-days="${welcomeChoice.days}"]`)?.focus();return;}
+ if(b.dataset.welcomeMinutes){welcomeChoice.minutes=+b.dataset.welcomeMinutes;showWelcome(welcomeStep);document.querySelector(`[data-welcome-minutes="${welcomeChoice.minutes}"]`)?.focus();return;}
+ if(b.dataset.welcomeEquip){const e=b.dataset.welcomeEquip;welcomeChoice.place=null;welcomeChoice.equip.has(e)?welcomeChoice.equip.delete(e):welcomeChoice.equip.add(e);const at=welcomeStep;showWelcome(at);document.querySelector(`[data-welcome-equip="${e}"]`)?.focus();return;}
  const act=b.dataset.welcome;
  if(act==="back")showWelcome(welcomeStep-1);
  else if(act==="next"){

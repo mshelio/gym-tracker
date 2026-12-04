@@ -282,7 +282,7 @@ caption{text-align:start;font-weight:600;padding-bottom:8px}
 .starter-list{display:flex;flex-direction:column;gap:8px}
 .pick{width:100%;display:flex;align-items:center;gap:14px;min-height:64px;padding:12px 14px;border-radius:18px;border:1px solid var(--line);background:var(--sunk);color:var(--ink);text-align:start}
 .pick:hover{border-color:var(--accent-line)}
-.pick>span:not(.badge):not(.stripe):not(.eyebrow){flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pick>span:not(.badge):not(.stripe):not(.eyebrow):not(.goal-reps):not(.equip-photo){flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .pick strong{font-weight:700;font-size:16px}
 .pick small{font-size:13px;color:var(--muted)}
 .pick.dashed{background:transparent;border:1.5px dashed var(--control)}
@@ -1441,3 +1441,31 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .file-label:focus-within{outline:3px solid var(--focus);outline-offset:2px}
 .toggle-row input[type=checkbox],.setting-row input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--accent)}
 @media(max-width:420px){.row-actions.two:has([data-act=starttemplate]){grid-template-columns:minmax(0,1fr)}}
+/* Onboarding: goal, place and week. */
+#welcome[data-step="4"] .welcome-plate{transform:rotate(152deg)}
+#welcome[data-step="5"] .welcome-plate{transform:rotate(190deg)}
+#welcome[data-step="6"] .welcome-plate{transform:rotate(228deg)}
+.welcome-pick .goal-reps{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:0 0 64px;width:64px;height:64px;border-radius:50%;border:2px solid var(--line-strong);background:var(--bg)}
+.goal-reps b{font:700 condensed 20px/1 var(--display);font-variant-numeric:tabular-nums}
+.goal-reps i{font-style:normal;font-size:11px;color:var(--muted)}
+.welcome-pick.is-on .goal-reps{border-color:var(--accent-line)}
+.welcome-pick .equip-photo{flex:0 0 52px;display:block;width:52px;height:52px}
+.equip-photo>*{width:52px;height:52px;border-radius:12px;background:#fff}
+.equip-photo img{mix-blend-mode:normal}
+.welcome-places{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.welcome-places .chip-btn{min-height:44px}
+.welcome-places+.welcome-picks{margin-top:12px}
+.welcome-note:empty{display:none}
+.welcome-label{margin:26px 0 10px;font-weight:600;color:var(--ink)}
+.welcome-days{display:grid;grid-template-columns:repeat(4,64px);gap:12px}
+.welcome-days button{width:64px;height:64px;border-radius:50%;border:2px solid var(--line-strong);background:var(--surface);color:var(--ink);font:700 condensed 28px/1 var(--display)}
+.welcome-days button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.welcome-minutes{max-width:340px}
+.welcome-minutes button{min-height:44px}
+.welcome-week{list-style:none;margin:16px 0 8px;padding:0;max-width:420px}
+.welcome-week li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.welcome-week li span{color:var(--muted)}
+.welcome-workout{margin-top:18px;max-width:420px}
+.welcome-workout h2{margin:0 0 8px;font:700 condensed 22px/1.1 var(--display)}
+.welcome-workout .welcome-lineup li{display:flex;justify-content:space-between;gap:12px}
+.welcome-workout .welcome-lineup small{color:var(--muted);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
