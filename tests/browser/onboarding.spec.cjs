@@ -121,8 +121,13 @@ test('ticked equipment tailors the first workout, and a gym with machines gets n
  await welcome(page).getByRole('button',{name:'Skip the tour'}).click();
  await expect(welcome(page)).toHaveCount(0);
  await expect(page.locator('.today-workout h2')).toHaveText('Full body');
- await expect(page.locator('.today-workout')).toContainText('Leg press');
- await expect(page.locator('.today-workout')).not.toContainText('Back squat');
+ // Today's card shows counts and photos, not names, so check the saved workout in Plan.
+ await expect(page.locator('.today-workout')).toContainText('6exercises');
+ await page.locator('nav.tabs [data-tab=plan]').click();
+ await page.locator('.subnav [data-destination=library]').click();
+ await page.locator('.template-card').filter({has:page.getByText('Full body',{exact:true})}).click();
+ await expect(page.locator('.template-exercises strong')).toHaveText(['Leg press','Machine chest press','Machine row','Assisted pull-up machine','Seated leg curl','Crunch']);
+ await expect(page.locator('.template-exercises')).not.toContainText('Back squat');
 });
 
 test('someone who already has a plan skips the equipment question and starts empty',async({page})=>{
