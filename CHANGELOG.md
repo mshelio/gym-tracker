@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- The welcome now asks **Do you already have a plan?** after language and units. If you do, you start with an empty plan. If you're new, it asks **What does your gym have?** (machines, cable station, dumbbells, barbell and rack, pull-up bar) and builds your first full-body workout from what you tick: one exercise each for legs, push, pull, hinge and core, with body-weight moves filling any gap. The last step lists the workout before you start. Tick nothing and you get the standard Full body workout. The ready-made Upper/lower and Push / Pull / Legs plans are still under Plan.
 - The last welcome step has Back, so you can change the plan you picked; the plan is saved when the welcome ends.
 - Discarding a workout can be undone for a few seconds from the message that confirms it.
 - The review names a set saved at 0 in an exercise that was otherwise loaded, so it can be fixed before saving.
