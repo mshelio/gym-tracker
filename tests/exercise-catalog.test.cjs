@@ -22,3 +22,22 @@ for(const exercise of catalog){
 for(const name of ['Barbell bench press','Lat pulldown','Romanian deadlift','Hip abduction machine','Pallof press','Kettlebell swing'])assert.ok(catalog.some(e=>e.name===name),name+' should be catalogued');
 assert.ok(catalog.some(e=>e.primaryMuscle==='adductors'),'adductors should be represented');
 console.log(`PASS: ${catalog.length} curated exercises have unique IDs and valid primary/secondary muscle and equipment metadata`);
+// Every catalog name has a French and an Arabic display name, registered apart from the interface text.
+for(const code of ['fr','ar']){
+ const localeSource=fs.readFileSync(path.join(root,`js/locales/${code}.js`),'utf8');
+ const block=localeSource.slice(localeSource.indexOf('registerExerciseNames('));
+ const keys=[...block.matchAll(/^ ("(?:[^"\\]|\\.)*"):/gm)].map(m=>JSON.parse(m[1]));
+ assert.equal(new Set(keys).size,keys.length,`${code}: exercise names must not repeat a key`);
+ const tables={};
+ new Function('registerLanguage','registerExerciseNames',localeSource.replace(/^import .*;\s*/m,''))(()=>{},(lang,table)=>{tables[lang]=Object.assign(tables[lang]||{},table);});
+ const table=tables[code];
+ assert.ok(table,`${code}: registerExerciseNames("${code}", …) is missing`);
+ const missing=Array.from(catalog,e=>e).map(e=>e.name).filter(name=>!Object.hasOwn(table,name)||!String(table[name]).trim());
+ assert.deepEqual(missing,[],`${code}: catalog names without a translation`);
+ const extra=Array.from(Object.keys(table)).filter(name=>!catalog.some(e=>e.name===name));
+ assert.deepEqual(extra,[],`${code}: translations for names not in the catalog`);
+ const shown=catalog.map(e=>table[e.name].toLocaleLowerCase(code));
+ assert.equal(new Set(shown).size,shown.length,`${code}: two exercises would show the same name`);
+ if(code==='ar')for(const e of catalog)assert.match(table[e.name],/[؀-ۿ]/,`ar: ${e.name} should be written in Arabic`);
+}
+console.log(`PASS: all ${catalog.length} catalog exercises have French and Arabic names`);

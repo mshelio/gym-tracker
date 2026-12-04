@@ -206,12 +206,13 @@ function suggestionSource(input){
   if(!id)return null;
   if(input.hasAttribute('list')){input.dataset.pkList=id;input.removeAttribute('list');}
   const dl=doc.getElementById(id);
-  return dl?[...dl.options].map(o=>o.value).filter(Boolean):null;
+  // An option's label is what the person reads (a translated exercise name); its value is what is typed in.
+  return dl?[...dl.options].filter(o=>o.value).map(o=>({value:o.value,label:o.getAttribute('label')||o.value})):null;
 }
 function showSuggestions(input){
   const all=suggestionSource(input);if(!all)return;
   const q=input.value.trim().toLowerCase();
-  const matches=(q?all.filter(v=>v.toLowerCase().includes(q)&&v.toLowerCase()!==q):all).slice(0,8);
+  const matches=(q?all.filter(o=>(o.value.toLowerCase().includes(q)||o.label.toLowerCase().includes(q))&&o.value.toLowerCase()!==q&&o.label.toLowerCase()!==q):all).slice(0,8);
   let box=lists.get(input);
   if(!matches.length){box?.remove();lists.delete(input);return;}
   if(!box){
@@ -221,7 +222,7 @@ function showSuggestions(input){
    doc.addEventListener('pointerdown',off,true);input.addEventListener('blur',hide);addEventListener('scroll',hide,true);
    box.hide=hide;
   }
-  box.replaceChildren(...matches.map(v=>{const b=el('button','pk-option',{type:'button',role:'option',tabindex:'-1'});b.innerHTML='<span></span>';b.firstChild.textContent=v;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>{input.value=v;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));box.hide();});return b;}));
+  box.replaceChildren(...matches.map(({value:v,label})=>{const b=el('button','pk-option',{type:'button',role:'option',tabindex:'-1'});b.innerHTML='<span></span>';b.firstChild.textContent=label;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>{input.value=v;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));box.hide();});return b;}));
   const a=input.getBoundingClientRect();
   box.style.minWidth=a.width+'px';box.style.left=Math.max(8,Math.min(a.left,innerWidth-a.width-8))+'px';
   const below=innerHeight-a.bottom-12;

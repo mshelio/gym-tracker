@@ -334,10 +334,14 @@ export function exerciseVideoSearchUrl(name){
  const query=String(name||"").trim().replace(/\s+/g," ");
  return query?"https://www.youtube.com/results?search_query="+encodeURIComponent(query+" exercise proper form demonstration"):null;
 }
+// How an exercise name reads on screen; the app sets it so link labels use the translated name.
+// The search itself always uses the stored English name.
+let labelOf=name=>name;
+export function setExerciseLabel(fn){labelOf=fn;}
 export function exerciseVideoLink(name,note=true,compact=false){
  const url=exerciseVideoSearchUrl(name);
- if(url&&compact)return `<a class="link-btn exercise-video-link is-compact" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${t("Find video demonstration for {name} on YouTube (opens in a new tab)",{name:esc(name)})}">${t("Video")}</a>`;
- return url?`<div class="exercise-video"><a class="btn exercise-video-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${t("Find video demonstration for {name} on YouTube (opens in a new tab)",{name:esc(name)})}">▶ ${t("Find video demonstration")}</a>${note?`<small class="muted">${t("YouTube search · opens a new tab · internet required")}</small>`:""}</div>`:"";
+ if(url&&compact)return `<a class="link-btn exercise-video-link is-compact" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${t("Find video demonstration for {name} on YouTube (opens in a new tab)",{name:esc(labelOf(name))})}">${t("Video")}</a>`;
+ return url?`<div class="exercise-video"><a class="btn exercise-video-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${t("Find video demonstration for {name} on YouTube (opens in a new tab)",{name:esc(labelOf(name))})}">▶ ${t("Find video demonstration")}</a>${note?`<small class="muted">${t("YouTube search · opens a new tab · internet required")}</small>`:""}</div>`:"";
 }
 export function exercisePhotoDetail(name, expanded=false, note=true){
  const photo=exerciseImageFor(name);

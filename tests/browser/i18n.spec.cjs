@@ -65,7 +65,7 @@ test('the workout session and the tour work in Arabic', async({page})=>{
  await page.getByRole('button',{name:'ابدأ الحصة',exact:true}).click();
  await expect(page.locator('.session-toolbar')).toBeVisible();
  await expect(page.getByRole('button',{name:'إنهاء الحصة',exact:true})).toBeVisible();
- await expect(page.locator('[data-act=completeset]').first()).toHaveAttribute('aria-label',/^Barbell row المجموعة 1 /);
+ await expect(page.locator('[data-act=completeset]').first()).toHaveAttribute('aria-label',/^تجديف بالبار المجموعة 1 /);
  await page.getByRole('button',{name:'تصغير الحصة',exact:true}).click();
  await expect(page.locator('nav.tabs [data-tab=plan] span')).toHaveText('الخطة');
  // Charts keep left-to-right geometry.

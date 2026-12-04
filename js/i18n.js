@@ -56,6 +56,12 @@ const navLanguage=()=>String(nav().language||'en');
 const base=tag=>String(tag||'').slice(0,2).toLowerCase();
 
 export function registerLanguage(code,table){TABLES[code]=Object.assign(TABLES[code]||{},table);}
+// Built-in exercise names, keyed by the English catalog name. They live apart from the interface text,
+// so an exercise never collides with a label spelled the same. Only the display changes: the stored
+// name stays English, so sessions, backups, photos and search keep matching.
+const EXERCISE_NAMES={};
+export function registerExerciseNames(code,table){EXERCISE_NAMES[code]=Object.assign(EXERCISE_NAMES[code]||{},table);}
+export function exerciseNameIn(name,code=current){const table=EXERCISE_NAMES[code];return table&&Object.hasOwn(table,name)?table[name]:name;}
 export function languagePreference(){
  try{const value=globalThis.localStorage?.getItem(KEY);return PREFS.includes(value)?value:'auto';}catch{return 'auto';}
 }
