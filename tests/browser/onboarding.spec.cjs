@@ -1,4 +1,4 @@
-const {test,expect}=require('@playwright/test');
+﻿const {test,expect}=require('@playwright/test');
 const {reloadPage}=require('./flow-helpers.cjs');
 
 // The shared config starts every test past the welcome flow. These tests are about it, so they start clean.
@@ -21,11 +21,11 @@ test('first run: language, unit and plan, then the five-step tour', { tag: ['@cr
  await page.goto('/gym-tracker/');
  await expect(welcome(page)).toBeVisible();
  await expect(title(page)).toHaveText('Choose your language');
- await expect(welcome(page)).toContainText('1 of 4');
+ await expect(welcome(page)).toContainText('1 of 5');
  await expect(page.locator('nav.tabs')).toBeHidden();
 
  // Choosing a language translates the screen in place, and switching back works.
- await welcome(page).getByRole('button',{name:'Français'}).click();
+ await welcome(page).getByRole('button',{name:'FranÃ§ais'}).click();
  await expect(title(page)).toHaveText('Choisissez votre langue');
  await expect(page.locator('html')).toHaveAttribute('lang','fr');
  // In French the button that goes back a step is not the word for the back muscle.
@@ -42,15 +42,20 @@ test('first run: language, unit and plan, then the five-step tour', { tag: ['@cr
  await expect(welcome(page).getByRole('button',{name:'Imperial'})).toHaveAttribute('aria-pressed','true');
  await next(page).click();
 
- await expect(title(page)).toHaveText('How do you want to start?');
- await expect(welcome(page).getByRole('button',{name:/^FB Full body/})).toHaveAttribute('aria-pressed','true');
+ await expect(title(page)).toHaveText('Do you already have a plan?');
+ await expect(welcome(page).getByRole('button',{name:/^NEW No, I'm new/})).toHaveAttribute('aria-pressed','true');
  await welcome(page).getByRole('button',{name:'Back',exact:true}).click();
  await expect(welcome(page).getByRole('button',{name:'Imperial'})).toHaveAttribute('aria-pressed','true');
  await next(page).click();
  await next(page).click();
 
+ // Nothing ticked: the standard full-body workout.
+ await expect(title(page)).toHaveText('What does your gym have?');
+ await expect(welcome(page)).toContainText('4 of 5');
+ await next(page).click();
+
  await expect(title(page)).toHaveText('The bar is loaded');
- await expect(welcome(page)).toContainText('4 of 4');
+ await expect(welcome(page)).toContainText('5 of 5');
  await welcome(page).getByRole('button',{name:'Show me around'}).click();
  await expect(welcome(page)).toHaveCount(0);
 
@@ -92,31 +97,46 @@ test('first run: language, unit and plan, then the five-step tour', { tag: ['@cr
 
 test('Arabic chosen on the first screen carries through setup and the tour',async({page})=>{
  await page.goto('/gym-tracker/');
- await welcome(page).getByRole('button',{name:'العربية'}).click();
+ await welcome(page).getByRole('button',{name:'Ø§Ù„Ø¹Ø±Ø¨ÙŠØ©'}).click();
  await expect(page.locator('html')).toHaveAttribute('dir','rtl');
- await expect(title(page)).toHaveText('اختر لغتك');
- const go=welcome(page).getByRole('button',{name:'متابعة',exact:true});
- await go.click();await go.click();await go.click();
+ await expect(title(page)).toHaveText('Ø§Ø®ØªØ± Ù„ØºØªÙƒ');
+ const go=welcome(page).getByRole('button',{name:'Ù…ØªØ§Ø¨Ø¹Ø©',exact:true});
+ await go.click();await go.click();await go.click();await go.click();
  await welcome(page).locator('[data-welcome=tour]').click();
  await expect(tourCard(page)).toBeVisible();
  await expect(page.locator('html')).toHaveAttribute('lang','ar');
  await expect(tourCard(page)).not.toContainText('Start from Today');
 });
 
-test('Upper and lower sets up two workouts on a four-day week',async({page})=>{
+test('ticked equipment tailors the first workout, and a gym with machines gets no barbell lifts',async({page})=>{
  await page.goto('/gym-tracker/');
- await next(page).click();await next(page).click();
- await welcome(page).getByRole('button',{name:/^UL Upper and lower/}).click();
+ await next(page).click();await next(page).click();await next(page).click();
+ await welcome(page).getByRole('button',{name:/^MC Machines/}).click();
+ await expect(welcome(page).getByRole('button',{name:/^MC Machines/})).toHaveAttribute('aria-pressed','true');
+ await welcome(page).getByRole('button',{name:/^DB Dumbbells/}).click();
+ await welcome(page).getByRole('button',{name:/^DB Dumbbells/}).click();
+ await expect(welcome(page).getByRole('button',{name:/^DB Dumbbells/})).toHaveAttribute('aria-pressed','false');
  await next(page).click();
+ await expect(welcome(page).locator('.welcome-lineup li')).toHaveText(['Leg press','Machine chest press','Machine row','Assisted pull-up machine','Seated leg curl','Crunch']);
  await welcome(page).getByRole('button',{name:'Skip the tour'}).click();
  await expect(welcome(page)).toHaveCount(0);
- await expect(page.locator('#tour-layer')).toHaveCount(0);
- await expect(page.locator('.today-workout h2')).toHaveText('Upper body');
- await page.locator('nav.tabs [data-tab=plan]').click();
- await expect(page.locator('#app')).toContainText('Upper and lower, 4 days a week');
- await expect(page.locator('#app')).toContainText('Lower body');
+ await expect(page.locator('.today-workout h2')).toHaveText('Full body');
+ await expect(page.locator('.today-workout')).toContainText('Leg press');
+ await expect(page.locator('.today-workout')).not.toContainText('Back squat');
 });
 
+test('someone who already has a plan skips the equipment question and starts empty',async({page})=>{
+ await page.goto('/gym-tracker/');
+ await next(page).click();await next(page).click();
+ await welcome(page).getByRole('button',{name:/^\+ Yes, I have a plan/}).click();
+ await expect(welcome(page)).toContainText('3 of 4');
+ await next(page).click();
+ await expect(title(page)).toHaveText('The bar is loaded');
+ await expect(welcome(page)).toContainText('4 of 4');
+ await expect(welcome(page).locator('.welcome-lineup')).toHaveCount(0);
+ await welcome(page).getByRole('button',{name:'Skip the tour'}).click();
+ await expect(page.getByRole('region',{name:'Choose how you train'})).toBeVisible();
+});
 test('Skip setup goes straight to the app and Settings can replay the tour',async({page})=>{
  await page.goto('/gym-tracker/');
  await welcome(page).getByRole('button',{name:'Skip setup'}).click();
@@ -145,7 +165,7 @@ test('keyboard focus stays inside the welcome screen and the tour card',async({p
   await page.keyboard.press('Tab');
   expect(await page.evaluate(()=>!!document.activeElement.closest('#welcome'))).toBe(true);
  }
- await next(page).click();await next(page).click();await next(page).click();
+ await next(page).click();await next(page).click();await next(page).click();await next(page).click();
  await welcome(page).getByRole('button',{name:'Show me around'}).click();
  await tourCard(page).getByRole('button',{name:'Next: Schedule'}).click();
  for(let i=0;i<6;i++){

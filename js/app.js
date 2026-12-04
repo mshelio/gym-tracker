@@ -641,11 +641,30 @@ const STARTER_WORKOUTS={
  upper:{name:"Upper body",description:"Upper/lower split · chest, back, shoulders and arms",names:["Dumbbell bench press","Lat pulldown","Seated cable row","Lateral raise","EZ-bar curl","Triceps pushdown"]},
  lower:{name:"Lower body",description:"Upper/lower split · legs, hips and core",names:["Back squat","Romanian deadlift","Leg extension","Lying leg curl","Standing calf raise","Cable crunch"]}
 };
+// First-run equipment choices. Bodyweight moves are always available, so nobody is left without a workout.
+const EQUIPMENT_CHOICES=[["machine","Machines","MC","Leg press, chest press, rows"],["cable","Cable station","CB","Pulldowns, cable rows"],["dumbbell","Dumbbells","DB","Squats, presses, rows"],["barbell","Barbell and rack","BB","Squats, bench, deadlifts"],["bar","Pull-up bar","PU","Pull-ups and hangs"]];
+// One exercise for each basic movement, taking the first option the gym can do. Easier machines come first.
+// Each option: [equipment needed (null for none), exercise, min reps, max reps].
+const FIRST_WORKOUT_SLOTS=[
+ [["machine","Leg press",8,12],["dumbbell","Goblet squat",8,12],["barbell","Back squat",6,10],[null,"Step-up",8,12]],
+ [["machine","Machine chest press",8,12],["dumbbell","Dumbbell bench press",8,12],["barbell","Barbell bench press",6,10],[null,"Push-up",6,15]],
+ [["cable","Seated cable row",8,12],["machine","Machine row",8,12],["dumbbell","Single-arm dumbbell row",8,12],["barbell","Barbell row",6,10],[null,"Inverted row",6,12]],
+ [["cable","Lat pulldown",8,12],["machine","Assisted pull-up machine",6,10],["bar","Pull-ups",4,8]],
+ [["machine","Seated leg curl",10,15],["dumbbell","Dumbbell Romanian deadlift",8,12],["barbell","Romanian deadlift",8,12],[null,"Glute bridge",12,20]],
+ [["cable","Cable crunch",10,15],[null,"Crunch",12,20]]
+];
+// With nothing ticked we cannot tailor, so the person gets the standard full-body workout instead.
+function tailoredFirstWorkout(equip){
+ if(!equip||!equip.size)return null;
+ const names=[],reps={};
+ FIRST_WORKOUT_SLOTS.forEach(options=>{const o=options.find(([need])=>!need||equip.has(need));if(o){names.push(o[1]);reps[o[1]]=[o[2],o[3]];}});
+ return {name:"Full body",names,reps};
+}
 // Saves a starter as a workout of its own, once. Returns it, or null after telling the user why not.
-async function saveStarter(key,name){
- const preset=STARTER_WORKOUTS[key];if(!preset)return null;
+async function saveStarter(key,name,tailored){
+ const preset=tailored||STARTER_WORKOUTS[key];if(!preset)return null;
  const same=(a,b)=>String(a||"").toLowerCase()===String(b||"").toLowerCase(),existing=S.custom.find(c=>same(c.name,preset.name)||(name&&same(c.name,name)));if(existing)return existing;
- const definitions=allDays().flatMap(d=>d.ex),ex=preset.names.map(n=>definitions.find(e=>e.n===n));
+ const definitions=allDays().flatMap(d=>d.ex),ex=preset.names.map(n=>tailored?{n,lo:tailored.reps[n][0],hi:tailored.reps[n][1],...(resolveExerciseIdentity(n)?{exerciseId:resolveExerciseIdentity(n)}:{})}:definitions.find(e=>e.n===n));
  if(ex.some(e=>!e)){toast(t("Some starter exercises are unavailable in this program. Create your own workout instead."));return null;}
  const saved={id:uid("c"),name:name||t(preset.name),type:"other",unit:(S.defaultUnit||DEFAULT_UNIT)==="kg"?"kg":"lb",ex:ex.map(e=>({n:e.n,s:3,lo:e.lo,hi:e.hi,alt:[],...(e.exerciseId?{exerciseId:e.exerciseId}:{})}))};
  try{await putCustom([...S.custom,saved]);}catch{toast(t("Couldn't save. Try again."));return null;}
@@ -1792,20 +1811,21 @@ function endTour(how){
 }
 // First run: pick a language, answer two setup questions, then take the tour or go straight in.
 const WELCOME_KEY="gt-welcome-v1",WELCOME_LANGS=[["en","English"],["fr","Français"],["ar","العربية"]];
-var welcomeStep=-1,welcomeChoice={unit:null,start:"full"};
+var welcomeStep=-1,welcomeChoice={unit:null,start:"new",equip:new Set()};
+// Someone who already has a plan skips the equipment question, so their setup is one step shorter.
+function welcomeSteps(){return ["lang","unit","plan",...(welcomeChoice.start==="new"?["equip"]:[]),"done"];}
 function welcomeSeen(){try{return !!localStorage.getItem(WELCOME_KEY)||tourSeen();}catch{return true;}}
 function maybeWelcome(){if(typeof document.getElementById==="function"&&welcomeStep<0&&S.ready&&!welcomeSeen()&&!welcomeHasData())showWelcome(0);}
 // Anything the person has already made or chosen means they are not new, and setup must not replace it.
 function welcomeHasData(){return !!(S.sessions.length||S.custom.length||S.body.length||S.activeScheduleId||Object.keys(S.drafts||{}).length);}
-function welcomeStarts(){
- return [["full",t("Full body"),t("One workout, 3 days a week. 5 basic exercises, about 40 minutes."),"FB","accent"],
-  ["upperlower",t("Upper and lower"),t("Two workouts you alternate, 4 days a week."),"UL","pull"],
-  ...(S.schedules.some(s=>s.id==="starter-ppl")?[["ppl",t("Push / Pull / Legs"),t("A repeating plan of 6 workouts, for 3 or more days a week"),"PPL","push"]]:[]),
-  ["self",t("I'll set it up myself"),t("Start with an empty plan and build your own workouts."),"+","none"]];
+function welcomePlans(){
+ return [["new",t("No, I'm new to this"),t("We'll ask what your gym has and build your first workout."),"NEW","accent"],
+  ["self",t("Yes, I have a plan"),t("Start with an empty plan and enter your own workouts."),"+","none"]];
 }
-// A bar that gains a plate with each question, and its collar on the last screen.
-function welcomeLoader(i){
- return `<div class="welcome-loader" aria-hidden="true"><span class="loader-bar"></span>${[0,1,2].map(k=>`<span class="loader-plate p${k}${k<=i?" is-on":""}${k===i?" is-new":""}"></span>`).join("")}<span class="loader-collar${i>=3?" is-on":""}${i===3?" is-new":""}"></span></div>`;
+// A bar that gains a plate with each question, and its collar on the last screen. Longer setups share the same four marks.
+function welcomeLoader(i,total){
+ const p=total>1?Math.round(i/(total-1)*3):0;
+ return `<div class="welcome-loader" aria-hidden="true"><span class="loader-bar"></span>${[0,1,2].map(k=>`<span class="loader-plate p${k}${k<=p?" is-on":""}${k===p?" is-new":""}"></span>`).join("")}<span class="loader-collar${p>=3?" is-on":""}${p===3?" is-new":""}"></span></div>`;
 }
 // The big plate behind the screens turns a notch with each step.
 function welcomeBackdrop(){
@@ -1819,23 +1839,30 @@ function barbell(cls){
  return `<svg class="${cls}" viewBox="0 0 640 180" aria-hidden="true"><rect class="bb-bar" x="0" y="84" width="640" height="12" rx="6"/><rect class="bb-sleeve" x="0" y="80" width="112" height="20" rx="6"/><rect class="bb-sleeve" x="528" y="80" width="112" height="20" rx="6"/><rect class="bb-stop" x="100" y="68" width="12" height="44" rx="4"/><rect class="bb-stop" x="528" y="68" width="12" height="44" rx="4"/>${left}${right}</svg>`;
 }
 function welcomeMarkup(){
- const i=welcomeStep,count=`<p class="welcome-count">${t("Setup {n} of {total}",{n:i+1,total:4})}</p>`;
- const top=`<div class="welcome-top">${welcomeLoader(i)}${count}${i<3?`<button type="button" class="welcome-skip" data-welcome="skip">${t("Skip setup")}</button>`:""}</div>`;
+ const i=welcomeStep,steps=welcomeSteps(),total=steps.length,step=steps[i],last=i===total-1,count=`<p class="welcome-count">${t("Setup {n} of {total}",{n:i+1,total})}</p>`;
+ const top=`<div class="welcome-top">${welcomeLoader(i,total)}${count}${!last?`<button type="button" class="welcome-skip" data-welcome="skip">${t("Skip setup")}</button>`:""}</div>`;
  const pick=(attr,value,on,inner)=>`<button type="button" class="pick welcome-pick${on?" is-on":""}" data-welcome-${attr}="${value}" aria-pressed="${on}">${inner}</button>`;
  let body="";
- if(i===0)body=`<p class="welcome-brand"><img src="./assets/icons/icon.svg" alt="" width="28" height="28">Gym Tracker</p><h1 id="welcome-title" tabindex="-1">${t("Choose your language")}</h1>
+ if(step==="lang")body=`<p class="welcome-brand"><img src="./assets/icons/icon.svg" alt="" width="28" height="28">Gym Tracker</p><h1 id="welcome-title" tabindex="-1">${t("Choose your language")}</h1>
   <div class="welcome-langs">${WELCOME_LANGS.map(([code,name])=>`<button type="button" class="welcome-lang${lang()===code?" is-on":""}" data-welcome-lang="${code}" lang="${code}" dir="${code==="ar"?"rtl":"ltr"}" aria-pressed="${lang()===code}"><span>${name}</span><svg viewBox="0 0 120 10" preserveAspectRatio="none" aria-hidden="true"><path d="M2 6.5C30 3.5 70 3 118 5.5" pathLength="1"/></svg></button>`).join("")}</div>
   <p class="welcome-note">${t("You can change this later in Settings.")}</p>`;
- else if(i===1)body=`<h1 id="welcome-title" tabindex="-1">${t("Metric or imperial?")}</h1>
+ else if(step==="unit")body=`<h1 id="welcome-title" tabindex="-1">${t("Metric or imperial?")}</h1>
   <p class="welcome-lead">${t("Weights, distances and body weight use these units. You can change this in Settings.")}</p>
   <div class="welcome-units">${[["kg",t("Metric"),"20",t("Kilograms and meters")],["lb",t("Imperial"),"45",t("Pounds and yards")]].map(([v,label,stamp,detail])=>`<button type="button" class="welcome-unit${welcomeChoice.unit===v?" is-on":""}" data-welcome-unit="${v}" aria-pressed="${welcomeChoice.unit===v}" aria-label="${label}" aria-describedby="unit-${v}-detail"><span class="unit-plate" aria-hidden="true"><b>${stamp}</b><i>${v}</i></span><span class="unit-name">${label}<small id="unit-${v}-detail">${detail}</small></span></button>`).join("")}</div>`;
- else if(i===2)body=`<h1 id="welcome-title" tabindex="-1">${t("How do you want to start?")}</h1>
-  <p class="welcome-lead">${t("Pick a plan to follow. Every workout and day can be changed later in Plan.")}</p>
-  <div class="welcome-picks">${welcomeStarts().map(([v,label,desc,badge,tone])=>pick("start",v,welcomeChoice.start===v,`<span class="badge ${tone==="none"?"badge-quiet":"badge-"+tone}">${badge}</span><span><strong>${label}</strong><small>${desc}</small></span>`)).join("")}</div>
+ else if(step==="plan")body=`<h1 id="welcome-title" tabindex="-1">${t("Do you already have a plan?")}</h1>
+  <p class="welcome-lead">${t("If you do, you can enter it yourself. If not, we'll build a first workout for you. Every workout and day can be changed later in Plan.")}</p>
+  <div class="welcome-picks">${welcomePlans().map(([v,label,desc,badge,tone])=>pick("start",v,welcomeChoice.start===v,`<span class="badge ${tone==="none"?"badge-quiet":"badge-"+tone}">${badge}</span><span><strong>${label}</strong><small>${desc}</small></span>`)).join("")}</div>
   <button type="button" class="link-btn welcome-restore" data-welcome="restore">${t("Moving from another phone? Restore a backup")}</button>`;
- else body=`${barbell("welcome-barbell")}<h1 id="welcome-title" tabindex="-1">${t("The bar is loaded")}</h1>
+ else if(step==="equip")body=`<h1 id="welcome-title" tabindex="-1">${t("What does your gym have?")}</h1>
+  <p class="welcome-lead">${t("Tick everything you can use. Body-weight moves are always included. Not sure? Skip ahead and we'll pick a standard gym workout.")}</p>
+  <div class="welcome-picks">${EQUIPMENT_CHOICES.map(([v,label,badge,desc])=>pick("equip",v,welcomeChoice.equip.has(v),`<span class="badge badge-quiet">${badge}</span><span><strong>${t(label)}</strong><small>${t(desc)}</small></span>`)).join("")}</div>`;
+ else{
+  const plan=welcomeChoice.start==="new"?tailoredFirstWorkout(welcomeChoice.equip)||STARTER_WORKOUTS.full:null;
+  body=`${barbell("welcome-barbell")}<h1 id="welcome-title" tabindex="-1">${t("The bar is loaded")}</h1>
+  ${plan?`<p class="welcome-lead">${t("Your first workout, 3 days a week:")}</p><ol class="welcome-lineup">${plan.names.map(n=>`<li>${esc(n)}</li>`).join("")}</ol>`:""}
   <p class="welcome-lead">${t("Take a one-minute walk through the app: where to start a workout, how to plan your week, and where your progress and backups live.")}</p>`;
- const actions=i<3?`${i?`<button type="button" class="btn ghost" data-welcome="back">${t("Back a step")}</button>`:"<span></span>"}<button type="button" class="btn primary" data-welcome="next">${t("Continue")}</button>`
+ }
+ const actions=!last?`${i?`<button type="button" class="btn ghost" data-welcome="back">${t("Back a step")}</button>`:"<span></span>"}<button type="button" class="btn primary" data-welcome="next">${t("Continue")}</button>`
   :`<button type="button" class="btn ghost welcome-back" data-welcome="back">${t("Back a step")}</button><button type="button" class="btn ghost" data-welcome="notour">${t("Skip the tour")}</button><button type="button" class="btn primary" data-welcome="tour">${tallyMark(5)} ${t("Show me around")}</button>`;
  return `${welcomeBackdrop()}<div class="welcome-inner step-${i}">${top}<div class="welcome-body">${body}</div><div class="welcome-actions">${actions}</div></div>`;
 }function showWelcome(i){
@@ -1854,12 +1881,10 @@ async function applyWelcome(){
  if(!await writeLocal()){toast(t("Could not save preference. Try again."));return false;}
  const start=welcomeChoice.start;
  try{
-  if(start==="ppl")await saveScheduleList(S.schedules,"starter-ppl");
-  else if(start==="full"||start==="upperlower"){
-   const a=await saveStarter(start==="full"?"full":"upper",start==="full"?t("Full body"):t("Upper body"));if(!a)return false;
-   const b=start==="full"?null:await saveStarter("lower",t("Lower body"));if(start!=="full"&&!b)return false;
-   const plan=start==="full"?{id:"welcome-full",name:t("Full body, 3 days a week"),days:[a.id,null,a.id,null,a.id,null,null]}
-    :{id:"welcome-upperlower",name:t("Upper and lower, 4 days a week"),days:[a.id,b.id,null,a.id,b.id,null,null]};
+  if(start==="new"){
+   // The workout is built from the equipment they ticked, or the standard full-body one when they ticked none.
+   const a=await saveStarter("full",t("Full body"),tailoredFirstWorkout(welcomeChoice.equip));if(!a)return false;
+   const plan={id:"welcome-full",name:t("Full body, 3 days a week"),days:[a.id,null,a.id,null,a.id,null,null]};
    // The pattern starts on the day they set up, so a newcomer's first screen is a workout, not a rest day.
    const shift=(new Date().getDay()+6)%7,days=plan.days.map((_,k)=>plan.days[(k-shift+7)%7]);
    await saveScheduleList([...S.schedules.filter(s=>s.id!==plan.id),{...plan,days,mode:"weekly",cursor:0}],plan.id);
@@ -1878,6 +1903,7 @@ document.addEventListener("click",async event=>{
  if(b.dataset.welcomeLang){setLanguage(b.dataset.welcomeLang);return;}
  if(b.dataset.welcomeUnit){welcomeChoice.unit=b.dataset.welcomeUnit;showWelcome(1);document.querySelector(`[data-welcome-unit="${welcomeChoice.unit}"]`)?.focus();return;}
  if(b.dataset.welcomeStart){welcomeChoice.start=b.dataset.welcomeStart;showWelcome(2);document.querySelector(`[data-welcome-start="${welcomeChoice.start}"]`)?.focus();return;}
+ if(b.dataset.welcomeEquip){const e=b.dataset.welcomeEquip;welcomeChoice.equip.has(e)?welcomeChoice.equip.delete(e):welcomeChoice.equip.add(e);const at=welcomeStep;showWelcome(at);document.querySelector(`[data-welcome-equip="${e}"]`)?.focus();return;}
  const act=b.dataset.welcome;
  if(act==="back")showWelcome(welcomeStep-1);
  else if(act==="next"){
@@ -1886,7 +1912,7 @@ document.addEventListener("click",async event=>{
  }
  else if(act==="skip"||act==="notour"||act==="tour"){
   // The plan is saved only now, so stepping back from the last screen never saves it twice.
-  if(welcomeStep===3){b.disabled=true;const saved=await applyWelcome();b.disabled=false;if(!saved)return;}
+  if(welcomeStep===welcomeSteps().length-1){b.disabled=true;const saved=await applyWelcome();b.disabled=false;if(!saved)return;}
   if(act==="skip"){markTour("dismissed");closeWelcome();}
   else if(act==="notour"){markTour("dismissed");closeWelcome();toast(t("You can take the tour any time from Settings."));}
   else{closeWelcome();startTour();}
