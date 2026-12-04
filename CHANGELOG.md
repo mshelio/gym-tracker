@@ -20,6 +20,11 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- Plan › Workouts is one list instead of a grid of identical cards. Each row has a coloured stripe for the workout type, the name, how many exercises and about how long it takes, and when you last did it (or Not done yet).
+- Workout complete says what happened in a sentence ("6 sets logged across 2 exercises in 41:20, 3,240 kg moved") instead of a row of big numbers.
+- Text uses nine sizes, from 12 to 72 pixels, instead of twenty-three. Some small text is a touch larger.
+- Corners use four sizes: round for pills, 22 for panels, 12 for controls and 6 for small marks.
+- Removed the labels that only repeated what followed them: This workout, Default program, and Quick log above Body weight.
 - The session review leads with a sentence ("3 sets logged across 1 exercise, 1,680 kg moved") instead of a row of big numbers.
 - A top set below last time's now reads "Top set 1 rep short of last time".
 - On desktop, Muscle balance spans the page below the summary and analytics, with the figures beside the bars.

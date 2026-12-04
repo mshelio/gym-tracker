@@ -17,14 +17,18 @@ test('schedule rows open the week editor and Manage schedules sits under the pla
  await expect(page.getByRole('button',{name:/Save/}).first()).toBeVisible();
 });
 
-test('workout cards lead with a plate dot, not a side stripe',async({page})=>{
+test('workouts are one list: type stripe, name, length and when it was last done',async({page})=>{
  await seed(page);
  await page.goto('/gym-tracker/');
  await page.locator('nav.tabs [data-tab=plan]').click();
  await page.locator('.subnav button').nth(1).click();
  const card=page.locator('.template-card').first();
- expect(await card.evaluate(el=>getComputedStyle(el,'::before').content)).toBe('none');
- expect(await card.locator('.eyebrow').evaluate(el=>getComputedStyle(el,'::before').borderRadius)).toBe('50%');
+ await expect(card.locator('.eyebrow')).toHaveCount(0);
+ expect(await card.locator('.stripe').evaluate(el=>getComputedStyle(el).width)).toBe('4px');
+ await expect(card.locator('.muted')).toHaveText(/^\d+ exercises, about \d+ min$/);
+ await expect(card.locator('.template-last')).toHaveText(/^(Last done .+|Not done yet)$/);
+ // One surface for the whole list; rows inside it carry no corners of their own.
+ expect(await card.evaluate(el=>getComputedStyle(el).borderTopLeftRadius)).toBe('0px');
 });
 
 test('Settings shows a plain version and no cards inside cards',async({page})=>{
