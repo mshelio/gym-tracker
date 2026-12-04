@@ -10,11 +10,11 @@ test('empty Today names its recommended action',async({page})=>{
  await expect(page.locator('.template-detail h2')).toHaveText('Full body');
 });
 
-test('empty Plan offers to set up a schedule or browse workouts',async({page})=>{
+test('empty Plan offers a ready-made plan, your own schedule, or browsing workouts',async({page})=>{
  await page.goto('/gym-tracker/');
  await page.locator('nav.tabs [data-tab=plan]').click();
  const empty=page.locator('.plan-overview.is-empty');
- await expect(empty.getByRole('button',{name:'Set up a schedule',exact:true})).toBeVisible();
+ await expect(empty.getByRole('button',{name:'Make your own schedule',exact:true})).toBeVisible();
  await empty.getByRole('button',{name:'Browse workouts',exact:true}).click();
  await expect(page.locator('.template-card').first()).toBeVisible();
 });

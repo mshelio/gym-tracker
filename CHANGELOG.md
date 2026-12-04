@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- Ten ready-made plans on the Plan tab, from full body for beginners to dumbbells at home, no equipment, one kettlebell, upper and lower, push pull legs, barbell strength, glutes and legs, and shoulders and arms. Picking one adds its workouts and its week, and plans that suit your setup answers come first.
+- Setup now asks your first name and body weight (both optional), how much you've lifted before, and up to two areas to focus on. Today greets you by name, and the weight starts your body log.
+- Setup and Settings let you go easy on knees, lower back, shoulders or wrists: exercises that load them are swapped for gentler ones in suggested workouts and ready-made plans, and each swap says what it replaced.
+- Settings has a You section to change your name, experience, focus and areas to go easy on. These stay on this device and are not in backups.
 - Plan › Exercises now lists 935 exercises: the 206 curated ones plus 729 from the free-exercise-db library (public domain), with stretching and conditioning moves. A type filter (strength, stretching, conditioning) sits above the muscle filter. Library exercises show their English name in French and Arabic for now.
 - Each exercise shows how to do it: a photo of the start and the end of the movement, and numbered steps. 202 of the 206 curated exercises have photos now (62 before). A photo of a related movement says so.
 - First-run setup asks what you're training for (build muscle, get stronger, or get fit), which sets reps, sets and rest time, with each goal explained in plain words.
@@ -22,6 +26,7 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- Suggested workouts from setup follow your experience: beginners start on machines and cables, and experienced lifters get free weights first with an extra set on the big lifts.
 - Exercise photos are no longer part of the app download. The photos of the workouts in your plan download once the app is installed, so the gym still works offline; any other photo downloads the first time you open it and is kept.
 - Plan › Workouts is one list instead of a grid of identical cards. Each row has a coloured stripe for the workout type, the name, how many exercises and about how long it takes, and when you last did it (or Not done yet).
 - Workout complete says what happened in a sentence ("6 sets logged across 2 exercises in 41:20, 3,240 kg moved") instead of a row of big numbers.

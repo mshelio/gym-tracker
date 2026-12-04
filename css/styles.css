@@ -285,7 +285,7 @@ caption{text-align:start;font-weight:600;padding-bottom:8px}
 .starter-list{display:flex;flex-direction:column;gap:8px}
 .pick{width:100%;display:flex;align-items:center;gap:14px;min-height:64px;padding:12px 14px;border-radius:var(--radius);border:1px solid var(--line);background:var(--sunk);color:var(--ink);text-align:start}
 .pick:hover{border-color:var(--accent-line)}
-.pick>span:not(.badge):not(.stripe):not(.eyebrow):not(.goal-reps):not(.equip-photo){flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pick>span:not(.badge):not(.stripe):not(.eyebrow):not(.goal-reps):not(.equip-photo):not(.level-bars){flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .pick strong{font-weight:700;font-size:var(--fs-m)}
 .pick small{font-size:var(--fs-s);color:var(--muted)}
 .pick.dashed{background:transparent;border:1.5px dashed var(--control)}
@@ -1514,3 +1514,33 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .exercise-shots img{filter:grayscale(1) contrast(1.04);mix-blend-mode:multiply}
 :root[data-theme="dark"] .exercise-shots img{mix-blend-mode:normal;filter:grayscale(1) brightness(.86)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .exercise-shots img{mix-blend-mode:normal;filter:grayscale(1) brightness(.86)}}
+/* Ready-made plans: one list surface, each plan a row with its facts, blurb, week and a look inside. */
+.plan-links{display:flex;flex-wrap:wrap;gap:4px 20px}
+.plan-group-title{margin:12px 0 0;font-size:var(--fs-m)}
+.plan-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.plan-row{display:flex;flex-direction:column;gap:8px;padding:18px}
+.plan-row+.plan-row{border-top:1px solid var(--line)}
+.plan-row h3{margin:0;font:800 condensed var(--fs-xl)/1.05 var(--display)}
+.plan-facts{margin:6px 0 0;font-size:var(--fs-s);font-weight:600}
+.plan-row>.muted{margin:0;max-width:60ch}
+.plan-week{margin:0;font-size:var(--fs-s);color:var(--muted)}
+.plan-inside>summary{min-height:44px;display:flex;align-items:center;font-size:var(--fs-s);font-weight:600;cursor:pointer}
+.plan-workout h4{margin:8px 0 4px;font-size:var(--fs-s)}
+.plan-workout ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:var(--fs-s)}
+.plan-workout li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;padding-block:4px;border-bottom:1px solid var(--line)}
+.plan-workout li small{color:var(--muted);font-variant-numeric:tabular-nums}
+.plan-workout .plan-swap{flex-basis:100%}
+.plan-row>.btn{align-self:flex-start}
+/* Setup: the "about you" fields, and three rising bars that mark each experience level. */
+.welcome-fields{display:flex;flex-direction:column;gap:14px;max-width:420px;margin-top:26px}
+.welcome-fields input{background:var(--surface);color:var(--ink);border-color:var(--line-strong)}
+.welcome-fields input::placeholder{color:var(--muted)}
+.welcome-fields .field-help{margin-top:-8px}
+.level-bars{display:flex;align-items:flex-end;gap:3px;width:40px;height:28px;flex:none}
+.level-bars i{flex:1;border-radius:var(--radius-xs) var(--radius-xs) 0 0;background:var(--line-strong)}
+.level-bars i:nth-child(1){height:40%}
+.level-bars i:nth-child(2){height:70%}
+.level-bars i:nth-child(3){height:100%}
+.level-bars i.is-on{background:var(--accent)}
+.settings-profile .chip-row{display:flex;flex-wrap:wrap;gap:8px}
+.settings-profile .setting-row input{max-width:220px}

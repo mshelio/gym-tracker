@@ -52,7 +52,7 @@ test('the welcome lines Arabic up with the other languages, and the tour clears 
  // Unchosen languages are readable, not greyed out.
  const colour=await page.locator('.welcome-lang[data-welcome-lang=fr]').evaluate(el=>getComputedStyle(el).color);
  expect(colour).not.toBe('rgb(108, 117, 126)');
- for(let k=0;k<6;k++)await page.locator('[data-welcome=next]').click();
+ for(let k=0;k<12&&!(await page.locator('[data-welcome=tour]').count());k++)await page.locator('[data-welcome=next]').click();
  await page.locator('[data-welcome=tour]').click();
  const card=await page.locator('#tour-layer .tour-card').boundingBox(),nav=await page.locator('nav.tabs').boundingBox();
  expect(card.y+card.height).toBeLessThanOrEqual(nav.y+1);

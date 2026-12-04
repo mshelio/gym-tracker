@@ -1,6 +1,6 @@
 // Versioned app shell only. Never cache IndexedDB, API mutations or user backups.
-const VERSION='gt-shell-da181d93';
-const SHELL=['./js/exercise-images.js','./js/exercise-db.js','./','./index.html','./manifest.webmanifest','./css/styles.css','./ppl-default-workouts.json',
+const VERSION='gt-shell-5dc6f529';
+const SHELL=['./js/exercise-images.js','./js/exercise-db.js','./js/plans.js','./','./index.html','./manifest.webmanifest','./css/styles.css','./ppl-default-workouts.json',
  './js/app.js','./js/i18n.js','./js/locales/fr.js','./js/locales/ar.js','./js/theme.js','./js/motion.js','./js/pickers.js','./js/pwa.js','./js/config.js','./js/state.js','./js/workouts.js','./js/render.js',
  './js/schedules.js','./js/storage.js','./js/timers.js','./js/exercise-settings.js',
  './js/muscle-map-data.js','./js/anatomy-paths.js','./js/muscle-map-view.js','./css/muscle-map.css',

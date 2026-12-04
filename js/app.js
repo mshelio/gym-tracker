@@ -7,6 +7,7 @@ import { createInitialState } from "./state.js";
 import { conv, tidy, today, uid, num, fmtDate, e1rm, round1, sortSessions, sortBody, esc } from "./workouts.js";
 import { icon } from "./render.js";
 import { scheduleIndexFor } from "./schedules.js";
+import { READY_PLANS, AVOID_AREAS, FOCUS_AREAS, gentlerExercise, planWorkouts, planFit, planDays } from "./plans.js";
 import { createLocalStorage } from "./storage.js";
 import { recommendProgression } from "./progression.js";
 import { calculateRecords, strengthHighlights } from "./records.js";
@@ -238,11 +239,59 @@ async function skipScheduleDay(){
   render();toast(t("Schedule advanced"));
 }
 
+// What setup learned about the person: name, level, where they train, goal, days, focus and areas to go
+// easy on. Kept in this browser only (not in backups): a restore elsewhere simply asks again.
+const PROFILE_KEY="gt-profile";
+function readProfile(){try{const v=JSON.parse(localStorage.getItem(PROFILE_KEY)||"{}");return v&&typeof v==="object"&&!Array.isArray(v)?v:{};}catch{return {};}}
+function writeProfile(patch){try{const next={...readProfile(),...patch};for(const k of Object.keys(next))if(next[k]==null||next[k]===""||(Array.isArray(next[k])&&!next[k].length))delete next[k];localStorage.setItem(PROFILE_KEY,JSON.stringify(next));return true;}catch{return false;}}
+const LEVEL_LABEL={1:"Beginner",2:"Some experience",3:"Experienced"};
+const PLACE_LABEL={gym:"Gym",home:"Dumbbells at home",body:"No equipment",kettlebell:"One kettlebell"};
+const AVOID_LABEL={knees:"Knees",back:"Lower back",shoulders:"Shoulders",wrists:"Wrists"};
+let planLibraryOpen=false;
+// A ready-made plan becomes workouts of the person's own (built-in ones are used as they are) and a
+// schedule. Exercises that load an area they go easy on are swapped first. Adding it twice just switches to it.
+async function useReadyPlan(id){
+ const plan=READY_PLANS.find(p=>p.id===id);if(!plan)return;
+ const scheduleId="plan-"+plan.id;
+ if(S.schedules.some(x=>x.id===scheduleId)){await saveScheduleList(S.schedules,scheduleId);planLibraryOpen=false;S.manageSchedules=false;render();toast(t("{name} is your plan again",{name:t(plan.name)}));return;}
+ const workouts=planWorkouts(plan,readProfile().avoid||[]),ids={},added=[];
+ const taken=new Set(allDays().map(w=>w.name.toLowerCase()));
+ const unique=name=>{let n=name,k=2;while(taken.has(n.toLowerCase()))n=`${name} ${k++}`;taken.add(n.toLowerCase());return n;};
+ for(const [key,w] of Object.entries(workouts)){
+  if(w.ref){if(!getDay(w.ref)){toast(t("Some starter exercises are unavailable in this program. Create your own workout instead."));return;}ids[key]=w.ref;continue;}
+  const saved={id:uid("c"),name:unique(t(w.name)),type:["push","pull","legs"].includes(w.type)?w.type:"other",unit:(S.defaultUnit||DEFAULT_UNIT)==="kg"?"kg":"lb",
+   ex:w.ex.map(e=>({n:e.n,s:e.s,lo:e.lo,hi:e.hi,alt:[],...(resolveExerciseIdentity(e.n)?{exerciseId:resolveExerciseIdentity(e.n)}:{})}))};
+  added.push(saved);ids[key]=saved.id;
+ }
+ const prior=S.custom;
+ try{
+  if(added.length)await putCustom([...S.custom,...added]);
+  const days=plan.cycle?plan.seq.map(k=>ids[k]):(()=>{const d=Array(7).fill(null);plan.at.forEach((at,k)=>{d[at]=ids[plan.seq[k]];});return d;})();
+  await saveScheduleList([...S.schedules,{id:scheduleId,name:t(plan.name),mode:plan.cycle?"cycle":"weekly",days,cursor:0}],scheduleId);
+ }catch(err){if(added.length&&S.custom!==prior){try{await putCustom(prior);}catch{}}toast(err?.message||t("Couldn't save. Try again."));return;}
+ planLibraryOpen=false;S.manageSchedules=false;S.tab="plan";render();toast(t("{name} is your plan now",{name:t(plan.name)}));
+}
+function viewPlanLibrary(){
+ const profile=readProfile(),avoid=profile.avoid||[];
+ const facts=plan=>[t("{n} days a week",{n:planDays(plan)}),t("about {n} min",{n:plan.minutes}),t(LEVEL_LABEL[plan.level]),t(PLACE_LABEL[plan.place])].join(listComma());
+ const line=e=>`<li><span>${exName(e.n)}</span><small dir="ltr">${t("{sets} × {lo}–{hi}",{sets:e.s,lo:e.lo,hi:e.hi}).replace(/(\d+)–\1(?!\d)/,"$1")}</small>${e.swapped?`<small class="plan-swap">${t("instead of {name}",{name:exName(e.swapped)})}</small>`:""}</li>`;
+ const inside=plan=>{const ws=planWorkouts(plan,avoid);return [...new Set(plan.seq)].map(k=>{const w=ws[k];if(w.ref){const d=getDay(w.ref);return d?`<div class="plan-workout"><h4>${esc(d.name)}</h4><ol>${d.ex.map(e=>line({n:e.n,s:e.s,lo:e.lo,hi:e.hi})).join("")}</ol></div>`:"";}return `<div class="plan-workout"><h4>${esc(t(w.name))}</h4><ol>${w.ex.map(line).join("")}</ol></div>`;}).join("");};
+ const week=plan=>plan.cycle?`<p class="muted">${t("A repeating sequence of {n} workouts, not tied to weekdays.",{n:plan.seq.length})}</p>`:`<p class="plan-week">${plan.at.map(d=>weekdayName(d,"short")).join(listComma())}</p>`;
+ const added=id=>S.schedules.some(x=>x.id==="plan-"+id);
+ const row=plan=>`<li class="plan-row"><div class="plan-row__head"><h3>${esc(t(plan.name))}</h3><p class="plan-facts">${esc(facts(plan))}</p></div><p class="muted">${esc(t(plan.blurb))}</p>${week(plan)}<details class="plan-inside"><summary>${t("See the workouts")}</summary>${inside(plan)}</details><button type="button" class="btn ${added(plan.id)?"ghost":"primary"}" data-act="usereadyplan" data-id="${esc(plan.id)}">${added(plan.id)?t("Switch to this plan"):t("Use this plan")}</button></li>`;
+ const answered=profile.place||profile.level||profile.days;
+ const ranked=READY_PLANS.map(plan=>({plan,fit:planFit(plan,profile)})).sort((a,b)=>b.fit-a.fit);
+ const best=answered?ranked.filter(x=>x.fit>=4).slice(0,3).map(x=>x.plan):[];
+ const rest=READY_PLANS.filter(plan=>!best.includes(plan));
+ const note=avoid.length?`<p class="notice">${t("Going easy on {areas}: exercises that load them are swapped for gentler ones. This is a general rule, not medical advice. If something hurts, stop and ask a professional.",{areas:esc(avoid.map(a=>t(AVOID_LABEL[a]).toLocaleLowerCase(intlLocale())).join(listComma()))})}</p>`:"";
+ return `<div class="section stack plan-library"><button class="btn small ghost back-btn" data-act="closeplans">${icon('back')} ${t("Back to plan")}</button><h2 class="display-title">${t("Ready-made plans")}</h2><p class="muted">${t("Pick one to add its workouts and its week. You can change any workout, exercise or day afterwards.")}</p>${note}
+ ${best.length?`<h3 class="plan-group-title">${t("Suits your answers")}</h3><ul class="plan-list">${best.map(row).join("")}</ul><h3 class="plan-group-title">${t("More plans")}</h3>`:""}<ul class="plan-list">${rest.map(row).join("")}</ul></div>`;
+}
 function newSchedule(mode){
   S.scheduleEditing={id:uid("schedule"),name:"",mode,days:mode==="weekly"?Array(7).fill(null):[null],cursor:0};S.manageSchedules=false;render();
 }
 function viewScheduleManager(){
-  return `<div class="section stack schedule-manager"><button class="btn small ghost back-btn schedule-back" data-act="closeschedules">${icon('back')} ${t("Back to plan")}</button><h2 class="display-title">${t("Your schedules")}</h2>${activeSchedule()?'<button class="btn ghost" data-act="noschedule">'+t("Train without a schedule")+'</button>':'<p class="muted">'+t("No active schedule. Choose a saved plan or create your own.")+'</p>'}<p class="muted">${t("Choose any split: PPL, upper/lower, full body, or your own mix. Create custom workouts under Plan → Workouts, then select them in a schedule.")}</p><div class="row-actions two"><button class="btn primary" data-act="newschedule" data-mode="cycle">${t("+ Repeating sequence")}</button><button class="btn" data-act="newschedule" data-mode="weekly">${t("+ Weekly plan")}</button></div>${S.schedules.map(s=>`<div class="schedule-list-row ${s.id===S.activeScheduleId?"is-active":""}"><div><h3>${esc(s.name)}</h3><p class="muted">${s.mode==="weekly"?t("Monday–Sunday"):t("Repeating sequence")} · ${t("{n} days",{n:s.days.length})} ${s.id===S.activeScheduleId?t("· Active"):""}</p></div><div class="row-actions"><button class="btn small" data-act="editschedule" data-id="${esc(s.id)}">${t("Edit / reorder")}</button>${s.id!==S.activeScheduleId?`<button class="btn small" data-act="activateschedule" data-id="${esc(s.id)}">${t("Use schedule")}</button>`:""}${S.schedules.length>1?`<button class="btn small danger" data-act="deleteschedule" data-id="${esc(s.id)}" aria-label="${S.armedDelete===s.id?t("Confirm delete schedule {name}",{name:esc(s.name)}):t("Delete schedule {name}",{name:esc(s.name)})}">${S.armedDelete===s.id?t("Confirm delete schedule"):t("Delete schedule")}</button>`:""}</div></div>`).join("")}</div>`;
+  return `<div class="section stack schedule-manager"><button class="btn small ghost back-btn schedule-back" data-act="closeschedules">${icon('back')} ${t("Back to plan")}</button><h2 class="display-title">${t("Your schedules")}</h2>${activeSchedule()?'<button class="btn ghost" data-act="noschedule">'+t("Train without a schedule")+'</button>':'<p class="muted">'+t("No active schedule. Choose a saved plan or create your own.")+'</p>'}<p class="muted">${t("Choose any split: PPL, upper/lower, full body, or your own mix. Create custom workouts under Plan → Workouts, then select them in a schedule.")}</p><button class="btn" data-act="openplans">${t("Choose a ready-made plan")}</button><div class="row-actions two"><button class="btn primary" data-act="newschedule" data-mode="cycle">${t("+ Repeating sequence")}</button><button class="btn" data-act="newschedule" data-mode="weekly">${t("+ Weekly plan")}</button></div>${S.schedules.map(s=>`<div class="schedule-list-row ${s.id===S.activeScheduleId?"is-active":""}"><div><h3>${esc(s.name)}</h3><p class="muted">${s.mode==="weekly"?t("Monday–Sunday"):t("Repeating sequence")} · ${t("{n} days",{n:s.days.length})} ${s.id===S.activeScheduleId?t("· Active"):""}</p></div><div class="row-actions"><button class="btn small" data-act="editschedule" data-id="${esc(s.id)}">${t("Edit / reorder")}</button>${s.id!==S.activeScheduleId?`<button class="btn small" data-act="activateschedule" data-id="${esc(s.id)}">${t("Use schedule")}</button>`:""}${S.schedules.length>1?`<button class="btn small danger" data-act="deleteschedule" data-id="${esc(s.id)}" aria-label="${S.armedDelete===s.id?t("Confirm delete schedule {name}",{name:esc(s.name)}):t("Delete schedule {name}",{name:esc(s.name)})}">${S.armedDelete===s.id?t("Confirm delete schedule"):t("Delete schedule")}</button>`:""}</div></div>`).join("")}</div>`;
 }
 function viewScheduleEditor(){
   const s=S.scheduleEditing;
@@ -701,21 +750,30 @@ const WORKOUT_NAMES={full:"Full body",upper:"Upper body",lower:"Lower body"};
 // The equipment to plan for: nothing ticked means a standard gym, unless they said they have no equipment.
 function welcomeEquipment(choice=welcomeChoice){return choice.place!=="body"&&!choice.equip.size?new Set(WELCOME_PLACES[0][2]):choice.equip;}
 // One workout of a kind, from the gym's equipment, the goal's rep ranges and the time they have.
-function tailoredWorkout(kind,equip,goal="muscle",minutes=45){
- const g=WELCOME_GOALS[goal]||WELCOME_GOALS.muscle,names=[],reps={};
+// Level: experienced lifters get free weights first and an extra set on big lifts. Focus areas add an
+// exercise each. An exercise that loads an area they go easy on is passed over for the next option.
+function tailoredWorkout(kind,equip,goal="muscle",minutes=45,{level=1,focus=[],avoid=[]}={}){
+ const g=WELCOME_GOALS[goal]||WELCOME_GOALS.muscle,names=[],reps={},setsBy={};
+ const usable=([need,name])=>(!need||equip.has(need))&&!names.includes(name)&&gentlerExercise(name,avoid)===name;
+ const FREE=["barbell","dumbbell"];
  for(const [size,from,options] of WORKOUT_SLOTS[kind]){
   if(from>minutes)continue;
-  const o=options.find(([need,name])=>(!need||equip.has(need))&&!names.includes(name));if(!o)continue;
-  names.push(o[1]);reps[o[1]]=o[2]!=null?[o[2],o[3]]:g[size];
+  const order=level>=3&&size==="c"?[...options].sort((a,b)=>(FREE.includes(b[0])?1:0)-(FREE.includes(a[0])?1:0)):options;
+  const o=order.find(usable);if(!o)continue;
+  names.push(o[1]);reps[o[1]]=o[2]!=null?[o[2],o[3]]:g[size];setsBy[o[1]]=g.sets+(level>=3&&size==="c"?1:0);
  }
- return {key:kind,name:WORKOUT_NAMES[kind],names,reps,sets:g.sets};
+ for(const area of focus){
+  const f=FOCUS_AREAS[area];if(!f||!f.kinds.includes(kind))continue;
+  for(const slot of f.slots){const o=slot.find(usable);if(!o)continue;names.push(o[1]);reps[o[1]]=g.i;setsBy[o[1]]=g.sets;}
+ }
+ return {key:kind,name:WORKOUT_NAMES[kind],names,reps,sets:g.sets,setsBy};
 }
 // Kept for callers that tailor only the full-body workout to a gym's equipment.
 function tailoredFirstWorkout(equip){return equip&&equip.size?tailoredWorkout("full",equip):null;}
 // The whole first plan: its workouts, the days they fall on counted from today, and the rest between sets.
 function tailoredPlan(choice=welcomeChoice){
  const days=WELCOME_SPLITS[choice.days]?choice.days:3,split=WELCOME_SPLITS[days],equip=welcomeEquipment(choice);
- const workouts=[...new Set(split.seq)].map(k=>tailoredWorkout(k,equip,choice.goal,choice.minutes));
+ const workouts=[...new Set(split.seq)].map(k=>tailoredWorkout(k,equip,choice.goal,choice.minutes,{level:choice.level||1,focus:[...(choice.focus||[])],avoid:[...(choice.avoid||[])]}));
  return {days,workouts,seq:split.seq,at:split.at,rest:(WELCOME_GOALS[choice.goal]||WELCOME_GOALS.muscle).rest,
   title:days<4?t("Full body, {n} days a week",{n:days}):t("Upper and lower, {n} days a week",{n:days})};
 }
@@ -725,7 +783,7 @@ async function saveStarter(key,name,tailored){
  const same=(a,b)=>String(a||"").toLowerCase()===String(b||"").toLowerCase(),existing=S.custom.find(c=>same(c.name,preset.name)||(name&&same(c.name,name)));if(existing)return existing;
  const definitions=allDays().flatMap(d=>d.ex),ex=preset.names.map(n=>tailored?{n,lo:tailored.reps[n][0],hi:tailored.reps[n][1],...(resolveExerciseIdentity(n)?{exerciseId:resolveExerciseIdentity(n)}:{})}:definitions.find(e=>e.n===n));
  if(ex.some(e=>!e)){toast(t("Some starter exercises are unavailable in this program. Create your own workout instead."));return null;}
- const saved={id:uid("c"),name:name||t(preset.name),type:"other",unit:(S.defaultUnit||DEFAULT_UNIT)==="kg"?"kg":"lb",ex:ex.map(e=>({n:e.n,s:tailored?.sets||3,lo:e.lo,hi:e.hi,alt:[],...(e.exerciseId?{exerciseId:e.exerciseId}:{})}))};
+ const saved={id:uid("c"),name:name||t(preset.name),type:"other",unit:(S.defaultUnit||DEFAULT_UNIT)==="kg"?"kg":"lb",ex:ex.map(e=>({n:e.n,s:tailored?.setsBy?.[e.n]||tailored?.sets||3,lo:e.lo,hi:e.hi,alt:[],...(e.exerciseId?{exerciseId:e.exerciseId}:{})}))};
  try{await putCustom([...S.custom,saved]);}catch{toast(t("Couldn't save. Try again."));return null;}
  return saved;
 }
@@ -792,10 +850,11 @@ function viewExercises(){
  const sections=filled.map(([m,list])=>`<section class="exercise-group" data-exercise-group="${esc(m)}" aria-labelledby="exercise-group-title-${esc(m)}"><h3 id="exercise-group-title-${esc(m)}">${esc(groupName(m))} <span class="muted">${list.length}</span></h3><ul>${list.map(row).join('')}</ul></section>`).join('');
  return `${exerciseSearchBox(true)}<p class="muted exercise-library-intro">${t("{n} exercises, grouped by the muscle they train most.",{n:entries.length})}</p><section class="section exercise-library" aria-label="${t("Exercise encyclopedia")}">${nav}${sections}</section>`;
 }function viewPlan(){
+ if(planLibraryOpen)return viewPlanLibrary();
  if(S.scheduleEditing)return viewScheduleEditor();
  if(S.manageSchedules)return viewScheduleManager();
  const s=activeSchedule();
- if(!s)return `<section class="section plan-overview is-empty" aria-label="${t("Schedule overview")}"><p class="eyebrow">${t("No active schedule")}</p><h2 class="display-title">${t("Train your way")}</h2><p class="muted">${t("A schedule puts your workouts in order, so Today always shows what comes next. You can also train without one and pick a workout each day.")}</p><button class="btn primary" data-act="manageschedules">${t("Set up a schedule")}</button><button type="button" class="btn ghost" data-destination="library">${t("Browse workouts")}</button></section>`;
+ if(!s)return `<section class="section plan-overview is-empty" aria-label="${t("Schedule overview")}"><p class="eyebrow">${t("No active schedule")}</p><h2 class="display-title">${t("Train your way")}</h2><p class="muted">${t("A schedule puts your workouts in order, so Today always shows what comes next. You can also train without one and pick a workout each day.")}</p><button class="btn primary" data-act="openplans">${t("Choose a ready-made plan")}</button><button class="btn" data-act="manageschedules">${t("Make your own schedule")}</button><button type="button" class="btn ghost" data-destination="library">${t("Browse workouts")}</button></section>`;
  const idx=scheduleIndex(s);
  const steps=s.days.map((id,i)=>{
   const w=id?getDay(id):null,state=i===idx?"current":s.mode==="cycle"&&i<idx?"done":"";
@@ -803,11 +862,25 @@ function viewExercises(){
  }).join("");
  return `<section class="section plan-overview" aria-label="${t("Active schedule")}"><div class="plan-overview-head"><div><h2 class="display-title">${esc(s.name)}</h2><p class="muted">${s.mode==="weekly"?t("Weekly plan that follows your calendar"):t("Repeating sequence of {n} steps, not tied to weekdays",{n:s.days.length})}</p></div></div><ol class="plan-steps">${steps}</ol>
  ${nextSlot()==null?`<p class="notice">${s.mode==="weekly"?t("Today is a rest day."):t("Rest is next in your sequence.")} ${t("You can still log any workout from Today.")}</p>`:""}
- <div class="row-actions two">${s.mode==="cycle"?`<button class="btn ghost" data-act="skipscheduled">${nextSlot()==null?t("Mark rest complete"):t("Skip {name}",{name:esc(getDay(nextSlot())?.name||t("step"))})}</button>`:""}<button class="btn" data-act="editschedule" data-id="${esc(s.id)}">${s.mode==="weekly"?t("Edit week"):t("Edit sequence")}</button></div><button type="button" class="link-btn plan-manage" data-act="manageschedules">${t("Manage schedules")}</button></section>`;
+ <div class="row-actions two">${s.mode==="cycle"?`<button class="btn ghost" data-act="skipscheduled">${nextSlot()==null?t("Mark rest complete"):t("Skip {name}",{name:esc(getDay(nextSlot())?.name||t("step"))})}</button>`:""}<button class="btn" data-act="editschedule" data-id="${esc(s.id)}">${s.mode==="weekly"?t("Edit week"):t("Edit sequence")}</button></div><div class="plan-links"><button type="button" class="link-btn plan-manage" data-act="manageschedules">${t("Manage schedules")}</button><button type="button" class="link-btn" data-act="openplans">${t("Ready-made plans")}</button></div></section>`;
+}
+const FOCUS_LABEL={chest:"Chest",back:"Back",shoulders:"Shoulders",arms:"Arms",legs:"Legs",glutes:"Glutes",core:"Core"};
+// Settings › You: setup's answers. Kept on this device; ready-made plans and new setups use them.
+function profileSettings(){
+ const p=readProfile(),focus=p.focus||[],avoid=p.avoid||[];
+ const chips=(field,keys,labels,on,max)=>keys.map(k=>`<button type="button" class="chip-btn" data-act="profiletoggle" data-field="${field}" data-value="${k}" aria-pressed="${on.includes(k)}" ${max&&!on.includes(k)&&on.length>=max?"disabled":""}>${t(labels[k])}</button>`).join("");
+ return `<section class="section settings-profile" aria-labelledby="profile-heading"><h2 class="eyebrow" id="profile-heading">${t("You")}</h2>
+ <label class="setting-row"><span>${t("First name")}</span><input type="text" maxlength="40" autocomplete="given-name" data-profile-field="name" data-key="profile-name" value="${esc(p.name||"")}"></label>
+ <label class="setting-row"><span>${t("Experience")}</span><select data-profile-field="level" aria-label="${t("Experience")}"><option value="" ${p.level?"":"selected"}>${t("Not set")}</option>${[1,2,3].map(v=>`<option value="${v}" ${p.level===v?"selected":""}>${t(LEVEL_LABEL[v])}</option>`).join("")}</select></label>
+ <p class="welcome-label" id="profile-focus">${t("Focus on, up to two")}</p><div class="chip-row" role="group" aria-labelledby="profile-focus">${chips("focus",Object.keys(FOCUS_LABEL),FOCUS_LABEL,focus,2)}</div>
+ <p class="welcome-label" id="profile-avoid">${t("Go easy on")}</p><div class="chip-row" role="group" aria-labelledby="profile-avoid">${chips("avoid",AVOID_AREAS,AVOID_LABEL,avoid)}</div>
+ <p class="muted">${t("These stay on this device and are not in backups. Ready-made plans use them to suggest a plan and swap exercises.")}</p>
+ <button type="button" class="btn" data-act="openplans">${t("Ready-made plans")}</button></section>`;
 }
 function viewSettings(){
  const theme=document.documentElement?.dataset?.themePreference||"system";
  return `<section class="section settings-form" aria-label="${t("Training settings")}"><h2 class="eyebrow">${t("Preferences")}</h2><label class="setting-row"><span>${t("Appearance")}</span><select id="theme-preference" aria-label="${t("Color theme")}">${['system','light','dark'].map(th=>`<option value="${th}" ${theme===th?'selected':''}>${th==='system'?t("Auto"):th==='light'?t("Light"):t("Dark")}</option>`).join('')}</select></label><label class="setting-row"><span>${t("Language")}</span><select id="language-preference" data-key="language-preference" aria-label="${t("Language")}">${[['auto',t("Auto")],['en','English'],['fr','Français'],['ar','العربية']].map(([v,label])=>`<option value="${v}" ${languagePreference()===v?'selected':''} ${v==='auto'?'':`lang="${v}"`}>${label}</option>`).join('')}</select></label><label class="setting-row"><span>${t("Units")}</span><select data-setting="unit">${[['kg',t("Metric")],['lb',t("Imperial")]].map(([u,label])=>`<option value="${u}" ${(S.defaultUnit||DEFAULT_UNIT)===u?'selected':''}>${label}</option>`).join('')}</select></label><p class="muted setting-help">${t("Metric uses kilograms and meters, imperial pounds and yards. It applies to new workouts and new distance exercises; sets you've already logged keep their units.")}</p><label class="setting-row"><span>${t("Rest between sets")}</span><select data-setting="rest">${[...new Set([30,60,90,120,180,240,300,S.globalRestSeconds])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${S.globalRestSeconds===n?'selected':''}>${restLabel(n)}</option>`).join('')}</select></label><label class="setting-row check-setting"><span>${t("Show progression suggestions")}</span><input type="checkbox" data-act="progressiontoggle" ${S.progressionEnabled===false?'':'checked'}></label></section>
+ ${profileSettings()}
  <section class="section settings-data"><h2 class="eyebrow">${t("Your data")}</h2><p class="muted data-summary">${listWords([t("{n} sessions",{n:S.sessions.length}),t("{n} saved workouts",{n:allDays().length}),t("{n} body entries",{n:S.body.length})])}. ${backupLine()}</p><button class="btn" data-destination="data">${icon('download')} ${esc(t("Data and backups"))}</button></section>
  <section class="section settings-updates" aria-labelledby="updates-heading"><h2 class="eyebrow" id="updates-heading">${t("App updates")}</h2><p class="muted">${t("The app updates itself when it can. Check now to get the newest version straight away. Your workouts and drafts stay on this device.")}</p><div class="row-actions"><button type="button" class="btn" data-check-updates>${icon('download')} ${t("Check for updates")}</button></div><p class="update-status muted" data-update-status role="status" aria-live="polite"></p><p class="muted small" data-app-version></p></section>
  <section class="section settings-help" aria-labelledby="help-heading"><h2 class="eyebrow" id="help-heading">${t("Help")}</h2><p class="muted">${t("See where everything is in five short steps, or read the full guide.")}</p><div class="row-actions"><button type="button" class="btn" data-act="tourstart">${tallyMark(5)} ${t("Take the tour")}</button><a class="btn ghost" href="https://github.com/mshelio/gym-tracker/wiki" target="_blank" rel="noopener">${t("User guide")}</a></div></section>`;
@@ -932,7 +1005,7 @@ function render(){
   const app = $("#app");
   if (!S.ready) { app.innerHTML = `<div class="empty">${t("Loading your log…")}</div>`; return; }
   const modal=!!(sheet||restOverlayOpen),root=document.documentElement;
-  const intro=["log","review","summary"].includes(S.tab)?"":`<div class="page-intro"><div>${S.tab==="home"?`<p class="eyebrow">${esc(new Date().toLocaleDateString(intlLocale(),{weekday:"long",month:"short",day:"numeric"}))}</p>`:""}<h1>${esc(TITLES(S.tab)||t("Today"))}</h1></div></div>`;
+  const intro=["log","review","summary"].includes(S.tab)?"":`<div class="page-intro"><div>${S.tab==="home"?`<p class="eyebrow">${(()=>{const date=esc(new Date().toLocaleDateString(intlLocale(),{weekday:"long",month:"short",day:"numeric"})),name=String(readProfile().name||"").trim();return name?t("Hi {name}, it's {date}",{name:esc(name),date}):date;})()}</p>`:""}<h1>${esc(TITLES(S.tab)||t("Today"))}</h1></div></div>`;
   const restDraft=restOverlayOpen?timerContext().draft:null;
   // Build the complete view before applying full-screen navigation styles. If
   // a render fails, the previous screen and its navigation remain available.
@@ -1892,9 +1965,9 @@ function endTour(how){
 }
 // First run: pick a language, answer two setup questions, then take the tour or go straight in.
 const WELCOME_KEY="gt-welcome-v1",WELCOME_LANGS=[["en","English"],["fr","Français"],["ar","العربية"]];
-var welcomeStep=-1,welcomeChoice={unit:null,start:"new",goal:"muscle",place:null,equip:new Set(),days:3,minutes:45};
+var welcomeStep=-1,welcomeChoice={unit:null,start:"new",goal:"muscle",place:null,equip:new Set(),days:3,minutes:45,name:"",weight:"",level:1,focus:new Set(),avoid:new Set()};
 // Someone who already has a plan skips the questions that build one, so their setup is three steps shorter.
-function welcomeSteps(){return ["lang","unit","plan",...(welcomeChoice.start==="new"?["goal","equip","days"]:[]),"done"];}
+function welcomeSteps(){return ["lang","unit","plan","you",...(welcomeChoice.start==="new"?["goal","level","equip","days","focus"]:[]),"done"];}
 const welcomeAt=name=>welcomeSteps().indexOf(name);
 function welcomeSeen(){try{return !!localStorage.getItem(WELCOME_KEY)||tourSeen();}catch{return true;}}
 function maybeWelcome(){if(typeof document.getElementById==="function"&&welcomeStep<0&&S.ready&&!welcomeSeen()&&!welcomeHasData())showWelcome(0);}
@@ -1935,6 +2008,23 @@ function welcomeMarkup(){
   <p class="welcome-lead">${t("If you do, you can enter it yourself. If not, we'll build a first workout for you. Every workout and day can be changed later in Plan.")}</p>
   <div class="welcome-picks">${welcomePlans().map(([v,label,desc,badge,tone])=>pick("start",v,welcomeChoice.start===v,`<span class="badge ${tone==="none"?"badge-quiet":"badge-"+tone}">${badge}</span><span><strong>${label}</strong><small>${desc}</small></span>`)).join("")}</div>
   <button type="button" class="link-btn welcome-restore" data-welcome="restore">${t("Moving from another phone? Restore a backup")}</button>`;
+ else if(step==="you")body=`<h1 id="welcome-title" tabindex="-1">${t("A little about you")}</h1>
+  <p class="welcome-lead">${t("Both are optional. Your name is for a hello on Today, and your weight starts your body log. They stay on this device.")}</p>
+  <div class="welcome-fields"><label class="field-label">${t("Your first name")}<input type="text" maxlength="40" autocomplete="given-name" data-welcome-field="name" value="${esc(welcomeChoice.name)}"></label>
+  <label class="field-label">${t("Body weight ({unit})",{unit:esc(unitWord(welcomeChoice.unit||"kg"))})}<input type="text" inputmode="decimal" maxlength="6" data-welcome-field="weight" value="${esc(welcomeChoice.weight)}" aria-describedby="welcome-weight-help"></label><small class="field-help" id="welcome-weight-help">${t("Leave it empty if you'd rather not say.")}</small></div>`;
+ else if(step==="level")body=`<h1 id="welcome-title" tabindex="-1">${t("How much have you lifted before?")}</h1>
+  <p class="welcome-lead">${t("This sets which exercises you start with and how many sets. Pick the one that sounds most like you.")}</p>
+  <div class="welcome-picks">${[[1,t("I'm new to this"),t("Less than six months of regular training. You start on machines and cables, which are the easiest to learn.")],
+   [2,t("Some experience"),t("Six months to two years. You know the main lifts and train fairly often.")],
+   [3,t("Experienced"),t("More than two years. Free weights come first, with an extra set on the big lifts.")]]
+   .map(([v,label,desc])=>pick("level",v,welcomeChoice.level===v,`<span class="level-bars" aria-hidden="true">${[1,2,3].map(k=>`<i class="${k<=v?"is-on":""}"></i>`).join("")}</span><span><strong>${label}</strong><small>${desc}</small></span>`)).join("")}</div>`;
+ else if(step==="focus")body=`<h1 id="welcome-title" tabindex="-1">${t("Anything to focus on, or go easy on?")}</h1>
+  <p class="welcome-lead">${t("Both are optional. A focus adds an exercise for it to your workouts.")}</p>
+  <p class="welcome-label" id="welcome-focus-label">${t("Focus on, up to two")}</p>
+  <div class="welcome-places" role="group" aria-labelledby="welcome-focus-label">${Object.keys(FOCUS_AREAS).map(a=>`<button type="button" class="chip-btn" data-welcome-focus="${a}" aria-pressed="${welcomeChoice.focus.has(a)}" ${!welcomeChoice.focus.has(a)&&welcomeChoice.focus.size>=2?"disabled":""}>${t(FOCUS_LABEL[a])}</button>`).join("")}</div>
+  <p class="welcome-label" id="welcome-avoid-label">${t("Go easy on")}</p>
+  <div class="welcome-places" role="group" aria-labelledby="welcome-avoid-label">${AVOID_AREAS.map(a=>`<button type="button" class="chip-btn" data-welcome-avoid="${a}" aria-pressed="${welcomeChoice.avoid.has(a)}">${t(AVOID_LABEL[a])}</button>`).join("")}</div>
+  <p class="welcome-note">${welcomeChoice.avoid.size?t("Exercises that load these areas are swapped for gentler ones. This is a general rule, not medical advice. If something hurts, stop and ask a professional."):t("Ticking an area swaps exercises that load it for gentler ones.")}</p>`;
  else if(step==="goal")body=`<h1 id="welcome-title" tabindex="-1">${t("What are you training for?")}</h1>
   <p class="welcome-lead">${t("This sets how many reps and sets you do, and how long you rest between sets. Not sure? Building muscle suits most beginners.")}</p>
   <div class="welcome-picks">${[["muscle",t("Build muscle"),t("3 sets of 8 to 12 reps, with 90 seconds' rest. A weight you could lift a couple more times."),"8–12"],
@@ -1964,7 +2054,7 @@ function welcomeMarkup(){
  else{
   const plan=welcomeChoice.start==="new"?tailoredPlan():null,today=(new Date().getDay()+6)%7;
   const week=plan?plan.at.map((o,k)=>`<li><span>${o===0?t("Today"):weekdayName((today+o)%7,"long")}</span><b>${t(WORKOUT_NAMES[plan.seq[k]])}</b></li>`).join(""):"";
-  body=`${barbell("welcome-barbell")}<h1 id="welcome-title" tabindex="-1">${t("The bar is loaded")}</h1>
+  body=`${barbell("welcome-barbell")}<h1 id="welcome-title" tabindex="-1">${welcomeChoice.name.trim()?t("The bar is loaded, {name}",{name:esc(welcomeChoice.name.trim())}):t("The bar is loaded")}</h1>
   ${plan?`<p class="welcome-lead">${esc(plan.title)}. ${t("Rest {time} between sets.",{time:restLabel(plan.rest)})}</p><ol class="welcome-week">${week}</ol>
   ${plan.workouts.map(w=>`<div class="welcome-workout"><h2>${t(w.name)}</h2><ol class="welcome-lineup">${w.names.map(n=>`<li><span>${exName(n)}</span><small dir="ltr">${t("{sets} × {lo}–{hi}",{sets:w.sets,lo:w.reps[n][0],hi:w.reps[n][1]})}</small></li>`).join("")}</ol></div>`).join("")}${plan.workouts.some(w=>w.names.some(n=>w.reps[n][1]>WELCOME_GOALS[welcomeChoice.goal].c[1]))?`<p class="welcome-note">${t("Smaller moves, like curls, raises and core work, use a few more reps.")}</p>`:""}
   <p class="welcome-note">${t("Change any workout, day or number later in Plan.")}</p>`:""}
@@ -1988,7 +2078,10 @@ async function applyWelcome(){
  const unit=welcomeChoice.unit==="lb"?"lb":"kg";S.defaultUnit=unit;S.bodyUnit=unit;
  if(welcomeChoice.start==="new")S.globalRestSeconds=tailoredPlan().rest;
  if(!await writeLocal()){toast(t("Could not save preference. Try again."));return false;}
- const start=welcomeChoice.start;
+ const start=welcomeChoice.start,c=welcomeChoice;
+ writeProfile(start==="new"?{name:c.name.trim(),level:c.level,goal:c.goal,place:c.place||(welcomeEquipment(c).size>=4?"gym":welcomeEquipment(c).has("dumbbell")?"home":"body"),days:c.days,minutes:c.minutes,focus:[...c.focus],avoid:[...c.avoid]}:{name:c.name.trim()});
+ const weight=c.weight.trim()&&validWeightText(c.weight)?num(c.weight):null;
+ if(weight&&weight>=20&&weight<=700){try{const d=today();await putBody({id:"b"+d,date:d,weight,waist:null,unit,createdAt:Date.now()});}catch{toast(t("Couldn't save. Try again."));}}
  try{
   if(start==="new"){
    // The workouts come from the goal, equipment, days and time they chose; only the result is saved, not the answers.
@@ -2009,6 +2102,8 @@ function closeWelcome(){
  if(leaving){if(matchMedia("(prefers-reduced-motion: reduce)").matches)leaving.remove();else{leaving.classList.add("welcome-leaving");leaving.inert=true;setTimeout(()=>leaving.remove(),320);}}
  if(S.tab!=="home")navigateView("home");else render();window.scrollTo({top:0});
 }
+document.addEventListener("change",event=>{const f=event.target?.dataset?.profileField;if(!f)return;writeProfile({[f]:f==="level"?(+event.target.value||null):event.target.value.trim()});if(f==="level")render();});
+document.addEventListener("input",event=>{const f=event.target?.dataset?.welcomeField;if(f&&welcomeStep>=0)welcomeChoice[f]=event.target.value;});
 document.addEventListener("click",async event=>{
  const b=event.target.closest?.("#welcome button");if(!b||welcomeStep<0)return;
  if(b.dataset.welcomeLang){setLanguage(b.dataset.welcomeLang);return;}
@@ -2016,12 +2111,16 @@ document.addEventListener("click",async event=>{
  if(b.dataset.welcomeStart){welcomeChoice.start=b.dataset.welcomeStart;showWelcome(welcomeAt("plan"));document.querySelector(`[data-welcome-start="${welcomeChoice.start}"]`)?.focus();return;}
  if(b.dataset.welcomeGoal){welcomeChoice.goal=b.dataset.welcomeGoal;showWelcome(welcomeStep);document.querySelector(`[data-welcome-goal="${welcomeChoice.goal}"]`)?.focus();return;}
  if(b.dataset.welcomePlace){const p=WELCOME_PLACES.find(([v])=>v===b.dataset.welcomePlace);welcomeChoice.place=p[0];welcomeChoice.equip=new Set(p[2]);showWelcome(welcomeStep);document.querySelector(`[data-welcome-place="${p[0]}"]`)?.focus();return;}
+ if(b.dataset.welcomeLevel){welcomeChoice.level=+b.dataset.welcomeLevel;showWelcome(welcomeStep);document.querySelector(`[data-welcome-level="${welcomeChoice.level}"]`)?.focus();return;}
+ if(b.dataset.welcomeFocus){const a=b.dataset.welcomeFocus;welcomeChoice.focus.has(a)?welcomeChoice.focus.delete(a):welcomeChoice.focus.size<2&&welcomeChoice.focus.add(a);showWelcome(welcomeStep);document.querySelector(`[data-welcome-focus="${a}"]`)?.focus();return;}
+ if(b.dataset.welcomeAvoid){const a=b.dataset.welcomeAvoid;welcomeChoice.avoid.has(a)?welcomeChoice.avoid.delete(a):welcomeChoice.avoid.add(a);showWelcome(welcomeStep);document.querySelector(`[data-welcome-avoid="${a}"]`)?.focus();return;}
  if(b.dataset.welcomeDays){welcomeChoice.days=+b.dataset.welcomeDays;showWelcome(welcomeStep);document.querySelector(`[data-welcome-days="${welcomeChoice.days}"]`)?.focus();return;}
  if(b.dataset.welcomeMinutes){welcomeChoice.minutes=+b.dataset.welcomeMinutes;showWelcome(welcomeStep);document.querySelector(`[data-welcome-minutes="${welcomeChoice.minutes}"]`)?.focus();return;}
  if(b.dataset.welcomeEquip){const e=b.dataset.welcomeEquip;welcomeChoice.place=null;welcomeChoice.equip.has(e)?welcomeChoice.equip.delete(e):welcomeChoice.equip.add(e);const at=welcomeStep;showWelcome(at);document.querySelector(`[data-welcome-equip="${e}"]`)?.focus();return;}
  const act=b.dataset.welcome;
  if(act==="back")showWelcome(welcomeStep-1);
  else if(act==="next"){
+  if(welcomeSteps()[welcomeStep]==="you"&&welcomeChoice.weight.trim()){const w=num(welcomeChoice.weight);if(!validWeightText(welcomeChoice.weight)||!w||w<20||w>700){fieldError(document.querySelector('[data-welcome-field="weight"]'),t("Enter numbers only, like 72.5 or 72,5."));return;}}
   // A failed save keeps them on this step with the reason on screen.
   showWelcome(welcomeStep+1);
  }
@@ -2241,6 +2340,10 @@ $("#app").addEventListener("click", async e => {
   if(act==="editplan"){const s=activeSchedule();if(!s)return;S.scheduleEditing=JSON.parse(JSON.stringify(s));S.manageSchedules=false;S.editing=null;sheet=null;navigateView("plan");render();return;}
   if(act==="minimize"){if(saveStatus==="pending")void flushDrafts();navigateView("home");return;}
   if(act==="resetmuscles"){const prior=S.exerciseDefaults||{},all={...prior};delete all[muscleLinkKey(muscleLinkName(b.dataset.name))];delete all[muscleLinkKey(b.dataset.name)];S.exerciseDefaults=all;if(!await writeLocal()){S.exerciseDefaults=prior;toast(t("Could not save. Try again."));}else toast(t("Back to the built-in setting"));render();return;}
+  if(act==="profiletoggle"){const p=readProfile(),f=b.dataset.field,v=b.dataset.value,list=new Set(p[f]||[]);list.has(v)?list.delete(v):(f!=="focus"||list.size<2)&&list.add(v);writeProfile({[f]:[...list]});render();document.querySelector(`[data-act="profiletoggle"][data-field="${f}"][data-value="${v}"]`)?.focus();return;}
+  if(act==="openplans"){planLibraryOpen=true;S.tab="plan";S.manageSchedules=false;S.scheduleEditing=null;S.editing=null;render();window.scrollTo?.({top:0});return;}
+  if(act==="closeplans"){planLibraryOpen=false;render();return;}
+  if(act==="usereadyplan"){b.disabled=true;await useReadyPlan(b.dataset.id);b.disabled=false;return;}
   if(act==="filterkind"){exerciseKind=b.dataset.kind||"";document.querySelectorAll('[data-act="filterkind"]').forEach(x=>x.setAttribute("aria-pressed",String(x===b)));applyExerciseFilter();return;}
   if(act==="filtergroup"){const g=b.dataset.group||"";exerciseGroup=exerciseGroup===g?"":g;applyExerciseFilter();b.scrollIntoView?.({block:"nearest",inline:"nearest"});return;}
   if(act==="historymode"){historyMode=b.dataset.mode==="calendar"?"calendar":"list";if(historyMode==="calendar"&&!calendarSelected){calendarSelected=today();calendarMonth=today().slice(0,7);}render();return;}
