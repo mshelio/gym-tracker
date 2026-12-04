@@ -41,7 +41,7 @@ test('replacing all data asks in the page and switching back to merge cancels it
  await page.locator('#importText').fill(await page.locator('#exportOut').inputValue());
  await page.locator('#importMode').selectOption('replace');
  await page.locator('[data-act="import"]').click();
- await expect(page.locator('#importResult')).toContainText(/0 sessions, 0 body entries,? and 0 custom workouts/);
+ await expect(page.locator('#importResult')).toContainText(/0 sessions, 0 body entries,? and 0 saved workouts/);
  await expect(page.getByRole('button',{name:'Replace all data',exact:true})).toBeVisible();
  await page.locator('#importMode').selectOption('merge');
  await expect(page.getByRole('button',{name:'Review and import backup',exact:true})).toBeVisible();

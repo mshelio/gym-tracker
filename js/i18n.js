@@ -15,6 +15,7 @@ const TABLES={en:{
  "about {n} hours":{"one":"about {n} hour","other":"about {n} hours"},
  "{n} sessions":{"one":"{n} session","other":"{n} sessions"},
  "{n} custom workouts":{"one":"{n} custom workout","other":"{n} custom workouts"},
+ "{n} saved workouts":{"one":"{n} saved workout","other":"{n} saved workouts"},
  "{n} body entries":{"one":"{n} body entry","other":"{n} body entries"},
  "{n} sets":{"one":"{n} set","other":"{n} sets"},
  "sets":{"one":"set","other":"sets"},
@@ -62,6 +63,8 @@ export function resolveLanguage(pref=languagePreference()){
 export const lang=()=>current;
 export const isRTL=()=>current==='ar';
 // The separator between list items: Arabic writes "،".
+const AR_UNITS={kg:"كغ",lb:"رطل"};
+export const unitWord=u=>current==='ar'&&AR_UNITS[u]?AR_UNITS[u]:u;
 export const listComma=()=>current==='ar'?'، ':', ';
 // The locale passed to Intl. English keeps the browser's own default so dates read as before;
 // Arabic pins Latin digits and the Gregorian calendar, which inputs and charts rely on.
@@ -87,6 +90,7 @@ export function t(key,vars){
  let entry=(current!=='en'?TABLES[current]?.[key]:undefined)??TABLES.en[key]??key;
  if(entry&&typeof entry==='object'){const n=vars?.n;entry=entry[pluralCategory(n)]??entry.other??key;}
  if(!vars)return entry;
+ if(current==='ar'&&AR_UNITS[vars.unit])vars={...vars,unit:AR_UNITS[vars.unit]};
  return String(entry).replace(/\{(\w+)\}/g,(match,name)=>Object.hasOwn(vars,name)?fmtVar(vars[name]):match);
 }
 // Weekday names with Monday first (index 0), in the interface language.

@@ -186,7 +186,7 @@ test('an ordinary finish is calm; a new best gets the loaded bar and says what i
 
 test('Arabic lists use the Arabic comma and built-in exercise names stay marked as English',async({page})=>{
  await page.goto('/gym-tracker/');
- await page.locator('.settings-launch').click();
+ await page.goto('/gym-tracker/');await page.locator('.settings-launch').click();
  await page.locator('#language-preference').selectOption('ar');
  await expect(page.locator('html')).toHaveAttribute('dir','rtl');
  await expect(page.locator('.settings-data p')).toContainText('،');
@@ -293,4 +293,19 @@ test('records say when and at what weight, and History marks the weeks before yo
  await expect(page.locator('.pr-card').filter({hasText:'Most reps'})).toContainText(/at 80 kg, /);
  await page.locator('.subnav [data-destination=history]').click();
  expect(await page.locator('.activity-cell.before').count()).toBeGreaterThan(30);
+});
+
+test('Data & Backups says it in one line, the starter file folds away, and Arabic names the unit in Arabic',async({page})=>{
+ await page.goto('/gym-tracker/');
+ await page.getByRole('button',{name:'Settings',exact:true}).click();
+ await page.locator('[data-destination="data"]').click();
+ const status=page.locator('.backup-export-status');
+ await expect(status).toHaveCount(1);
+ await expect(status).toContainText(/sessions?, .*saved workouts? and .*body entr/);
+ await expect(status).not.toContainText(' · ');
+ await expect(page.locator('details.program-details')).not.toHaveAttribute('open','');
+ await page.goto('/gym-tracker/');await page.locator('.settings-launch').click();
+ await page.locator('#language-preference').selectOption('ar');
+ await page.locator('nav.tabs [data-tab=home]').click();await page.locator('.today-workout .btn.primary').click();await page.locator('[data-act=starttemplate]').click();
+ await expect(page.locator('.workout-set-heading').first()).toContainText(/كغ|رطل/);
 });

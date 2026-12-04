@@ -6,7 +6,7 @@ test('Settings offers metric or imperial units',async({page})=>{
  await page.goto('/gym-tracker/');
  await page.getByRole('button',{name:'Settings',exact:true}).click();
  const units=page.getByLabel('Units');
- await expect(units.locator('option')).toHaveText(['Metric (kg, m)','Imperial (lb, yd)']);
+ await expect(units.locator('option')).toHaveText(['Metric','Imperial']);
  await units.selectOption('kg');await expect(page.locator('#toast')).toHaveText('Preference saved');
  expect((await readSnapshot(page)).preferences.defaultUnit).toBe('kg');
 });

@@ -12,6 +12,12 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- Data & Backups says it in one line, as Settings does: what's on this device, then when you last exported ("Last exported Dec 4. Check that the file is saved somewhere safe."). Starter workouts and your own are counted together as "saved workouts".
+- The starter program file folds away under "Starter program file" on the Data page, since it's rarely needed.
+- Units read "Metric" and "Imperial", with a line underneath saying what each uses. Body weight's hint is your last entry instead of a fixed number.
+- In Arabic, weights are written كغ and رطل, in sentences and in the set table's heading.
+- The tour's first step rings the week together with the workout, and on a phone it scrolls the ring clear of the tour card.
+- Everyday controls settle without a bounce; only a new record still pops.
 - On a wide screen Today's week runs across the top, with the workout on the left and the muscles, body weight and last session beside it, so neither column ends in a gap. On Progress, the muscle list sits under the figure in the narrower column, so its bars have room.
 - Personal records and Settings read as ruled lists instead of grids of boxes. Each record says when it was set, and Most reps says at what weight ("8, at 62.5 kg, Sun, Nov 1").
 - Progress's date range is labelled "Date range for the charts below", since the summary at the top always covers the last four weeks.

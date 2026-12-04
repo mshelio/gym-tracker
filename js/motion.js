@@ -11,7 +11,7 @@ const EASE={
  out:'cubic-bezier(.22,1,.36,1)',   // slow out: things arriving
  in:'cubic-bezier(.5,0,.75,0)',     // slow in: things leaving
  inOut:'cubic-bezier(.65,0,.35,1)',
- spring:cssSpring||'cubic-bezier(.34,1.56,.64,1)'
+ spring:cssSpring||'cubic-bezier(.3,1.12,.6,1)'
 };
 // Timing follows frequency of use: what happens every set is shortest, what happens once a workout is longest.
 const T={quick:200,tab:240,move:320,enter:420,land:560,peak:900};
