@@ -124,6 +124,7 @@
 .muscle-map__activation--heat,:root[data-theme="dark"] .muscle-map__activation--heat{fill:color-mix(in srgb,var(--heat) calc(var(--level,0)*100%),var(--surface-2))}
 .muscle-map__activation.is-target,:root[data-theme="dark"] .muscle-map__activation.is-target{stroke:var(--heat);stroke-width:9}
 @media(forced-colors:active){.muscle-map__activation--recovering{fill:Mark}.muscle-map__activation.is-target{stroke:Highlight}}
+@media(max-width:480px){.today-muscles{grid-template-columns:minmax(0,128px) minmax(0,1fr);gap:14px}}
 @media(max-width:340px){.today-muscles{grid-template-columns:minmax(0,112px) minmax(0,1fr);gap:12px}}
 
 /* Light theme: the resting greys were close to the page background and the figure faded into it.

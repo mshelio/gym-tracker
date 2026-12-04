@@ -12,6 +12,11 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- On a wide screen Today's week runs across the top, with the workout on the left and the muscles, body weight and last session beside it, so neither column ends in a gap. On Progress, the muscle list sits under the figure in the narrower column, so its bars have room.
+- Personal records and Settings read as ruled lists instead of grids of boxes. Each record says when it was set, and Most reps says at what weight ("8, at 62.5 kg, Sun, Nov 1").
+- Progress's date range is labelled "Date range for the charts below", since the summary at the top always covers the last four weeks.
+- On Today's week, a rest day is a short rule instead of the word "Rest", so the training days carry the marks. On a phone, the muscle figure takes less width so its explanation reads in longer lines, and a first run no longer says "Everything is recovered" before anything has been trained.
+- History's consistency grid draws the weeks before your first session in dashes, so they don't read as missed weeks.
 - A personal record is drawn in ink, not red: the PR badge, the "New best" panel and the ticked record set no longer share the colour used for errors, warnings and deleting.
 - A new record is announced once, in the exercise's "New best" panel, instead of also in a message over the session toolbar.
 - The suggestion above the sets says where it came from once today's sets pass it ("From your last session. Today you've already lifted 220 lb.") instead of contradicting them.

@@ -199,10 +199,13 @@ test('Arabic lists use the Arabic comma and built-in exercise names stay marked 
 test('wide screens put the workout and the week side by side; phones keep one column',async({page})=>{
  await page.setViewportSize({width:1440,height:900});
  await page.goto('/gym-tracker/');
- const workout=page.locator('.today-workout'),week=page.locator('.week-overview');
+ const workout=page.locator('.today-workout'),week=page.locator('.week-overview'),tiles=page.locator('.home-metrics');
  await expect(workout).toBeVisible();
- const [a,b]=[await workout.boundingBox(),await week.boundingBox()];
- expect(b.x).toBeGreaterThan(a.x+a.width-1);
+ const [a,b,m]=[await workout.boundingBox(),await week.boundingBox(),await tiles.boundingBox()];
+ // The week runs across the top; the tiles sit beside the workout.
+ expect(b.y+b.height).toBeLessThanOrEqual(a.y+1);
+ expect(b.width).toBeGreaterThan(a.width+100);
+ expect(m.x).toBeGreaterThan(a.x+a.width-1);
  await page.getByRole('button',{name:'Settings',exact:true}).click();
  const [p,d]=[await page.locator('.settings-form').boundingBox(),await page.locator('.settings-data').boundingBox()];
  expect(d.x).toBeGreaterThan(p.x+p.width-1);
@@ -277,4 +280,17 @@ test('the review names a 0 kg set in a loaded exercise',async({page})=>{
  await logSet(page,'Barbell row',2,{r:8});
  await page.getByRole('button',{name:'Finish workout',exact:true}).click();
  await expect(page.locator('.session-review')).toContainText('Barbell row has a set at 0');
+});
+
+test('records say when and at what weight, and History marks the weeks before you started',async({page})=>{
+ const day=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.toLocaleDateString('en-CA');};
+ const sessions=[0,3].map((n,i)=>({id:'r'+i,date:day(n),dayId:'pullA',dayName:'Pull A',type:'pull',createdAt:i+1,notes:'',exercises:[{name:'Barbell row',unit:'kg',sets:[{w:80+i*5,r:8-i,type:'working',completed:true}]}]}));
+ await page.addInitScript(data=>{if(localStorage.getItem('ppl-tracker-v1'))return;localStorage.setItem('gt-welcome-v1','done');
+  localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:data,body:[],custom:[],schedules:[],drafts:{},preferences:{}}));},sessions);
+ await page.goto('/gym-tracker/');
+ await page.locator('nav.tabs [data-tab=progress]').click();
+ await page.locator('.subnav [data-destination=lifts]').click();
+ await expect(page.locator('.pr-card').filter({hasText:'Most reps'})).toContainText(/at 80 kg, /);
+ await page.locator('.subnav [data-destination=history]').click();
+ expect(await page.locator('.activity-cell.before').count()).toBeGreaterThan(30);
 });

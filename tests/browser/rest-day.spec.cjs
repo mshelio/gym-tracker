@@ -12,7 +12,8 @@ const seed=(page,withSession)=>page.addInitScript(withSession=>{
 test('a rest day keeps the recovery map and shows what is still recovering',async({page})=>{
  await seed(page,true);
  await page.goto('/gym-tracker/');
- await expect(page.locator('.today-workout.is-rest')).toBeVisible();
+ // Trained today on a rest day: Today says the day is done, and the map still shows what is recovering.
+ await expect(page.locator('.today-workout.is-done')).toBeVisible();
  const map=page.getByRole('region',{name:'Muscle recovery'});
  await expect(map).toBeVisible();
  await expect(map.locator('svg').first()).toBeVisible();
