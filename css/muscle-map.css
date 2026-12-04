@@ -133,3 +133,5 @@
 :root:not([data-theme="dark"]) :is(.muscle-map__view,.muscle-map__exercise-figures) svg{--surface-2:#b6bcb3}
 :root:not([data-theme="dark"]) .muscle-map__anatomy-base{fill:#d2d6cf}
 :root:not([data-theme="dark"]) .muscle-map__outline{stroke:var(--control);stroke-width:7}
+/* Progress shades by hard sets in ink, like its bars; blue stays for what today trains. */
+.view-progress{--heat:color-mix(in srgb,var(--ink) 88%,var(--surface-2))}

@@ -30,7 +30,7 @@ async function startTemplate(page,name){
  await library(page);
  if(await page.locator('[data-act="closetemplate"]').count())await page.locator('[data-act="closetemplate"]').click();
  await page.locator('.template-card').filter({hasText:name}).click();
- await page.getByRole('button',{name:'Start this workout'}).click();
+ await page.getByRole('button',{name:'Start workout'}).click();
 }
 async function saveSession(page){
  await page.getByRole('button',{name:'Finish workout',exact:true}).click();

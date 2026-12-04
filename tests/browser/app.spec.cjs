@@ -192,7 +192,7 @@ test('exercise defaults stay isolated for same-name rows in a custom workout', a
  await page.locator('[data-act="edaddex"]').click();
  await page.getByLabel('Exercise 2 name').fill('Row');
  await page.locator('[data-act="edsave"]').click();
- await expect(page.locator('.template-detail h2')).toHaveText('Two same names');await page.getByRole('button',{name:'Start this workout'}).click();
+ await expect(page.locator('.template-detail h2')).toHaveText('Two same names');await page.getByRole('button',{name:'Start workout'}).click();
  await openExerciseOptions(page,0);
  await page.locator('[data-f="exrest"]').fill('180');
  await page.locator('[data-act="savedefault"]').click();
@@ -748,7 +748,7 @@ test('concurrent saved-session edits reject stale commits without data loss',asy
 
 
 test('exercise search filters default workouts without modifying saved drafts',async({page})=>{
- await page.goto('/gym-tracker/');await enterSession(page);await page.getByRole('spinbutton',{name:/Barbell row set 1 reps/}).fill('9');await library(page);await page.locator('.subnav [data-destination="exercises"]').click();await openDetails(page,'.exercise-library');
+ await page.goto('/gym-tracker/');await enterSession(page);await page.getByRole('spinbutton',{name:/Barbell row set 1 reps/}).fill('9');await library(page);await page.locator('.subnav [data-destination="exercises"]').click();
  const search=page.getByRole('searchbox',{name:'Search exercises'});
  await search.fill('Lat pulldown');
  // Grip variations also contain "lat pulldown", so check the count matches the visible rows.

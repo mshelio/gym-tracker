@@ -13,6 +13,18 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- The welcome fades into the app instead of cutting from dark to light.
+- Today's week strip says what its marks mean: Logged, Planned, and Planned but not logged.
+- The workout's menu button reads "Options" beside its icon.
+- Plan › Exercises is a plain list under its count and muscle filters, without a collapsible wrapped around everything.
+- A workout's detail puts each Video link on its sets line, and "Start workout" fits on a phone; the two buttons stack on a narrow screen.
+- Chart labels land on round numbers.
+- Restoring a backup uses a "Choose backup file" button instead of the browser's file field.
+- The tour leaves room above what it points at, so a page's title isn't cut off.
+- Checkboxes in the set options and Settings are 24px.
+- Lifts' chart sits on the page like the sections below it, without its own card.
+- On a wide screen Plan uses the same width as Progress; the schedule keeps a reading width.
+- Progress shades the muscle map by hard sets in ink, like its bars, so blue only means what today trains.
 - Every finished workout ends on the loaded barbell; it only throws chips for a new best or a milestone.
 - Changing today's workout is called "Switch workout" everywhere.
 - Rest is called "Rest between sets" in Settings, Session options and an exercise's options, and every rest field counts in sec.

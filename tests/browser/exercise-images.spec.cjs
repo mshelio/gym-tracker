@@ -57,7 +57,7 @@ test('exercise encyclopedia searches by name, target muscle, and equipment',asyn
  await page.goto('/gym-tracker/');
  await library(page);
  await page.getByRole('button',{name:'Exercises',exact:true}).click();
- await expect(page.getByText(/^Exercise encyclopedia, \d+$/)).toBeVisible();
+ await expect(page.locator('.exercise-library-intro')).toHaveText(/^\d+ exercises, grouped/);
  const rows=page.locator('[data-exercise-search-item]');
  const bench=rows.filter({has:page.getByText('Barbell bench press',{exact:true})});
  await expect(bench).toContainText('Primary: Chest');

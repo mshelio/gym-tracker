@@ -503,7 +503,7 @@ function weekOverview(week,count){
  const since=startedOn(),unlogged=d=>d.type==='planned'&&d.date<today()&&(!since||d.date>=since);
  return `<section class="section week-overview" aria-label="${t("Weekly training overview")}"><div class="week-heading"><button class="icon-btn" data-act="homeweek" data-delta="-1" aria-label="${t("Previous week")}">${icon('back')}</button><div><h2>${homeWeekOffset===0?t("This week"):esc(fmtDate(week[0].date))+' – '+esc(fmtDate(week[6].date))}</h2>${homeWeekOffset===0?`<p class="muted">${t("<b>{n}</b> sessions, Monday to Sunday",{n:count})}</p>`:`<button class="week-reset" data-act="homeweekreset">${t("Back to this week")}</button>`}</div><button class="icon-btn" data-act="homeweek" data-delta="1" aria-label="${t("Next week")}">${icon('next')}</button></div>
  <div class="week-strip">${week.map((d,i)=>{const gone=unlogged(d),plate=d.type==='planned'?(getDay(d.workoutId)?.type||'other'):'';
-   return `<div class="week-day ${d.type}${gone?' is-unlogged':''}" ${d.date===today()?'aria-current="date"':''} aria-label="${t("{date}: {status}",{date:esc(fmtDate(d.date)),status:d.type==='none'?t("No scheduled workout"):d.type==='completed'?t("completed"):gone?t("planned, not logged"):d.type==='planned'?t("planned"):d.type==='rest'?t("rest"):d.type==='skipped'?t("skipped"):d.type})}"><span>${weekdayName(i,"narrow")}</span><strong>${Number(d.date.slice(-2))}</strong><small aria-hidden="true">${d.type==='completed'?icon('check'):d.type==='planned'?`<i class="week-dot plate-${esc(plate)}"></i>`:d.type==='rest'?'<i class="week-rest"></i>':d.type==='skipped'?'×':''}</small></div>`;}).join('')}</div>${week.some(unlogged)?`<p class="week-note"><i class="week-dot is-hollow" aria-hidden="true"></i>${t("Planned but not logged")}</p>`:''}</section>`;
+   return `<div class="week-day ${d.type}${gone?' is-unlogged':''}" ${d.date===today()?'aria-current="date"':''} aria-label="${t("{date}: {status}",{date:esc(fmtDate(d.date)),status:d.type==='none'?t("No scheduled workout"):d.type==='completed'?t("completed"):gone?t("planned, not logged"):d.type==='planned'?t("planned"):d.type==='rest'?t("rest"):d.type==='skipped'?t("skipped"):d.type})}"><span>${weekdayName(i,"narrow")}</span><strong>${Number(d.date.slice(-2))}</strong><small aria-hidden="true">${d.type==='completed'?icon('check'):d.type==='planned'?`<i class="week-dot plate-${esc(plate)}"></i>`:d.type==='rest'?'<i class="week-rest"></i>':d.type==='skipped'?'×':''}</small></div>`;}).join('')}</div>${week.some(d=>d.type==='completed'||d.type==='planned')?`<p class="week-note" aria-hidden="true">${week.some(d=>d.type==='completed')?`<span>${icon('check')}${t("Logged")}</span>`:''}${week.some(d=>d.type==='planned'&&!unlogged(d))?`<span><i class="week-dot plate-other"></i>${t("Planned")}</span>`:''}${week.some(unlogged)?`<span><i class="week-dot is-hollow"></i>${t("Planned but not logged")}</span>`:''}</p>`:''}</section>`;
 }
 // This week's days around today, for swapping a workout with a rest day. Weekly plans only.
 function weekSwapState(){
@@ -658,7 +658,7 @@ function viewLibrary(){
  if(S.editing)return viewEditor();
  if(templateId&&getDay(templateId)){
   const day=getDay(templateId);
-  return `<button class="btn small ghost back-btn" data-act="closetemplate">${icon('back')} ${t("Workouts")}</button><section class="section template-detail type-${esc(day.type)}"><div class="hero-row"><p class="eyebrow">${t("Workout template")}</p>${typeTag(day.type)}</div><h2 class="display-title">${esc(day.name)}</h2><p class="muted">${t("{exercises} exercises, {sets} sets. Starting a session keeps this template unchanged.",{exercises:day.ex.length,sets:day.ex.reduce((n,e)=>n+e.s,0)})}</p><ol class="template-exercises">${day.ex.map(e=>`<li class="exercise-photo-row">${exerciseThumbnail(e.n)}<div><strong>${exName(e.n)}</strong><span class="muted">${t("{n} sets of {lo}–{hi} reps",{n:e.s,lo:e.lo,hi:e.hi})}</span>${exerciseVideoLink(e.n,false,true)}</div></li>`).join("")}</ol><div class="row-actions two"><button class="btn primary" data-act="starttemplate" data-id="${esc(day.id)}">${t("Start this workout")}</button><button class="btn" data-act="${BASE_DAY[day.id]?'copytemplate':'editday'}" data-id="${esc(day.id)}">${BASE_DAY[day.id]?t("Customize a copy"):t("Edit template")}</button></div></section>`;
+  return `<button class="btn small ghost back-btn" data-act="closetemplate">${icon('back')} ${t("Workouts")}</button><section class="section template-detail type-${esc(day.type)}"><div class="hero-row"><p class="eyebrow">${t("Workout template")}</p>${typeTag(day.type)}</div><h2 class="display-title">${esc(day.name)}</h2><p class="muted">${t("{exercises} exercises, {sets} sets. Starting a session keeps this template unchanged.",{exercises:day.ex.length,sets:day.ex.reduce((n,e)=>n+e.s,0)})}</p><ol class="template-exercises">${day.ex.map(e=>`<li class="exercise-photo-row">${exerciseThumbnail(e.n)}<div><strong>${exName(e.n)}</strong><span class="template-ex-meta"><span class="muted">${t("{n} sets of {lo}–{hi} reps",{n:e.s,lo:e.lo,hi:e.hi})}</span>${exerciseVideoLink(e.n,false,true)}</span></div></li>`).join("")}</ol><div class="row-actions two"><button class="btn primary" data-act="starttemplate" data-id="${esc(day.id)}">${t("Start workout")}</button><button class="btn" data-act="${BASE_DAY[day.id]?'copytemplate':'editday'}" data-id="${esc(day.id)}">${BASE_DAY[day.id]?t("Customize a copy"):t("Edit template")}</button></div></section>`;
  }
  // The workouts the active schedule uses come first, so the ones in play are not lost among the rest.
  const inPlan=new Set((activeSchedule()?.days||[]).filter(id=>typeof id==="string"&&getDay(id))),all=allDays(),mine=all.filter(d=>inPlan.has(d.id)),rest=all.filter(d=>!inPlan.has(d.id));
@@ -695,7 +695,7 @@ function viewExercises(){
  const chip=(m,label,count)=>`<button type="button" class="chip-btn" data-act="filtergroup" data-group="${esc(m)}" aria-pressed="${exerciseGroup===m}">${esc(label)} <span>${count}</span></button>`;
  const nav=`<div class="exercise-group-nav" role="group" aria-label="${t("Show one muscle")}">${chip("",t("All"),entries.length)}${filled.map(([m,list])=>chip(m,groupName(m),list.length)).join('')}</div>`;
  const sections=filled.map(([m,list])=>`<section class="exercise-group" data-exercise-group="${esc(m)}" aria-labelledby="exercise-group-title-${esc(m)}"><h3 id="exercise-group-title-${esc(m)}">${esc(groupName(m))} <span class="muted">${list.length}</span></h3><ul>${list.map(row).join('')}</ul></section>`).join('');
- return `${exerciseSearchBox(true)}<p class="muted exercise-library-intro">${t("{n} exercises, grouped by the muscle they train most.",{n:entries.length})}</p><details class="section exercise-library" open><summary>${t("Exercise encyclopedia, {count}",{count:entries.length})}</summary>${nav}${sections}</details>`;
+ return `${exerciseSearchBox(true)}<p class="muted exercise-library-intro">${t("{n} exercises, grouped by the muscle they train most.",{n:entries.length})}</p><section class="section exercise-library" aria-label="${t("Exercise encyclopedia")}">${nav}${sections}</section>`;
 }function viewPlan(){
  if(S.scheduleEditing)return viewScheduleEditor();
  if(S.manageSchedules)return viewScheduleManager();
@@ -1284,9 +1284,9 @@ function viewLog(){
   const totalExercises=d.ex.length+d.extra.length;
   const position=total&&done===total?totalExercises:Math.min(totalExercises,firstOpen+1);
   return `<header class="session-bar session-toolbar" aria-label="${t("Session controls")}">
-    <button type="button" class="icon-btn" data-act="minimize" aria-label="${t("Minimize workout")}">${icon('down')}</button>
+    <button type="button" class="icon-btn" data-act="minimize" aria-label="${t("Minimize workout")}" title="${t("Minimize workout")}">${icon('down')}</button>
     <div class="page-intro session-title"><h1>${esc(day.name)}</h1><button type="button" class="session-clock state-${clock.state}" data-act="${startAction}" aria-label="${clockLabel}"><span class="clock-icon" aria-hidden="true">${icon(clock.state==="running"?'pause':'play')}</span><strong data-timer="workout">${timerLabel(timerTools.workoutElapsed(clock))}</strong><span class="sr-only" data-clock-state>${clockState(clock)}</span></button></div>
-    <button type="button" class="icon-btn" data-act="opensheet" data-sheet="session" aria-label="${t("Session options")}">${icon('more')}</button>
+    <button type="button" class="btn small session-options-btn" data-act="opensheet" data-sheet="session" aria-label="${t("Session options")}">${icon('more')}<span>${t("Options")}</span></button>
     <button type="button" class="btn primary finish-btn" data-act="reviewworkout" aria-label="${t("Finish workout")}">${t("Finish")}</button>
     <div class="session-progress"><div><span>${t("Exercise {position} of {total}",{position,total:totalExercises})}</span><span>${t("{done} / {total} sets done",{done:`<b id="loggedSets">${done}</b>`,total})}</span></div><progress class="sr-only" aria-label="${t("Completed sets")}" max="${total||1}" value="${done}" data-session-meter></progress>${sessionBarbell(d,firstOpen,done,total)}</div>
   </header>
@@ -1451,10 +1451,11 @@ function chartSVG(points, color, unit){
   let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
   for(const p of points){if(p.x<x0)x0=p.x;if(p.x>x1)x1=p.x;if(p.y<y0)y0=p.y;if(p.y>y1)y1=p.y;}
   const pad=(y1-y0)*0.12 || 2; y0-=pad; y1+=pad;
+  const nice=r=>{const e=10**Math.floor(Math.log10(r)),f=r/e;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e;},step=nice((y1-y0)/2);y0=Math.floor(y0/step)*step;y1=Math.ceil(y1/step)*step;
   const X=x=>P.l+((x-x0)/((x1-x0)||1))*(W-P.l-P.r), Y=y=>H-P.b-((y-y0)/((y1-y0)||1))*(H-P.t-P.b);
   const path=displayed.map((p,i)=>`${i?"L":"M"}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ");
   const dots=displayed.map(p=>`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="3" fill="${color}" stroke="var(--surface)" stroke-width="1.5"><title>${new Date(p.x).toLocaleDateString(intlLocale())}:${round1(p.y)} ${unitWord(unit)}</title></circle>`).join("");
-  const grid=[0,0.5,1].map(t=>{const v=y0+(y1-y0)*t;const y=Y(v);return `<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${P.l-6}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--muted)">${Math.round(v)}</text>`;}).join("");
+  const grid=Array.from({length:Math.round((y1-y0)/step)+1},(_,k)=>y0+k*step).map(v=>{const y=Y(v);return `<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${P.l-6}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--muted)">${step<1?round1(v):Math.round(v)}</text>`;}).join("");
   const end=points.at(-1),endY=Y(end.y);
   const latest=`<text class="chart-latest" x="${X(end.x).toFixed(1)}" y="${(endY<P.t+14?endY+18:endY-9).toFixed(1)}" text-anchor="end" font-size="13" font-weight="700" fill="var(--ink)">${round1(end.y)}</text>`;
   const d0=new Date(x0).toLocaleDateString(intlLocale(),{day:"numeric",month:"short"}), d1=new Date(x1).toLocaleDateString(intlLocale(),{day:"numeric",month:"short"});
@@ -1736,10 +1737,10 @@ function placeTour(){
  let r=el.getBoundingClientRect();const pad=8,also=TOUR[tourStep].with&&document.querySelector(TOUR[tourStep].with);
  if(also?.getClientRects().length){const e=also.getBoundingClientRect(),top=Math.min(r.top,e.top),bottom=Math.max(r.bottom,e.bottom),left=Math.min(r.left,e.left),right=Math.max(r.right,e.right);r={top,bottom,left,right,width:right-left,height:bottom-top};}
  // On a phone the card covers the lower screen, so bring the ring's top just under the top edge.
- if(!wide){const free=card.getBoundingClientRect().top-12,before=scrollY;if((r.top<8||r.bottom>free)&&Math.abs(r.top-16)>4){scrollBy(0,r.top-16);if(scrollY!==before)return placeTour();}}
+ if(!wide){const free=card.getBoundingClientRect().top-12,before=scrollY;if((r.top<24||r.bottom>free)&&Math.abs(r.top-28)>4){scrollBy(0,r.top-28);if(scrollY!==before)return placeTour();}}
  // Keep the ring inside the part of the screen the card leaves free.
  const floor=wide?innerHeight-8:card.getBoundingClientRect().top-12;
- const top=Math.max(8,r.top-pad),bottom=Math.max(top+40,Math.min(floor,r.bottom+pad));
+ const top=Math.max(12,r.top-pad),bottom=Math.max(top+40,Math.min(floor,r.bottom+pad));
  Object.assign(spot.style,{top:top+"px",left:Math.max(4,r.left-pad)+"px",width:Math.min(innerWidth-8,r.width+pad*2)+"px",height:(bottom-top)+"px"});
  if(wide){
   const cw=card.offsetWidth,ch=card.offsetHeight;
@@ -1868,7 +1869,8 @@ async function applyWelcome(){
 }
 function closeWelcome(){
  try{localStorage.setItem(WELCOME_KEY,"done");if(!localStorage.getItem(STARTED_KEY))localStorage.setItem(STARTED_KEY,today());}catch{/* Private mode: the flow simply shows again next time. */}
- welcomeStep=-1;document.getElementById("welcome")?.remove();document.documentElement.classList.remove("welcoming");
+ welcomeStep=-1;const leaving=document.getElementById("welcome");document.documentElement.classList.remove("welcoming");
+ if(leaving){if(matchMedia("(prefers-reduced-motion: reduce)").matches)leaving.remove();else{leaving.classList.add("welcome-leaving");leaving.inert=true;setTimeout(()=>leaving.remove(),320);}}
  if(S.tab!=="home")navigateView("home");else render();window.scrollTo({top:0});
 }
 document.addEventListener("click",async event=>{
