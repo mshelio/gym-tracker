@@ -845,6 +845,19 @@
             "additionalProperties": false
           }
         },
+        "workoutColours": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^(?!(__proto__|constructor|prototype)$).+$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^(red|yellow|green|blue|white|none|c-[0-9a-f]{6})$"
+          }
+        },
         "progressionEnabled": {
           "type": "boolean"
         },
