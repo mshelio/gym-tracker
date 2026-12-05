@@ -590,8 +590,8 @@ function startedOn(){
 function weekOverview(week,count){
  const since=startedOn(),unlogged=d=>d.type==='planned'&&d.date<today()&&(!since||d.date>=since);
  return `<section class="section week-overview" aria-label="${t("Weekly training overview")}"><div class="week-heading"><button class="icon-btn" data-act="homeweek" data-delta="-1" aria-label="${t("Previous week")}">${icon('back')}</button><div><h2>${homeWeekOffset===0?t("This week"):esc(fmtDate(week[0].date))+' – '+esc(fmtDate(week[6].date))}</h2>${homeWeekOffset===0?`<p class="muted">${t("<b>{n}</b> sessions, Monday to Sunday",{n:count})}</p>`:`<button class="week-reset" data-act="homeweekreset">${t("Back to this week")}</button>`}</div><button class="icon-btn" data-act="homeweek" data-delta="1" aria-label="${t("Next week")}">${icon('next')}</button></div>
- <div class="week-strip">${week.map((d,i)=>{const gone=unlogged(d),plate=d.type==='planned'?(getDay(d.workoutId)?.type||'other'):'';
-   return `<div class="week-day ${d.type}${gone?' is-unlogged':''}" ${d.date===today()?'aria-current="date"':''} aria-label="${t("{date}: {status}",{date:esc(fmtDate(d.date)),status:d.type==='none'?t("No scheduled workout"):d.type==='completed'?t("completed"):gone?t("planned, not logged"):d.type==='planned'?t("planned"):d.type==='rest'?t("rest"):d.type==='skipped'?t("skipped"):d.type})}"><span>${weekdayName(i,"narrow")}</span><strong>${Number(d.date.slice(-2))}</strong><small aria-hidden="true">${d.type==='completed'?icon('check'):d.type==='planned'?`<i class="week-dot plate-${esc(plate)}"></i>`:d.type==='rest'?'<i class="week-rest"></i>':d.type==='skipped'?'×':''}</small></div>`;}).join('')}</div>${week.some(d=>d.type==='completed'||d.type==='planned')?`<p class="week-note" aria-hidden="true">${week.some(d=>d.type==='completed')?`<span>${icon('check')}${t("Logged")}</span>`:''}${week.some(d=>d.type==='planned'&&!unlogged(d))?`<span><i class="week-dot plate-other"></i>${t("Planned")}</span>`:''}${week.some(unlogged)?`<span><i class="week-dot is-hollow"></i>${t("Planned but not logged")}</span>`:''}</p>`:''}</section>`;
+ <div class="week-strip">${week.map((d,i)=>{const gone=unlogged(d),plate=d.type==='planned'?(getDay(d.workoutId)?.type||'other'):d.type==='completed'?(S.sessions.find(s=>s.date===d.date)?.type||'other'):'';
+   return `<div class="week-day ${d.type}${gone?' is-unlogged':''}${d.type==='completed'?' plate-'+esc(plate):''}" ${d.date===today()?'aria-current="date"':''} aria-label="${t("{date}: {status}",{date:esc(fmtDate(d.date)),status:d.type==='none'?t("No scheduled workout"):d.type==='completed'?t("completed"):gone?t("planned, not logged"):d.type==='planned'?t("planned"):d.type==='rest'?t("rest"):d.type==='skipped'?t("skipped"):d.type})}"><span>${weekdayName(i,"narrow")}</span><strong>${Number(d.date.slice(-2))}</strong><small aria-hidden="true">${d.type==='completed'?icon('check'):d.type==='planned'?`<i class="week-dot plate-${esc(plate)}"></i>`:d.type==='rest'?'<i class="week-rest"></i>':d.type==='skipped'?'×':''}</small></div>`;}).join('')}</div>${week.some(d=>d.type==='completed'||d.type==='planned')?`<p class="week-note" aria-hidden="true">${week.some(d=>d.type==='completed')?`<span>${icon('check')}${t("Logged")}</span>`:''}${week.some(d=>d.type==='planned'&&!unlogged(d))?`<span><i class="week-dot plate-other"></i>${t("Planned")}</span>`:''}${week.some(unlogged)?`<span><i class="week-dot is-hollow"></i>${t("Planned but not logged")}</span>`:''}</p>`:''}</section>`;
 }
 // This week's days around today, for swapping a workout with a rest day. Weekly plans only.
 function weekSwapState(){
@@ -1502,9 +1502,13 @@ function supersetBlocks(d,card){
  return html;
 }
 // The session meter is a bar that loads: one plate per exercise, filling as its sets are ticked, and a collar when everything is done.
+// Plates go on heaviest first, in competition colours (25 red, 20 blue, 15 yellow, 10 green, 5 white),
+// the same on both sleeves; an exercise's plate fills as its sets are ticked.
 function sessionBarbell(d,current,done,total){
- const plates=[...d.ex,...d.extra].map((x,k)=>{const n=x.sets.length,c=x.sets.filter(z=>z.completed===true).length;return `<i class="${n&&c===n?"is-done":c?"is-part":""}${k===current&&c<n?" is-now":""}" style="--p:${n?Math.round(c/n*100):0}%"></i>`;}).join("");
- return `<span class="session-barbell" aria-hidden="true">${plates}<b class="${total&&done===total?"is-on":""}"></b></span>`;
+ const plates=[...d.ex,...d.extra].map((x,k)=>{const n=x.sets.length,c=x.sets.filter(z=>z.completed===true).length;
+  return `<i class="plate c${k%5}${n&&c===n?" is-done":c?" is-part":""}${k===current&&c<n?" is-now":""}" style="--p:${n?Math.round(c/n*100):0}%;--h:${Math.max(48,100-Math.max(0,k-1)*10)}%"></i>`;}).join("");
+ const on=total&&done===total?" is-on":"";
+ return `<span class="session-barbell" aria-hidden="true"><span class="sleeve left">${plates}</span><b class="collar${on}"></b><span class="shaft"></span><b class="collar${on}"></b><span class="sleeve right">${plates}</span></span>`;
 }
 function viewLog(){
   if (S.editing) return viewEditor();

@@ -5,8 +5,9 @@ test('the session meter loads one plate per exercise and the finish shows the lo
  await page.goto('/gym-tracker/');
  await library(page);
  await startTemplate(page,'Pull A');
- const plates=page.locator('.session-barbell i');
+ const plates=page.locator('.session-barbell .sleeve.right i');
  await expect(plates).toHaveCount(5);
+ await expect(page.locator('.session-barbell .sleeve.left i')).toHaveCount(5);
  await expect(page.locator('.session-barbell i.is-done')).toHaveCount(0);
  await expect(plates.first()).toHaveClass(/is-now/);
  await logSet(page,'Barbell row',1,{w:100,r:8});
@@ -14,7 +15,7 @@ test('the session meter loads one plate per exercise and the finish shows the lo
  await logSet(page,'Barbell row',2,{w:100,r:7});
  await logSet(page,'Barbell row',3,{w:100,r:6});
  await expect(plates.first()).toHaveClass(/is-done/);
- await expect(page.locator('.session-barbell b')).not.toHaveClass(/is-on/);
+ await expect(page.locator('.session-barbell .collar').first()).not.toHaveClass(/is-on/);
  // The real progress element is still there for assistive technology.
  await expect(page.locator('[data-session-meter]')).toHaveJSProperty('value',3);
  await page.getByRole('button',{name:'Finish workout',exact:true}).click();

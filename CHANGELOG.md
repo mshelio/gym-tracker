@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- A new look, chalk and iron: names and numbers are set in Big Shoulders Display, which reads like plate lettering, and every colour is a competition plate.
+- The workout meter is now a barbell: each exercise is a plate on both sleeves, heaviest first, and it fills as you tick sets.
 - Switching to a ready-made plan can be undone from the toast, which also says your old plan is still in Your plans.
 - Any exercise in the library can be added to one of your own workouts with Add to a workout.
 - Settings › You can change your goal, where you train, days a week and time per workout, as well as your experience.
@@ -29,6 +31,9 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- The workout, the review before finishing and the summary are always dark, whatever the theme.
+- Push is red, pull is yellow and legs are green, like the 25, 15 and 10 kg plates; blue stays the action colour.
+- Logged days on Today's week take the colour of the workout you did.
 - Ready-made plans marks the plan you're on as Your plan now, switches to a plan you already have instead of adding it twice, and gives only the best match a primary button.
 - The Plan tab calls everything a plan: Your plans lists your saved plans first, with the ways to make a new one underneath.
 - Setup starts with a full gym ticked, uses tick boxes for equipment, and builds alternating Full body A and B workouts for two or three days a week.

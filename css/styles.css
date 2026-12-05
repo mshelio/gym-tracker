@@ -1,19 +1,23 @@
-/* Gym Tracker — Chalk design system.
-   Light first: a chalk-white page, white working surfaces, ink text and one cobalt
-   action colour. Push, pull and legs take weight-plate colours. The dark theme is
-   the same system in ink. One typeface, Instrument Sans: condensed for names and
-   numbers, regular for reading. Sentence case throughout. */
+/* Gym Tracker — Chalk and iron.
+   Two places: chalk (a chalk-white page, white surfaces, ink text) for planning and looking
+   back, and iron (the dark theme's colours) for training: setup, the workout, rest and the
+   summary are always iron. Every colour is a competition plate: blue, the 20 kg plate, is the
+   action colour; push, pull and legs take red (25), yellow (15) and green (10). Names and
+   numbers are set in Big Shoulders Display, which reads like plate lettering; Instrument Sans
+   is for reading. Sentence case throughout. */
 
 /* ---------- tokens ---------- */
 :root{
- --display:"Instrument Sans","Arial Narrow","Noto Sans Arabic","Segoe UI","Geeza Pro",Tahoma,system-ui,sans-serif;
+ --display:"Big Shoulders Display","Instrument Sans","Arial Narrow","Noto Sans Arabic","Segoe UI","Geeza Pro",Tahoma,system-ui,sans-serif;
  --body:"Instrument Sans",system-ui,-apple-system,"Noto Sans Arabic","Segoe UI","Geeza Pro",Tahoma,sans-serif;
  --bg:#eef0ec;--surface:#fff;--surface-2:#e3e6e0;--sunk:#f3f4f1;--field:#f6f7f4;
  --line:#d6dad3;--line-strong:#b4bab2;--control:#7f867f;--ink:#101316;--muted:#5b626a;
  --accent:#1d45f5;--accent-ink:#fff;--accent-text:#1d45f5;--accent-soft:#e4e9ff;--accent-line:#1d45f5;
- --pull:#17935a;--push:#e0402f;--legs:#c98a00;--other:#7d838c;
- --pull-text:#0f6b40;--push-text:#b3271a;--legs-text:#8a5d00;--other-text:#5b626a;
- --pull-soft:#dff3e8;--push-soft:#fde8e4;--legs-soft:#fbf0d2;--other-soft:#e3e6e0;
+ /* Competition plates, the same in both places. */
+ --p25:#d7322a;--p20:#1d45f5;--p15:#f0bf1f;--p10:#1e9a52;--p5:#f1f1ec;
+ --push:#d7322a;--pull:#e2ab12;--legs:#1e9a52;--other:#7d838c;
+ --push-text:#b3271a;--pull-text:#8a5d00;--legs-text:#0f6b40;--other-text:#5b626a;
+ --push-soft:#fde8e4;--pull-soft:#fbf0d2;--legs-soft:#dff3e8;--other-soft:#e3e6e0;
  --warn:#9a4a12;--warn-soft:#fdeee3;--danger:#b3261e;--danger-soft:#fbe9e7;
  --ok:#0f6b40;--focus:#1d45f5;--heat:#1d45f5;
  --shadow:0 18px 44px -12px rgba(16,19,22,.28);--overlay:rgba(16,19,22,.42);
@@ -28,13 +32,14 @@
  --nav-h:72px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
  color-scheme:light;
 }
-:root[data-theme="dark"]{
+/* Iron: the dark theme, and every training screen whatever the theme. */
+:root[data-theme="dark"],:root[data-view="log"],:root[data-view="review"],:root[data-view="summary"]{
  --bg:#101316;--surface:#191d21;--surface-2:#252a30;--sunk:#0c0f12;--field:#0c0f12;
  --line:#2a3036;--line-strong:#3f474f;--control:#737c85;--ink:#f1f2ee;--muted:#9aa2aa;
  --accent:#4466f5;--accent-ink:#fff;--accent-text:#9db0ff;--accent-soft:#1a2350;--accent-line:#6f8aff;
- --pull:#3fc287;--push:#ff6b5a;--legs:#f0b429;--other:#9aa2aa;
- --pull-text:#6fd9a5;--push-text:#ff9488;--legs-text:#f5c95a;--other-text:#9aa2aa;
- --pull-soft:#11301f;--push-soft:#3a1714;--legs-soft:#33270a;--other-soft:#252a30;
+ --push:#ff5a4a;--pull:#f0b429;--legs:#3fc287;--other:#9aa2aa;
+ --push-text:#ff9488;--pull-text:#f5c95a;--legs-text:#6fd9a5;--other-text:#9aa2aa;
+ --push-soft:#3a1714;--pull-soft:#33270a;--legs-soft:#11301f;--other-soft:#252a30;
  --warn:#ffc2a0;--warn-soft:#2a1a10;--danger:#ff8a80;--danger-soft:#3a1715;
  --ok:#6fd9a5;--focus:#9db0ff;--heat:#6f8aff;
  --shadow:0 18px 44px -12px rgba(0,0,0,.6);--overlay:rgba(0,0,0,.62);
@@ -807,7 +812,8 @@ h1,h2,h3,.display-title,.section-title,.tile-title,.metric-value,.hero h2,.page-
 .week-overview{background:none;border:0;padding:0 2px}
 .week-heading .icon-btn{background:none;border-color:transparent}
 .week-day strong{border-radius:var(--radius-sm)}
-.week-day.completed strong{background:var(--ink);color:var(--bg)}
+.week-day.completed strong{background:var(--plate,var(--ink));color:var(--plate-ink,var(--bg))}
+.week-day.plate-push{--plate:var(--push);--plate-ink:#fff}.week-day.plate-pull{--plate:var(--pull);--plate-ink:#1a1400}.week-day.plate-legs{--plate:var(--legs);--plate-ink:#06170d}
 .week-day small svg{color:var(--ink)}
 .home-metrics{gap:20px}
 .tile{background:none;border:0;border-top:1px solid var(--line-strong);border-radius:0;padding:14px 2px}
@@ -1322,13 +1328,19 @@ html[data-input=pointer] .pk-option:focus-visible{box-shadow:none}
 .hero.is-active .hero-plate{color:var(--accent-ink);opacity:.2}
 @media(min-width:760px){.hero-plate{width:300px;height:300px;inset-inline-end:-96px;top:-30px}}
 
-.session-barbell{position:relative;display:flex;align-items:center;gap:4px;height:22px}
-.session-barbell::before{content:"";position:absolute;inset-inline:0;top:50%;height:4px;margin-top:-2px;border-radius:var(--radius-xs);background:var(--line-strong)}
-.session-barbell i{position:relative;flex:0 1 12px;min-width:5px;height:22px;border-radius:var(--radius-xs);background:linear-gradient(to top,var(--ink) var(--p,0%),var(--bg) var(--p,0%));box-shadow:inset 0 0 0 1.5px var(--muted)}
-.session-barbell i.is-done{background:var(--ink);box-shadow:none}
-.session-barbell i.is-now{box-shadow:inset 0 0 0 2px var(--accent-line)}
-.session-barbell b{position:relative;width:6px;height:12px;border-radius:var(--radius-xs);background:var(--muted)}
-.session-barbell b.is-on{background:var(--accent-line)}
+.session-barbell{position:relative;display:flex;align-items:center;justify-content:center;gap:3px;height:58px;direction:ltr}
+.session-barbell .sleeve{position:relative;display:flex;align-items:center;gap:3px;flex:1;height:100%}
+.session-barbell .sleeve::before{content:"";position:absolute;inset-inline:0;top:50%;height:4px;margin-top:-2px;border-radius:var(--radius-xs);background:var(--line-strong)}
+.session-barbell .sleeve.left{flex-direction:row-reverse}
+.session-barbell .shaft{position:relative;flex:0 0 26%;height:6px;border-radius:var(--radius-xs);background:var(--line-strong)}
+.session-barbell .plate{position:relative;flex:0 0 auto;width:11px;height:var(--h,100%);border-radius:var(--radius-xs);background:linear-gradient(to top,var(--pc) var(--p,0%),transparent var(--p,0%));box-shadow:inset 0 0 0 1.5px var(--line-strong);transition:background .4s var(--ease-out)}
+.session-barbell .plate.is-done{background:var(--pc);box-shadow:none}
+.session-barbell .plate.is-now{box-shadow:inset 0 0 0 2px var(--accent-line)}
+.session-barbell .plate.is-done.c4{box-shadow:inset 0 0 0 1px var(--line-strong)}
+.session-barbell .c0{--pc:var(--p25)}.session-barbell .c1{--pc:var(--p20)}.session-barbell .c2{--pc:var(--p15)}.session-barbell .c3{--pc:var(--p10)}.session-barbell .c4{--pc:var(--p5)}
+.session-barbell .collar{position:relative;flex:0 0 7px;height:22px;border-radius:var(--radius-xs);background:var(--control)}
+.session-barbell .collar.is-on{background:var(--accent-line)}
+@media (prefers-reduced-motion:reduce){.session-barbell .plate{transition:none}}
 
 .summary-burst{position:relative;display:block;width:min(100%,340px)}
 .summary-barbell{display:block;width:100%;height:auto;overflow:visible}
@@ -1336,7 +1348,7 @@ html[data-input=pointer] .pk-option:focus-visible{box-shadow:none}
 .summary-barbell .bb-bar{fill:var(--muted)}
 .summary-barbell .bb-sleeve{fill:var(--line-strong)}
 .summary-barbell .bb-stop{fill:var(--muted)}
-.summary-barbell .bb-plate.l2,.summary-barbell .bb-plate.r2{fill:var(--muted)}
+.summary-barbell .bb-plate.l0,.summary-barbell .bb-plate.r0{fill:var(--p25)}.summary-barbell .bb-plate.l1,.summary-barbell .bb-plate.r1{fill:var(--p20)}.summary-barbell .bb-plate.l2,.summary-barbell .bb-plate.r2{fill:var(--p15)}
 /* The summary fades in first; the plates go on once it is there. */
 .summary-barbell .bb-plate{animation-delay:.55s}
 .summary-barbell .bb-plate.l1,.summary-barbell .bb-plate.r1{animation-delay:.69s}
@@ -1548,3 +1560,5 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .level-bars i.is-on{background:var(--accent)}
 .settings-profile .chip-row{display:flex;flex-wrap:wrap;gap:8px}
 .settings-profile .setting-row input{max-width:220px}
+/* Weights and reps are numbers you read at a glance between sets: plate lettering. */
+.workout-set-row input{font-family:var(--display);font-weight:800;font-size:var(--fs-xl);font-variant-numeric:tabular-nums}
