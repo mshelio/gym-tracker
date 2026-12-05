@@ -43,6 +43,8 @@ test('answers shape the greeting, the body log and the ready-made plans',async({
  await expect(ul.locator('.plan-current')).toHaveText('Your plan now');
  await expect(ul.locator('[data-act=usereadyplan]')).toHaveCount(0);
  // Switching to another plan can be undone from the toast, and the old plan comes back.
+ // Plans that don't suit the answers wait under "More plans".
+ await page.locator('.plan-more>summary').click();
  await page.locator('.plan-row').filter({hasText:'Full body for beginners'}).locator('[data-act=usereadyplan]').click();
  await expect(page.locator('#toast')).toContainText('Upper and lower, 4 days is still in Your plans.');
  await page.locator('#toast button').click();

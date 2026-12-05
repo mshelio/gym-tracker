@@ -171,7 +171,7 @@ test('an ordinary finish is calm under the loaded bar; a new best says what it w
  await logSet(page,'Barbell row',1,{w:100,r:8});
  await page.getByRole('button',{name:'Finish workout',exact:true}).click();
  await page.getByRole('button',{name:'Save session',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Workout complete',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:/^Workout (complete|saved)$/})).toBeVisible();
  await expect(page.locator('.session-summary')).toHaveClass(/is-quiet/);
  await expect(page.locator('.summary-lead')).toHaveCount(0);await expect(page.locator('.summary-burst .summary-barbell')).toHaveCount(1);
  await page.getByRole('button',{name:'Back to Today',exact:true}).click();

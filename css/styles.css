@@ -24,6 +24,7 @@
  --c-green:#1e9a52;--c-green-text:#0f6b40;--c-green-soft:#dff3e8;--c-green-ink:#06170d;
  --c-blue:#3a63d8;--c-blue-text:#2443a8;--c-blue-soft:#e3e9fd;--c-blue-ink:#fff;
  --c-white:#f7f7f2;--c-white-text:#4a5058;--c-white-soft:#ecece6;--c-white-ink:#15181b;
+ --chalk-only:var(--control);--iron-only:transparent;
  --warn:#9a4a12;--warn-soft:#fdeee3;--danger:#b3261e;--danger-soft:#fbe9e7;
  --ok:#0f6b40;--focus:#1d45f5;--heat:#1d45f5;
  --shadow:0 18px 44px -12px rgba(16,19,22,.28);--overlay:rgba(16,19,22,.42);
@@ -51,6 +52,7 @@
  --c-green:#3fc287;--c-green-text:#6fd9a5;--c-green-soft:#11301f;--c-green-ink:#06170d;
  --c-blue:#7d97ff;--c-blue-text:#a9bbff;--c-blue-soft:#1a2448;--c-blue-ink:#0a1030;
  --c-white:#ecede8;--c-white-text:#ecede8;--c-white-soft:#2a2e33;--c-white-ink:#15181b;
+ --chalk-only:transparent;--iron-only:var(--control);
  --warn:#ffc2a0;--warn-soft:#2a1a10;--danger:#ff8a80;--danger-soft:#3a1715;
  --ok:#6fd9a5;--focus:#9db0ff;--heat:#6f8aff;
  --shadow:0 18px 44px -12px rgba(0,0,0,.6);--overlay:rgba(0,0,0,.62);
@@ -67,7 +69,12 @@
 .type-white,.plate-white{--type:var(--c-white);--type-text:var(--c-white-text);--type-soft:var(--c-white-soft);--plate:var(--c-white);--plate-ink:var(--c-white-ink)}
 .type-none,.type-other,.type-rest{--type:var(--other);--type-text:var(--other-text);--type-soft:var(--other-soft)}
 /* A white plate needs an edge to show on chalk. */
-.swatch.type-white,.type-white .stripe,.type-white .dot,.type-white .hist-dot,.calendar-legend i.type-white,.calendar-mark.type-white,.week-dot.plate-white,.week-day.plate-white.completed strong{box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+.type-red,.plate-red,.type-green,.plate-green,.type-blue,.plate-blue,.type-none,.type-other,.type-rest{--ring:transparent}
+.type-yellow,.plate-yellow,.type-white,.plate-white{--ring:var(--chalk-only)}
+.swatch[class*="type-"],[class*="type-"] .stripe,[class*="type-"] .dot,[class*="type-"] .hist-dot,.calendar-legend i[class*="type-"],.calendar-mark[class*="type-"],.week-dot[class*="plate-"],.week-day[class*="plate-"].completed:not([aria-current=date]) strong{box-shadow:inset 0 0 0 1.5px var(--ring,transparent)}
+/* No colour means no mark in lists; the picker shows it as an empty ring. */
+.type-none .stripe,.type-none .dot,.type-none .hist-dot{visibility:hidden}
+.swatch.type-none{background:none;box-shadow:inset 0 0 0 1.5px var(--control)}
 
 /* ---------- base ---------- */
 *,*::before,*::after{box-sizing:border-box}
@@ -374,7 +381,7 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:var(--ra
 #session-validation{margin-top:12px}
 .workout-layout{display:flex;flex-direction:column;gap:10px;padding-top:14px}
 .workout-layout:focus{outline:none}
-.focused-exercise{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);scroll-margin-top:166px}
+.focused-exercise{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);scroll-margin-top:calc(92px + var(--safe-t))}
 .focused-exercise[open]{border:2px solid var(--accent-line);border-radius:var(--radius)}
 .focused-exercise-summary{display:flex;align-items:center;gap:12px;min-height:72px;padding-block:10px 10px;padding-inline:10px 12px;list-style:none;cursor:pointer}
 .focused-exercise-summary::-webkit-details-marker{display:none}
@@ -430,7 +437,9 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:var(--ra
 .setrow input{height:54px;width:100%;text-align:center;font:700 condensed var(--fs-xl) var(--display);font-variant-numeric:tabular-nums;padding:0 4px;border-radius:var(--radius-sm);background:var(--field)}
 /* What last time suggests is quieter than what has been entered, so an empty row never reads as a logged one. */
 .setrow input::placeholder{font:400 var(--fs-m) var(--body);font-stretch:normal;color:var(--muted);opacity:.85}
-.setrow input.is-target::placeholder{font-weight:400;font-size:var(--fs-m);opacity:.7}
+.setrow input.is-target::placeholder{font-weight:400;font-size:var(--fs-s);opacity:.8}
+.setrow input.is-target:placeholder-shown{border-style:dashed;border-color:var(--line-strong);background:transparent}
+.setrow input:not(.is-target)::placeholder{color:var(--ink);opacity:.5}
 .setrow input:not(:placeholder-shown){border-color:var(--muted)}
 .setrow input:focus{border:2px solid var(--accent-line)}
 .set-complete{width:52px;height:54px;border-radius:var(--radius-sm);border:2px solid var(--muted);background:transparent;color:var(--muted);display:grid;place-items:center;padding:0}
@@ -646,7 +655,7 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:var(--ra
 .exercise-library ul{list-style:none;margin:0;padding:0}
 .workout-editor{gap:14px}
 .edhead,.edrow{display:grid;grid-template-columns:minmax(0,1fr) 56px 56px 56px 48px;gap:6px;align-items:center}
-.edhead{font:700 condensed var(--fs-xs) var(--display);color:var(--muted);text-align:center}
+.edhead{font:700 condensed var(--fs-xs) var(--display);color:var(--muted);text-align:center;position:sticky;top:0;z-index:3;padding:8px 0;background:var(--surface);box-shadow:0 1px 0 var(--line)}
 .edhead span:first-child{text-align:start}
 .edrow input{width:100%;text-align:center;padding:8px 4px}
 .edrow input:first-child{text-align:start;padding-inline-start:12px}
@@ -923,7 +932,8 @@ progress::-webkit-progress-bar,progress::-webkit-progress-value,progress::-moz-p
 .bar{border-radius:var(--radius-xs) var(--radius-xs) 0 0;background:color-mix(in srgb,var(--ink) 22%,var(--surface-2))}
 .bar.is-latest{background:var(--ink)}
 .bar-average{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed var(--muted);pointer-events:none}
-.bar-average i{position:absolute;right:0;bottom:auto;top:-1px;transform:translateY(-100%);font-style:normal;font-size:var(--fs-xs);color:var(--muted);background:var(--surface);padding:0 4px;border-radius:var(--radius-xs)}
+.chart-key{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:var(--fs-xs);color:var(--muted)}
+.chart-key__dash{width:18px;border-top:1.5px dashed var(--muted)}
 .balance{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
 .balance .muscle-map__exercise-figures{gap:0;max-width:300px;margin:0 auto;width:100%}
 .balance .muscle-map__exercise-figures svg{width:50%;max-width:none}
@@ -942,8 +952,13 @@ progress::-webkit-progress-bar,progress::-webkit-progress-value,progress::-moz-p
 .calendar-adherence small{font-size:var(--fs-xs)}
 .calendar-day.state-completed{background:color-mix(in srgb,var(--type-soft,var(--surface-2)) 100%,transparent)}
 .calendar-day.is-today .calendar-number{color:var(--accent-line)}
-.calendar-day[aria-pressed=true]{background:var(--ink);color:var(--bg,#fff)}
-.calendar-day[aria-pressed=true] .calendar-number{color:inherit}
+.calendar-day.state-completed{background:var(--plate,var(--ink));color:var(--plate-ink,var(--bg))}
+.calendar-day.state-completed .calendar-number,.calendar-day.state-completed .calendar-state{color:inherit}
+.calendar-day.state-completed .calendar-mark{display:none}
+.calendar-day.state-completed.is-today{box-shadow:inset 0 0 0 2px var(--surface)}
+.calendar-day[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.calendar-day[class*="plate-"].state-completed{box-shadow:inset 0 0 0 1.5px var(--ring,transparent)}
+.calendar-day[class*="plate-"].state-completed[aria-pressed=true]{box-shadow:0 0 0 1px var(--ink),inset 0 0 0 1.5px var(--ring,transparent)}
 .calendar-grid{gap:6px}
 .meter{height:8px}
 .meter span{background:var(--ink)}
@@ -1142,9 +1157,29 @@ input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:1.2em}
 @media (min-width:768px){.exercise-group-nav{flex-wrap:wrap;overflow-x:visible}}
 .exercise-addto{align-self:flex-start;justify-self:start;margin-top:4px}
 .exercise-group-nav::-webkit-scrollbar{display:none}
+@media (max-width:767px){.exercise-group-nav{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
+[dir=rtl] .exercise-group-nav{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent)}}
+.exercise-group-nav[hidden]{display:none}
 .exercise-group-nav .chip-btn{flex:none;min-height:44px;border-radius:var(--pill);font-size:var(--fs-s)}
 .exercise-group-nav .chip-btn span{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
 .exercise-group{scroll-margin-top:24px}
+/* F22 */
+.hero-progress .nowrap{white-space:nowrap;flex:none}
+/* F23: below 20px, numbers use Instrument Sans, where 1 can't be read as I. */
+.setrow__label,.hero-thumbs .more,.set-count,.session-progress b,.calendar-number,.axis-row b,.meter-list b,.pr-target b,.drop-preview,.superset-round,.range-chip,.plan-step__num,.badge,.set-badge,.pr-goal{font-family:var(--body)!important;font-stretch:normal!important}
+/* F24: the watermark plate steps back on steps that are lists to read. */
+#welcome[data-step-name="done"] .welcome-plate,#welcome[data-step-name="focus"] .welcome-plate{opacity:0}
+.welcome-plate{transition:transform .9s cubic-bezier(.2,.8,.2,1),opacity .3s}
+/* F29: the rest bar's buttons keep their label on one line. */
+.rest-bar .btn,.rest-bar button{white-space:nowrap}
+/* F30: on a wide screen the Plan switch is as wide as the plan under it. */
+@media(min-width:1200px){html[data-view="plan"] .subnav{max-width:760px}}
+.plan-days-title{margin:18px 0 8px;font:600 var(--fs-s)/1.2 var(--body);color:var(--muted)}
+.plan-more>summary{display:flex;align-items:center;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:var(--radius-sm);font-weight:600;cursor:pointer}
+.plan-more[open]>summary{margin-bottom:4px}
+.weight-now{gap:.25em}
+.weight-now .is-pencilled{color:var(--muted)}
+.bb-plate.is-off{fill:none!important;stroke:var(--line-strong);stroke-width:2;stroke-dasharray:6 6}
 .exercise-group+.exercise-group{margin-top:10px}
 .exercise-group h3{display:flex;align-items:baseline;gap:8px;margin:14px 0 2px;padding-bottom:8px;border-bottom:1.5px solid var(--ink);font:700 condensed var(--fs-xl)/1.05 var(--display)}
 .exercise-group h3 span{font:500 var(--fs-s) var(--body)}
@@ -1439,7 +1474,7 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .exercise-photo-detail a{display:inline-flex;align-items:center;min-height:44px}
 /* Photos read as ink on paper, so the plates and the accent stay the loudest things on screen. */
 .exercise-thumbnail,.exercise-photo-detail>img{filter:grayscale(1) contrast(1.04);mix-blend-mode:multiply}
-:root[data-theme="dark"] .exercise-thumbnail,:root[data-theme="dark"] .exercise-photo-detail>img{mix-blend-mode:normal;filter:grayscale(1) brightness(.86)}
+:root[data-theme="dark"] .exercise-thumbnail,:root[data-theme="dark"] .exercise-photo-detail>img,:root[data-view="log"] .exercise-thumbnail,:root[data-view="log"] .exercise-photo-detail>img,:root[data-view="review"] .exercise-thumbnail,:root[data-view="review"] .exercise-photo-detail>img,:root[data-view="summary"] .exercise-thumbnail,:root[data-view="summary"] .exercise-photo-detail>img{mix-blend-mode:normal;filter:grayscale(1) brightness(.86)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .exercise-thumbnail,:root:not([data-theme="light"]) .exercise-photo-detail>img{mix-blend-mode:normal;filter:grayscale(1) brightness(.86)}}
 /* On a wide screen every view starts at the same edge, beside the sidebar. */
 @media(min-width:1200px){html:not([data-view="log"],[data-view="review"],[data-view="summary"]) #app{margin-inline-start:0}}
@@ -1520,9 +1555,7 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
  .edrow>input:first-child{grid-column:1/-1;text-align:start}
 }
 /* A view switch inside a section is a small text toggle, not a second row of tabs. */
-.history-toolbar .seg{min-width:0;display:flex;gap:2px;padding:0;background:transparent!important;border:0!important}
-.history-toolbar .seg button{min-height:44px;padding:0 10px;border-radius:var(--radius-sm);color:var(--muted);text-decoration:none}
-.history-toolbar .seg button[aria-pressed=true]{background:transparent;color:var(--ink);box-shadow:inset 0 -2px 0 var(--ink);border-radius:0}
+.history-toolbar .seg{min-width:0}
 .history-toolbar{flex-wrap:nowrap}
 /* Critique batch 3 */
 .set-pair{white-space:nowrap}
@@ -1540,7 +1573,7 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .exercise-steps{margin:10px 0 0;padding-inline-start:20px;display:flex;flex-direction:column;gap:6px;font-size:var(--fs-s);line-height:1.5;max-width:60ch}
 .exercise-steps li::marker{color:var(--muted);font-variant-numeric:tabular-nums}
 .exercise-shots img{filter:grayscale(1) contrast(1.04);mix-blend-mode:multiply}
-:root[data-theme="dark"] .exercise-shots img{mix-blend-mode:normal;filter:grayscale(1) brightness(.86)}
+:root[data-theme="dark"] .exercise-shots img,:root[data-view="log"] .exercise-shots img,:root[data-view="review"] .exercise-shots img,:root[data-view="summary"] .exercise-shots img{mix-blend-mode:normal;filter:grayscale(1) brightness(.86)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .exercise-shots img{mix-blend-mode:normal;filter:grayscale(1) brightness(.86)}}
 /* Ready-made plans: one list surface, each plan a row with its facts, blurb, week and a look inside. */
 .plan-links{display:flex;flex-wrap:wrap;gap:4px 20px}
@@ -1576,11 +1609,17 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .settings-profile .setting-row input{max-width:220px}
 /* Weights and reps are numbers you read at a glance between sets: plate lettering. */
 .workout-set-row input{font-family:var(--display);font-weight:800;font-size:var(--fs-xl);font-variant-numeric:tabular-nums}
-.colour-pick{border:0;margin:0;padding:0;min-width:0;display:grid;gap:8px}
-.colour-pick legend{padding:0;margin-bottom:8px}
+.colour-pick{min-width:0;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface)}
+.colour-pick>summary{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;cursor:pointer;list-style:none;font-weight:600}
+.colour-pick>summary::-webkit-details-marker{display:none}
+.colour-pick>summary::after{content:"";margin-inline-start:auto;width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s var(--ease-out)}
+.colour-pick[open]>summary::after{transform:rotate(225deg)}
+.colour-pick__label{color:var(--muted);font-weight:500}
+.colour-pick>fieldset{border:0;margin:0;padding:4px 14px 14px;min-width:0;display:grid;gap:10px}
 .colour-pick .swatch{width:16px;height:16px}
 .colour-hint{margin:0;font-size:var(--fs-s)}
 .template-detail .colour-pick{margin:12px 0 4px}
+.workout-editor .colour-pick{margin:4px 0}
 .colour-own{padding:6px}
 .colour-own .swatch{width:24px;height:24px}
 .colour-add{position:relative;gap:6px}

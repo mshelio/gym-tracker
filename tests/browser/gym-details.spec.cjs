@@ -20,7 +20,7 @@ test('the session meter loads one plate per exercise and the finish shows the lo
  await expect(page.locator('[data-session-meter]')).toHaveJSProperty('value',3);
  await page.getByRole('button',{name:'Finish workout',exact:true}).click();
  await page.getByRole('button',{name:'Save session',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Workout complete',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:/^Workout (complete|saved)$/})).toBeVisible();
  await expect(page.locator('.summary-barbell .bb-plate')).toHaveCount(6);
  // Minimised or not, the Today card for a workout carries its plate.
  await page.getByRole('button',{name:'Back to Today',exact:true}).click();
@@ -38,7 +38,7 @@ test('a finish with a new record shows the record before the totals',async({page
  await logSet(page,'Barbell row',1,{w:110,r:8});
  await page.getByRole('button',{name:'Finish workout',exact:true}).click();
  await page.getByRole('button',{name:'Save session',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Workout complete',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:/^Workout (complete|saved)$/})).toBeVisible();
  const order=await page.locator('.session-summary').evaluate(el=>{const pr=el.querySelector('.pr-list'),stats=el.querySelector('.summary-stats');return pr&&stats?pr.compareDocumentPosition(stats)&Node.DOCUMENT_POSITION_FOLLOWING:0;});
  expect(order).toBeTruthy();
  await expect(page.locator('.summary-burst .summary-barbell')).toHaveCount(1);

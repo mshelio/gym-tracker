@@ -12,12 +12,14 @@ test('workouts start uncoloured, and a custom colour can be added and reused',as
  await expect(card('Pull A')).toHaveClass(/type-none/);
  // Any colour, not only the presets.
  await card('Pull A').click();
+ await page.locator('.template-detail .colour-pick>summary').click();
  await page.locator('.template-detail .colour-add input[type=color]').fill('#8a4fd8');
  await page.locator('[data-act=closetemplate]').click();
  await expect(card('Pull A')).toHaveClass(/type-c-8a4fd8/);
  await expect(card('Pull A').locator('.stripe')).toHaveCSS('background-color','rgb(138, 79, 216)');
  // The new colour is offered again on another workout.
  await card('Legs A').click();
+ await page.locator('.template-detail .colour-pick>summary').click();
  const own=page.locator('.template-detail .colour-own input');
  await expect(own).toHaveCount(1);
  await own.check();
@@ -25,6 +27,7 @@ test('workouts start uncoloured, and a custom colour can be added and reused',as
  await expect(card('Legs A')).toHaveClass(/type-c-8a4fd8/);
  // Presets still work, and no colour goes back to plain.
  await card('Legs A').click();
+ await page.locator('.template-detail .colour-pick>summary').click();
  await page.locator('.template-detail input[value=none]').check();
  await page.locator('[data-act=closetemplate]').click();
  await expect(card('Legs A')).toHaveClass(/type-none/);
@@ -41,6 +44,7 @@ test('colours go into backups and come back on restore',async({page})=>{
  await page.locator('.subnav').getByText('Workouts',{exact:true}).click();
  const card=name=>page.locator('.template-card').filter({hasText:name});
  await card('Pull A').click();
+ await page.locator('.template-detail .colour-pick>summary').click();
  await page.locator('.template-detail .colour-add input[type=color]').fill('#8a4fd8');
  await page.locator('[data-act=closetemplate]').click();
  // The backup carries it.

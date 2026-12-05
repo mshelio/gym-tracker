@@ -107,7 +107,7 @@ test('a single workout can run at a time and finishing clears its timer after re
  await expect(page.locator('.session-review')).toContainText('14 empty sets will be left out.');await expect(page.getByRole('checkbox',{name:'Include them'})).toHaveCount(0);
  await page.getByRole('button',{name:'Keep training'}).click();await expect(page.getByRole('spinbutton',{name:'Barbell row set 1 reps',exact:true})).toHaveValue('8');
  await page.getByRole('button',{name:'Finish workout',exact:true}).click();await page.getByRole('button',{name:'Save session',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Workout complete'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:/^Workout (complete|saved)$/})).toBeVisible();
  await page.getByRole('button',{name:'Back to Today'}).click();await expect(page.locator('.today-last')).toContainText('Pull A');
  await openNested(page,'history');await expect(page.locator('details.hist')).toHaveCount(1);
  expect(data.drafts.pullA.ex[0].sets[0].r).toBe('8');expect(data.drafts.pullA.workoutTimer.state).toBe('paused');expect(data.drafts.pushA.workoutTimer.state).toBe('running');expect(Object.values(data.drafts).filter(d=>d.workoutTimer?.state==='running')).toHaveLength(1);

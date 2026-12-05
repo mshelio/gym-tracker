@@ -24,7 +24,7 @@ test('Workout complete says what happened in one sentence',async({page})=>{
  const count=page.locator('[data-act=reviewcount]');
  if(await count.count()&&!(await count.isChecked()))await count.check();
  await page.getByRole('button',{name:'Save session',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Workout complete',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:/^Workout (complete|saved)$/})).toBeVisible();
  await expect(page.locator('.summary-sentence')).toHaveText(/^2 sets logged across 1 exercise in \S+, [\d,]+ (kg|lb) moved\.$/);
  await expect(page.locator('.summary-stats > div')).toHaveCount(0);
 });

@@ -2,6 +2,8 @@ const {enterSession,leaveSession,library,startTemplate,saveSession,logSet,openDe
 async function openAnalyticsFilters(page){await openDetails(page,'[data-disclosure=analytics]');await openDetails(page,'.analytics-filters');}
 async function openRestTimer(page){await page.getByRole('button',{name:'Open rest timer',exact:true}).click();return page.getByRole('dialog',{name:'Rest timer'});}
 const {test,expect} = require('@playwright/test');
+// Exercise options folds unit, counting and defaults under one line.
+async function openSetup(page){const d=page.locator('details[data-disclosure="exercise-setup"]');if(await d.count()&&!(await d.evaluate(el=>el.open)))await d.locator('summary').click();}
 test('boots native ES modules at GitHub Pages project subpath and persists drafts', async ({page}) => {
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/gym-tracker/');
@@ -114,6 +116,7 @@ test('set types, RIR, and exercise rest survive autosave and session export',asy
  await closeSheet(page);
  await page.getByRole('spinbutton',{name:/Barbell row set 1 reps/}).fill('8');
  await openExerciseOptions(page,0);
+ await openSetup(page);
  await page.locator('[data-f="exrest"]').first().fill('120');
  await closeSheet(page);
  await page.getByRole('button',{name:/Barbell row set 1 mark complete/}).click();
@@ -133,8 +136,11 @@ test('set types, RIR, and exercise rest survive autosave and session export',asy
 test('exercise default survives reload and hard-set count excludes warmups', async ({page})=>{
  await page.goto('/gym-tracker/');await enterSession(page);
  await openExerciseOptions(page,0);
+ await openSetup(page);
  await page.locator('[data-f="exrest"]').first().fill('135');
+ await openSetup(page);
  await page.locator('[data-f="increment"]').first().fill('2.5');
+ await openSetup(page);
  await page.locator('[data-act="incrementunit"]').first().selectOption('kg');
  await page.locator('[data-act="savedefault"]').first().click();
  await page.waitForTimeout(400);
@@ -154,10 +160,13 @@ test('exercise default survives reload and hard-set count excludes warmups', asy
 test('invalid exercise increment cannot replace a saved default', async ({page})=>{
  await page.goto('/gym-tracker/');await enterSession(page);
  await openExerciseOptions(page,0);
+ await openSetup(page);
  await page.locator('[data-f="exrest"]').first().fill('120');
+ await openSetup(page);
  await page.locator('[data-f="increment"]').first().fill('2.5');
  await page.locator('[data-act="savedefault"]').first().click();
  await expect(page.getByText('Exercise defaults saved')).toBeVisible();
+ await openSetup(page);
  await page.locator('[data-f="increment"]').first().fill('101');
  await page.locator('[data-act="savedefault"]').first().click();
  await expect(page.getByText(/Load increment must be/)).toBeVisible();
@@ -194,11 +203,13 @@ test('exercise defaults stay isolated for same-name rows in a custom workout', a
  await page.locator('[data-act="edsave"]').click();
  await expect(page.locator('.template-detail h2')).toHaveText('Two same names');await page.getByRole('button',{name:'Start workout'}).click();
  await openExerciseOptions(page,0);
+ await openSetup(page);
  await page.locator('[data-f="exrest"]').fill('180');
  await page.locator('[data-act="savedefault"]').click();
  await expect(page.getByText('Exercise defaults saved')).toBeVisible();
  await closeSheet(page);
  await openExerciseOptions(page,1);
+ await openSetup(page);
  await page.locator('[data-f="exrest"]').fill('75');
  await page.locator('[data-act="savedefault"]').click();
  await closeSheet(page);
@@ -291,7 +302,7 @@ test('an unticked set is left out by default',async({page})=>{
  await expect(include).not.toBeChecked();await expect(include).toBeEnabled();
  await expect(review.locator('.stat').first()).toContainText('1');
  await page.getByRole('button',{name:'Save session',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Workout complete',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:/^Workout (complete|saved)$/})).toBeVisible();
  const data=await readSnapshot(page);
  expect(data.sessions[0].exercises[0].sets.map(s=>[s.w,s.r])).toEqual([[60,8]]);
 });
@@ -311,7 +322,7 @@ test('the review checkbox includes sets that have reps but no tick',async({page}
  await include.uncheck();await expect(page.locator('.session-review-list')).not.toContainText('60 × 6');
  await include.check();
  await page.getByRole('button',{name:'Save session',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Workout complete',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:/^Workout (complete|saved)$/})).toBeVisible();
  const data=await readSnapshot(page);
  expect(data.sessions[0].exercises[0].sets.map(s=>[s.w,s.r,s.completed])).toEqual([[60,8,true],[60,6,true]]);
  expect(data.sessions[0].notes).toBe('Felt strong');
@@ -325,7 +336,7 @@ test('with nothing ticked the review includes the sets that have reps',async({pa
  // One sentence, and no checkbox that looks like a choice but can't be changed.
  await expect(page.getByRole('checkbox',{name:'Include them'})).toHaveCount(0);
  await page.getByRole('button',{name:'Save session',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Workout complete',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:/^Workout (complete|saved)$/})).toBeVisible();
  expect((await readSnapshot(page)).sessions[0].exercises[0].sets.map(s=>s.r)).toEqual([8]);
 });
 
@@ -409,7 +420,9 @@ test('dashboard filters training data and displays empty states',async({page})=>
 test('v4 backup round trip preserves paused timer and exercise settings',async({page})=>{
  await page.goto('/gym-tracker/');await enterSession(page);
  await openExerciseOptions(page,0);
+ await openSetup(page);
  await page.locator('[data-f="exrest"]').first().fill('125');
+ await openSetup(page);
  await page.locator('[data-f="increment"]').first().fill('2.5');
  await closeSheet(page);
  await page.getByRole('spinbutton',{name:/Barbell row set 1 reps/}).fill('8');

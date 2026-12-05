@@ -32,6 +32,17 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- Editing a built-in workout keeps its name and your units, and is titled Edit and the workout's name. If the workout is in your active plan, the plan uses your edited version from then on.
+- A workout's colour is one row on its page and in the editor; tap it to choose. Picking closes it, and custom colours are named by the workouts that use them. "No colour" leaves lists unmarked.
+- Very light and very dark colours, and yellow and white on the light screens, get an outline so they stay visible.
+- The finish screen says Workout saved, with how many planned sets you did, when you stopped early, and its barbell shows the plates you didn't load as outlines.
+- On a repeating plan the calendar counts workouts this month instead of a percentage of planned days, and a logged day is filled in its workout's colour as on Today's week.
+- The set menu starts with the weight, which shows what ticking will log, and folds set type, effort and rest under one line. Rest after a set uses the same choices as the other rest settings.
+- Exercise options puts the superset switch first and folds unit, counting and defaults under one line.
+- Ready-made plans shows the plan you're on and the ones that suit your answers; the rest are under More plans, grouped by days a week.
+- A rep target you still have to type sits in a dashed box; a number that ticking will log looks pencilled in.
+- Finish stays quiet until you've done a set. On a computer, Enter in a set's weight or reps ticks it and moves to the next set.
+- Built-in workout names follow the language, Lifts calls its third record Most volume in one session, and its fine print moved behind What these numbers mean.
 - The workout, the review before finishing and the summary are always dark, whatever the theme.
 - Logged days on Today's week take the colour of the workout you did, if it has one.
 - Ready-made plans marks the plan you're on as Your plan now, switches to a plan you already have instead of adding it twice, and gives only the best match a primary button.
@@ -153,6 +164,12 @@
 - History is a plain list: rows divided by lines, with a small workout-colour dot in place of a card with a coloured stripe. A set's notes read "60×8 (failure, 90s rest)" rather than being joined with dots, and a few other dot-joined lists use commas.
 
 ### Fixed
+- Exercise photos no longer turn black during a workout in the light theme.
+- Editing a built-in workout as a metric user no longer switches the copy to pounds.
+- The rest bar no longer covers Next after an exercise's last set, and Next scrolls the new exercise's name clear of the header.
+- The editor's column names stay in view while you scroll its exercises.
+- The weekly volume chart names its average under the chart instead of over a bar, small numbers use Instrument Sans so a 1 can't read as I, the Plan switch on a wide screen is as wide as the plan, and the library's muscle filter fades at its edge and steps aside when nothing matches.
+- History's list and calendar switch looks like the app's other switches, the setup watermark steps back on its list steps, "3 / 15" on Today stays on one line, and Arabic keeps Skip rest on one line.
 - Muscle counts in the exercise library now follow the type filter and the search, and muscles with nothing to show are hidden.
 - Setup asks you to check a body weight that looks unusual before saving it.
 - The tour no longer says the library has over 200 exercises, and names the Data and backups section correctly.

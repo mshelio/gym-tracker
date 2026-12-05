@@ -61,7 +61,7 @@ test('the workout session and the tour work in Arabic', async({page})=>{
  // A workout session is translated, while exercise names stay as they are in the catalog.
  await page.locator('nav.tabs [data-tab=plan]').click();
  await page.locator('.subnav [data-destination=library]').click();
- await page.locator('.template-card').filter({hasText:'Pull A'}).click();
+ await page.locator('.template-card').filter({hasText:'سحب A'}).click();
  await page.getByRole('button',{name:'ابدأ الحصة',exact:true}).click();
  await expect(page.locator('.session-toolbar')).toBeVisible();
  await expect(page.getByRole('button',{name:'إنهاء الحصة',exact:true})).toBeVisible();

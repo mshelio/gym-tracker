@@ -35,7 +35,7 @@ async function startTemplate(page,name){
 async function saveSession(page){
  await page.getByRole('button',{name:'Finish workout',exact:true}).click();
  await page.getByRole('button',{name:'Save session',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Workout complete',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:/^Workout (complete|saved)$/})).toBeVisible();
  await page.getByRole('button',{name:'History',exact:true}).click();
 }
 // Only ticked sets are saved: fill a set and tick its check button.
@@ -62,11 +62,15 @@ async function openExerciseOptions(page,index=0,group=''){
  await openDetails(page,`[data-exercise-id="${group==='x'?'extra':'base'}-${index}"]`);
  await page.locator(`[data-act="opensheet"][data-sheet="exercise"][data-g="${group}"][data-i="${index}"]`).click();
  await expect(page.getByRole('dialog')).toBeVisible();
+ await unfold(page,'exercise-setup');
 }
 async function openSetOptions(page,exercise,set){
  await page.getByRole('button',{name:`${exercise} set ${set} options`,exact:true}).click();
  await expect(page.getByRole('dialog')).toBeVisible();
+ await unfold(page,'set-kind');
 }
+// Sheets fold their less-used controls under one line; tests that use them open it first.
+async function unfold(page,key){const d=page.locator(`.sheet details[data-disclosure="${key}"]`);if(await d.count()&&!(await d.evaluate(el=>el.open)))await d.locator('summary').click();}
 async function closeSheet(page){
  await page.locator('.sheet [data-act="closesheet"]').click();
  await expect(page.locator('.sheet')).toHaveCount(0);
