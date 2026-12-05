@@ -11,7 +11,7 @@ test('schedule rows open the week editor and Manage schedules sits under the pla
  await page.goto('/gym-tracker/');
  await page.locator('nav.tabs [data-tab=plan]').click();
  await expect(page.locator('.plan-overview-head [data-act=manageschedules]')).toHaveCount(0);
- await expect(page.locator('.plan-overview .plan-manage')).toHaveText('Manage schedules');
+ await expect(page.locator('.plan-overview .plan-manage')).toHaveText('Your plans');
  await expect(page.locator('.plan-step__open .plan-step__go')).toHaveCount(7);
  await page.locator('.plan-step__open').first().click();
  await expect(page.getByRole('button',{name:/Save/}).first()).toBeVisible();

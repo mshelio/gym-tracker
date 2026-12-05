@@ -30,7 +30,7 @@ test('resuming a draft after its workout template changes preserves the original
  await expect(page.locator('.focused-exercise')).toHaveCount(6);
  await expect(page.locator('.workout-layout')).not.toContainText('earlier version of this workout');
  // The template's new first exercise opens first; move on to the kept one.
- await page.getByRole('button',{name:'Next · Incline barbell press',exact:true}).click();
+ await page.getByRole('button',{name:'Next: Incline barbell press',exact:true}).click();
  await expect(page.getByRole('spinbutton',{name:'Incline barbell press set 1 reps',exact:true})).toHaveValue('8');
  await expect(page.locator('.workout-layout')).toContainText('Standing overhead press');
  await expect(page.locator('.session-progress')).toContainText('0 / 18 sets done');
@@ -124,8 +124,8 @@ test('legacy auto-started drafts reopen paused and their backup retains the new 
 test('setup stays optional and schedule management belongs to Plan', { tag: ['@mobile-webkit'] },async({page})=>{
  await page.goto('/gym-tracker/');await expect(page.locator('nav.tabs button')).toHaveText(['Today','Plan','Progress']);
  await expect(page.locator('.plan-overview')).toHaveCount(0);await expect(page.locator('.focused-exercise')).toHaveCount(0);
- await page.locator('nav.tabs [data-tab="plan"]').click();await page.getByRole('button',{name:'Make your own schedule',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Your schedules'})).toBeVisible();await page.getByRole('button',{name:'Back to plan'}).click();
+ await page.locator('nav.tabs [data-tab="plan"]').click();await page.getByRole('button',{name:'Make your own plan',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Your plans'})).toBeVisible();await page.getByRole('button',{name:'Back to plan'}).click();
  await library(page);await page.locator('.template-card').filter({hasText:'Pull A'}).click();await expect(page.locator('.template-detail')).toContainText('Lat pulldown');await expect(page.locator('.resume-bar')).toHaveCount(0);
  await page.getByRole('button',{name:'Edit workout'}).click();await page.locator('[data-ed="name"]').fill('My pull');await page.getByRole('button',{name:'Save workout',exact:true}).click();
  await expect(page.locator('.template-detail h2')).toHaveText('My pull');await expect(page.locator('.resume-bar')).toHaveCount(0);

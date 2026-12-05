@@ -47,7 +47,7 @@ export function exerciseVideoSearchUrl(name){
 export function exerciseVideoLink(name,note=true,compact=false){
  const url=exerciseVideoSearchUrl(name);
  if(url&&compact)return `<a class="link-btn exercise-video-link is-compact" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${t("Find video demonstration for {name} on YouTube (opens in a new tab)",{name:esc(labelOf(name))})}">${t("Video")}</a>`;
- return url?`<div class="exercise-video"><a class="btn exercise-video-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${t("Find video demonstration for {name} on YouTube (opens in a new tab)",{name:esc(labelOf(name))})}">▶ ${t("Find video demonstration")}</a>${note?`<small class="muted">${t("YouTube search · opens a new tab · internet required")}</small>`:""}</div>`:"";
+ return url?`<div class="exercise-video"><a class="btn exercise-video-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${t("Find video demonstration for {name} on YouTube (opens in a new tab)",{name:esc(labelOf(name))})}">▶ ${t("Find video demonstration")}</a>${note?`<small class="muted">${t("Opens a YouTube search in a new tab. Needs internet.")}</small>`:""}</div>`:"";
 }
 export function exercisePhotoDetail(name, expanded=false, note=true){
  const photo=exerciseImageFor(name);
@@ -55,7 +55,7 @@ export function exercisePhotoDetail(name, expanded=false, note=true){
  const alt=photoAlt(name,photo);
  const shots=Array.from({length:photo.count},(_,n)=>`<figure><img src="${photoSrc(photo,n)}" alt="${n?t("{name}, end of the movement",{name:alt}):t("{name}, start of the movement",{name:alt})}" width="320" height="213" loading="lazy" decoding="async"><figcaption>${n?t("End"):t("Start")}</figcaption></figure>`).join("");
  const why=photo.note?esc(t(photo.note)):photo.relatedName?t("Related movement: {name}.",{name:esc(photo.relatedName)}):"";
- return `${exerciseVideoLink(name,note)}<details class="exercise-photo-detail" ${expanded?"open":""}><summary>${t("How to do it")}</summary><div class="exercise-shots">${shots}</div>${why?`<p class="muted">${why}</p>`:""}${photo.related?"":`<ol class="exercise-steps" data-steps="${esc(name)}" hidden></ol>`}<p class="muted">${t("Photos:")} <a href="https://github.com/yuhonas/free-exercise-db/tree/main/exercises/${photo.id}" target="_blank" rel="noopener noreferrer">Free Exercise DB</a></p></details>`;
+ return `<details class="exercise-photo-detail" ${expanded?"open":""}><summary>${t("How to do it")}</summary><div class="exercise-shots">${shots}</div>${why?`<p class="muted">${why}</p>`:""}${photo.related?"":`<ol class="exercise-steps" data-steps="${esc(name)}" hidden></ol>`}<p class="muted">${t("Photos:")} <a href="https://github.com/yuhonas/free-exercise-db/tree/main/exercises/${photo.id}" target="_blank" rel="noopener noreferrer">Free Exercise DB</a></p></details>${exerciseVideoLink(name,note)}`;
 }
 // Fills in the steps of any open photo detail. Safe to call after every render.
 export function hydrateExerciseSteps(root=document){

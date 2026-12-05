@@ -180,7 +180,7 @@ select:hover{border-color:var(--muted)}
 @media(forced-colors:active){select{appearance:auto;-webkit-appearance:auto;background-image:none;padding-inline-end:14px}}
 .toggle-row,.setting-row{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:56px;padding:6px 14px;border-radius:var(--radius-sm);background:var(--sunk);font-weight:500;cursor:pointer}
 .setting-row select{width:min(168px,48%);flex-shrink:0}
-.settings-form .setting-row{background:none;border-radius:0;padding-inline:0;border-bottom:1px solid var(--line)}
+.settings-form .setting-row,.settings-profile .setting-row{background:none;border-radius:0;padding-inline:0;border-bottom:1px solid var(--line)}
 .settings-form .setting-row:last-child{border-bottom:0}
 [data-app-version]{display:flex;flex-direction:column;gap:2px}
 .app-build{font-size:var(--fs-xs);color:var(--muted)}
@@ -1119,7 +1119,9 @@ input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:1.2em}
 @media(prefers-reduced-motion:reduce){.pk-day{transition:none}}
 
 /* Exercise encyclopedia grouped by primary muscle. */
-.exercise-group-nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:4px -2px 6px;padding:2px 2px 8px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+.exercise-group-nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:4px -2px 6px;padding:2px 2px 8px}
+@media (min-width:768px){.exercise-group-nav{flex-wrap:wrap;overflow-x:visible}}
+.exercise-addto{align-self:flex-start;justify-self:start;margin-top:4px}
 .exercise-group-nav::-webkit-scrollbar{display:none}
 .exercise-group-nav .chip-btn{flex:none;min-height:44px;border-radius:var(--pill);font-size:var(--fs-s)}
 .exercise-group-nav .chip-btn span{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
@@ -1475,7 +1477,7 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .welcome-actions:has(.welcome-back)::before{background:linear-gradient(to bottom,transparent,rgba(14,17,20,.97) 18px)}
 .welcome-places .chip-btn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 .welcome-pick{position:relative}
-.welcome-pick[data-welcome-equip]::after{content:"";flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line-strong);margin-inline-start:auto}
+.welcome-pick[data-welcome-equip]::after{content:"";flex:none;width:22px;height:22px;border-radius:var(--radius-xs);border:2px solid var(--line-strong);margin-inline-start:auto}
 .welcome-pick[data-welcome-equip].is-on::after{border-color:var(--accent);background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/14px no-repeat}
 /* Critique batch 2 */
 .field-label input[aria-invalid="true"],.field-pair input[aria-invalid="true"]{border-color:var(--danger,#b42318);box-shadow:inset 0 0 0 1px var(--danger,#b42318)}
@@ -1517,9 +1519,11 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 /* Ready-made plans: one list surface, each plan a row with its facts, blurb, week and a look inside. */
 .plan-links{display:flex;flex-wrap:wrap;gap:4px 20px}
 .plan-group-title{margin:12px 0 0;font-size:var(--fs-m)}
-.plan-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
-.plan-row{display:flex;flex-direction:column;gap:8px;padding:18px}
-.plan-row+.plan-row{border-top:1px solid var(--line)}
+.plan-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.plan-row{display:flex;flex-direction:column;gap:8px;padding:18px 0;border-bottom:1px solid var(--line)}
+.plan-row.is-current h3{color:var(--accent-text)}
+.plan-current{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:700;color:var(--accent-text)}
+.plan-current svg{width:18px;height:18px}
 .plan-row h3{margin:0;font:800 condensed var(--fs-xl)/1.05 var(--display)}
 .plan-facts{margin:6px 0 0;font-size:var(--fs-s);font-weight:600}
 .plan-row>.muted{margin:0;max-width:60ch}

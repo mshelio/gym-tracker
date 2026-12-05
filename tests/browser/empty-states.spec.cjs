@@ -14,7 +14,7 @@ test('empty Plan offers a ready-made plan, your own schedule, or browsing workou
  await page.goto('/gym-tracker/');
  await page.locator('nav.tabs [data-tab=plan]').click();
  const empty=page.locator('.plan-overview.is-empty');
- await expect(empty.getByRole('button',{name:'Make your own schedule',exact:true})).toBeVisible();
+ await expect(empty.getByRole('button',{name:'Make your own plan',exact:true})).toBeVisible();
  await empty.getByRole('button',{name:'Browse workouts',exact:true}).click();
  await expect(page.locator('.template-card').first()).toBeVisible();
 });

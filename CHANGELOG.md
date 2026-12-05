@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Switching to a ready-made plan can be undone from the toast, which also says your old plan is still in Your plans.
+- Any exercise in the library can be added to one of your own workouts with Add to a workout.
+- Settings › You can change your goal, where you train, days a week and time per workout, as well as your experience.
 - Ten ready-made plans on the Plan tab, from full body for beginners to dumbbells at home, no equipment, one kettlebell, upper and lower, push pull legs, barbell strength, glutes and legs, and shoulders and arms. Picking one adds its workouts and its week, and plans that suit your setup answers come first.
 - Setup now asks your first name and body weight (both optional), how much you've lifted before, and up to two areas to focus on. Today greets you by name, and the weight starts your body log.
 - Setup and Settings let you go easy on knees, lower back, shoulders or wrists: exercises that load them are swapped for gentler ones in suggested workouts and ready-made plans, and each swap says what it replaced.
@@ -26,6 +29,11 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- Ready-made plans marks the plan you're on as Your plan now, switches to a plan you already have instead of adding it twice, and gives only the best match a primary button.
+- The Plan tab calls everything a plan: Your plans lists your saved plans first, with the ways to make a new one underneath.
+- Setup starts with a full gym ticked, uses tick boxes for equipment, and builds alternating Full body A and B workouts for two or three days a week.
+- An exercise's details show its photos and steps first; editing its muscles is a quiet link at the end.
+- On wide screens the muscle filters in the exercise library wrap instead of scrolling sideways.
 - Suggested workouts from setup follow your experience: beginners start on machines and cables, and experienced lifters get free weights first with an extra set on the big lifts.
 - Exercise photos are no longer part of the app download. The photos of the workouts in your plan download once the app is installed, so the gym still works offline; any other photo downloads the first time you open it and is kept.
 - Plan › Workouts is one list instead of a grid of identical cards. Each row has a coloured stripe for the workout type, the name, how many exercises and about how long it takes, and when you last did it (or Not done yet).
@@ -140,6 +148,11 @@
 - History is a plain list: rows divided by lines, with a small workout-colour dot in place of a card with a coloured stripe. A set's notes read "60×8 (failure, 90s rest)" rather than being joined with dots, and a few other dot-joined lists use commas.
 
 ### Fixed
+- Muscle counts in the exercise library now follow the type filter and the search, and muscles with nothing to show are hidden.
+- Setup asks you to check a body weight that looks unusual before saving it.
+- The tour no longer says the library has over 200 exercises, and names the Data and backups section correctly.
+- The New badge in setup is translated, and the focus and go-easy chips say which group they belong to for screen readers.
+- Middle dots are gone from the remaining labels, such as Next: in a workout and the YouTube note.
 - Logged sets such as "80 × 7" no longer break across two lines.
 - The weekly volume average label no longer sits on top of the tallest bar.
 - "Back to plan" uses the same drawn arrow as every other Back button.

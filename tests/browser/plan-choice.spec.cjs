@@ -14,14 +14,14 @@ test('fresh start offers an unselected custom workout and never selects PPL',asy
 });
 test('PPL is opt-in and turning off a plan survives a reload',async({page})=>{
  await page.goto('/gym-tracker/');await schedules(page);
- await expect(page.getByText('No active schedule. Choose a saved plan or create your own.')).toBeVisible();
+ await expect(page.getByText('No plan in use. Pick one below or make a new one.')).toBeVisible();
  await page.locator('[data-act=activateschedule][data-id=starter-ppl]').click();
  await page.locator('nav.tabs [data-tab=home]').click();
  await expect(page.locator('.today-workout h2')).toHaveText('Pull A');
  await page.reload();
  await expect(page.locator('.today-workout h2')).toHaveText('Pull A');
- await schedules(page);await page.getByRole('button',{name:'Train without a schedule'}).click();
- await expect(page.locator('#toast')).toHaveText('No active schedule. Choose workouts freely.');
+ await schedules(page);await page.getByRole('button',{name:'Train without a plan'}).click();
+ await expect(page.locator('#toast')).toHaveText('No plan in use. Choose workouts freely.');
  await page.reload();
  await expect(page.locator('.today-workout h2')).toHaveText('Choose how you train');
  await expect(page.locator('.resume-bar')).toHaveCount(0);

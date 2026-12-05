@@ -43,7 +43,7 @@ test('first run: language, unit, goal, equipment and schedule, then the five-ste
  await next(page).click();
 
  await expect(title(page)).toHaveText('Do you already have a plan?');
- await expect(welcome(page).getByRole('button',{name:/^NEW No, I'm new/})).toHaveAttribute('aria-pressed','true');
+ await expect(welcome(page).getByRole('button',{name:/^New No, I'm new/i})).toHaveAttribute('aria-pressed','true');
  await welcome(page).getByRole('button',{name:'Back',exact:true}).click();
  await expect(welcome(page).getByRole('button',{name:'Imperial'})).toHaveAttribute('aria-pressed','true');
  await next(page).click();
@@ -65,10 +65,10 @@ test('first run: language, unit, goal, equipment and schedule, then the five-ste
  await expect(welcome(page)).toContainText('6 of 10');
  await next(page).click();
 
- // Nothing ticked: the standard gym.
+ // A full gym is ticked to start with, so the screen shows what will be built.
  await expect(title(page)).toHaveText('Where do you train?');
  await expect(welcome(page)).toContainText('7 of 10');
- await expect(welcome(page)).toContainText("Nothing ticked yet, so we'll plan for a standard gym.");
+ await expect(welcome(page).getByRole('button',{name:/^Machines/})).toHaveAttribute('aria-pressed','true');
  await next(page).click();
 
  await expect(title(page)).toHaveText('How often can you train?');
@@ -88,7 +88,7 @@ test('first run: language, unit, goal, equipment and schedule, then the five-ste
  await expect(welcome(page)).toHaveCount(0);
 
  // The plan starts on the day it was set up, so Today offers the workout, and no day before it counts as unlogged.
- await expect(page.locator('.today-workout h2')).toHaveText('Full body');
+ await expect(page.locator('.today-workout h2')).toHaveText('Full body A');
  await expect(page.locator('.week-day.is-unlogged')).toHaveCount(0);
  await expect(page.locator('.backup-reminder')).toHaveCount(0);
  const card=tourCard(page);
@@ -139,21 +139,20 @@ test('Arabic chosen on the first screen carries through setup and the tour',asyn
 test('ticked equipment tailors the first workout, and a gym with machines gets no barbell lifts',async({page})=>{
  await page.goto('/gym-tracker/');
  for(let i=0;i<6;i++)await next(page).click();
- await welcome(page).getByRole('button',{name:/^Machines/}).click();
+ // A full gym starts ticked; untick everything but the machines.
+ for(const name of [/^Cable station/,/^Dumbbells/,/^Barbell and rack/,/^Pull-up bar/])await welcome(page).getByRole('button',{name}).click();
  await expect(welcome(page).getByRole('button',{name:/^Machines/})).toHaveAttribute('aria-pressed','true');
- await welcome(page).getByRole('button',{name:/^Dumbbells/}).click();
- await welcome(page).getByRole('button',{name:/^Dumbbells/}).click();
  await expect(welcome(page).getByRole('button',{name:/^Dumbbells/})).toHaveAttribute('aria-pressed','false');
  await next(page).click();await next(page).click();await next(page).click();
- await expect(welcome(page).locator('.welcome-lineup li > span')).toHaveText(['Leg press','Machine chest press','Machine row','Assisted pull-up machine','Seated leg curl','Crunch']);
+ await expect(welcome(page).locator('.welcome-lineup').first().locator('li > span')).toHaveText(['Leg press','Machine chest press','Machine row','Assisted pull-up machine','Seated leg curl','Crunch']);
  await welcome(page).getByRole('button',{name:'Skip the tour'}).click();
  await expect(welcome(page)).toHaveCount(0);
- await expect(page.locator('.today-workout h2')).toHaveText('Full body');
+ await expect(page.locator('.today-workout h2')).toHaveText('Full body A');
  // Today's card shows counts and photos, not names, so check the saved workout in Plan.
  await expect(page.locator('.today-workout')).toContainText('6exercises');
  await page.locator('nav.tabs [data-tab=plan]').click();
  await page.locator('.subnav [data-destination=library]').click();
- await page.locator('.template-card').filter({has:page.getByText('Full body',{exact:true})}).click();
+ await page.locator('.template-card').filter({has:page.getByText('Full body A',{exact:true})}).click();
  await expect(page.locator('.template-exercises strong')).toHaveText(['Leg press','Machine chest press','Machine row','Assisted pull-up machine','Seated leg curl','Crunch']);
  await expect(page.locator('.template-exercises')).not.toContainText('Back squat');
 });
@@ -190,7 +189,7 @@ test('no equipment plans body-weight moves only',async({page})=>{
  await expect(welcome(page)).toContainText('Your plan will use body-weight moves you can do anywhere.');
  await next(page).click();await next(page).click();await next(page).click();
  const lineup=welcome(page).locator('.welcome-lineup li > span');
- await expect(lineup.filter({hasText:/^Push-up$/})).toHaveCount(1);
+ await expect(welcome(page).locator('.welcome-lineup').first().locator('li > span').filter({hasText:/^Push-up$/})).toHaveCount(1);
  for(const name of await lineup.allTextContents())expect(name).not.toMatch(/Machine|Cable|Barbell|Dumbbell|Lat pulldown|Leg press|Goblet/);
 });
 

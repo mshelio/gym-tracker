@@ -762,7 +762,7 @@ test('exercise search filters default workouts without modifying saved drafts',a
  await expect(page.locator('.exercise-library li:visible').filter({has:page.getByText('Lat pulldown',{exact:true})})).not.toHaveCount(0);
  await search.fill('unmatched exercise xyz');
  await expect(page.getByText('No matching exercises.')).toBeVisible();
- await page.getByRole('button',{name:'Clear search'}).click();
+ await search.fill('');
  await enterSession(page);
  await expect(page.locator('[data-save-status]')).toHaveAttribute('data-state','saved');
  await page.reload();await enterSession(page);
