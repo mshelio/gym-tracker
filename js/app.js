@@ -509,7 +509,8 @@ function dashboardWeek(){
 }
 // A workout's colour is the person's choice: a few plate colours to pick from, or none.
 // The stored workout type only carries a starting colour (ready-made plans arrive coloured); a choice the
-// type can't hold (blue, white) is kept on this device under COLOUR_KEY. Nothing is named push, pull or legs.
+// type can't hold (blue, white, or a custom colour) is kept on this device under COLOUR_KEY. Nothing is named
+// push, pull or legs. A custom colour is stored as "c-rrggbb" and gets its classes from customColourStyles().
 const COLOURS=[["red","Red"],["yellow","Yellow"],["green","Green"],["blue","Blue"],["white","White"],["none","No colour"]];
 const COLOUR_IDS=new Set(COLOURS.map(c=>c[0])),COLOUR_FROM_TYPE={push:"red",pull:"yellow",legs:"green"},TYPE_FROM_COLOUR={red:"push",yellow:"pull",green:"legs"};
 const COLOUR_KEY="gt-colours";let colourCache=null;
@@ -517,7 +518,20 @@ function colourMap(){if(colourCache)return colourCache;try{colourCache=JSON.pars
 function saveColourMap(m){colourCache=m;try{localStorage.setItem(COLOUR_KEY,JSON.stringify(m));}catch{}}
 // Built-in workouts start without a colour; an own workout's type holds the colour its owner picked.
 const defaultColour=(id,type)=>BASE_DAY[id]?"none":COLOUR_FROM_TYPE[type]||"none";
-function colourFor(id,type){const o=colourMap()[id];return COLOUR_IDS.has(o)?o:defaultColour(id,type);}
+const isColour=k=>COLOUR_IDS.has(k)||/^c-[0-9a-f]{6}$/.test(k||"");
+const toColourKey=v=>/^#[0-9a-f]{6}$/i.test(v||"")?"c-"+v.slice(1).toLowerCase():v;
+function colourFor(id,type){const o=colourMap()[id];return isColour(o)?o:defaultColour(id,type);}
+// Every custom colour in use, oldest first, so the picker can offer them again for other workouts.
+const customColours=()=>[...new Set([...Object.values(colourMap()),toColourKey(S.editing?.color)].filter(k=>/^c-/.test(k||"")))];
+// Readable companions for a custom colour on chalk and iron: text mixes toward ink, the soft fill toward the
+// surface, and a solid fill takes whichever of white or ink reads better on it.
+function customColourStyles(){
+ if(typeof document.getElementById!=="function"||!document.head)return;
+ const el=document.getElementById("custom-colours")||document.head.appendChild(Object.assign(document.createElement("style"),{id:"custom-colours"}));
+ const css=customColours().map(k=>{const h="#"+k.slice(2),[r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(c=>c<=.03928?c/12.92:((c+.055)/1.055)**2.4),L=.2126*r+.7152*g+.0722*b,ink=(1.05)/(L+.05)>=(L+.05)/(.0065+.05)?"#fff":"#101316";
+  return `.type-${k},.plate-${k}{--type:${h};--plate:${h};--plate-ink:${ink};--type-text:color-mix(in srgb,${h} 62%,var(--ink));--type-soft:color-mix(in srgb,${h} 18%,var(--surface))}`+(L>.7?`.swatch.type-${k},.type-${k} .stripe,.type-${k} .dot,.type-${k} .hist-dot,.calendar-legend i.type-${k},.calendar-mark.type-${k},.week-dot.plate-${k},.week-day.plate-${k}.completed strong{box-shadow:inset 0 0 0 1.5px var(--line-strong)}`:"");}).join("");
+ if(el.textContent!==css)el.textContent=css;
+}
 const colourOf=w=>w?colourFor(w.id,w.type):"none";
 const sessionColour=s=>{const d=getDay(s.dayId);return d?colourOf(d):colourFor(s.dayId,s.type);};
 // Records a colour for a workout: in its type when the type can hold it, otherwise on this device.
@@ -1054,7 +1068,7 @@ let keptPhotos="";
 function keepPlanPhotos(){try{const sw=navigator.serviceWorker?.controller;if(!sw)return;const urls=exercisePhotoUrls([...new Set(allDays().flatMap(d=>(d.ex||[]).flatMap(e=>[e.n,...(e.alt||[])])))]);const sig=urls.join("|");if(sig===keptPhotos)return;keptPhotos=sig;sw.postMessage({type:"KEEP_PHOTOS",urls});}catch{}}
 try{navigator.serviceWorker?.addEventListener("controllerchange",()=>{keptPhotos="";keepPlanPhotos();});}catch{}
 function render(){
-  syncMuscleLinks();keepPlanPhotos();  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === (TAB_FOR[S.tab] || S.tab) ? "page" : "false"));
+  customColourStyles();syncMuscleLinks();keepPlanPhotos();  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === (TAB_FOR[S.tab] || S.tab) ? "page" : "false"));
   document.querySelector(".settings-launch")?.setAttribute?.("aria-current",S.tab==="more"||S.tab==="data"?"page":"false");
   const active = document.activeElement, key = active && active.dataset ? active.dataset.key : null;
   const mapFocus = S.tab==="progress" && active?.matches?.(".muscle-map [data-muscle]") ? {muscle:active.dataset.muscle,id:active.id} : null;
@@ -1554,10 +1568,14 @@ function viewLog(){
 // The colour choice, shared by the editor and a workout's page. Plate colours, with a suggestion for those who split by push, pull and legs.
 function colourPicker(current,attr,name){
  const opts=COLOURS.map(([k,label])=>`<label class="choice"><input type="radio" name="${name}" ${attr} value="${k}" ${current===k?"checked":""}><span class="swatch type-${k}" aria-hidden="true"></span>${t(label)}</label>`).join("");
- return `<fieldset class="colour-pick"><legend class="eyebrow">${t("Colour")}</legend><div class="colors">${opts}</div><p class="muted colour-hint">${t("Only you decide what a colour means. For reference, many lifters use red for push, yellow for pull and green for legs.")}</p></fieldset>`;
+ const mine=[...new Set([...customColours(),...(/^c-/.test(current)?[current]:[])])].map(k=>`<label class="choice colour-own"><input type="radio" name="${name}" ${attr} value="#${k.slice(2)}" ${current===k?"checked":""} aria-label="${t("Custom colour {hex}",{hex:"#"+k.slice(2)})}"><span class="swatch type-${k}" aria-hidden="true"></span></label>`).join("");
+ const seed=/^c-/.test(current)?"#"+current.slice(2):"#8a4fd8";
+ const add=`<label class="choice colour-add"><input type="color" ${attr} value="${seed}" aria-label="${t("Add a custom colour")}"><span>${icon('plus')} ${t("Custom")}</span></label>`;
+ return `<fieldset class="colour-pick"><legend class="eyebrow">${t("Colour")}</legend><div class="colors">${opts}${mine}${add}</div><p class="muted colour-hint">${t("Only you decide what a colour means. For reference, many lifters use red for push, yellow for pull and green for legs.")}</p></fieldset>`;
 }
-async function setWorkoutColour(id,colour){
- if(!COLOUR_IDS.has(colour))return;
+async function setWorkoutColour(id,value){
+ const colour=toColourKey(value);
+ if(!isColour(colour))return;
  const c=S.custom.find(x=>x.id===id);
  if(c){const type=TYPE_FROM_COLOUR[colour]||"other";if(c.type!==type)await putCustom(S.custom.map(x=>x.id===id?{...x,type}:x));rememberColour(id,colour,type);}
  else if(BASE_DAY[id])rememberColour(id,colour,BASE_DAY[id].type);
@@ -1570,7 +1588,7 @@ function calendarLegend(days){
 }
 function viewEditor(){
   const w = S.editing, isNew = !S.custom.some(c => c.id === w.id);
-  const colors = colourPicker(w.color||colourOf(w),'data-ed="color"',"edcolour");
+  const colors = colourPicker(isColour(toColourKey(w.color))?toColourKey(w.color):colourOf(w),'data-ed="color"',"edcolour");
   const rows = w.ex.map((e, i) => { const m=measureOf(e),word=measureWordText(m,distanceUnitOf(e)),cap=MEASURE_CAP[m],linked=e.supersetNext&&i<w.ex.length-1,inGroup=linked||w.ex[i-1]?.supersetNext;
     return `<div class="edrow ${inGroup?"edrow-superset":""} ${linked?"edrow-linked":""}" data-exercise-search-item="${esc(exSearch([e.n]))}">
       <input type="text" aria-label="${t("Exercise {index} name",{index:i+1})}" list="exercise-name-suggestions" placeholder="${t("Exercise name")}" data-ef="n" data-i="${i}" data-key="ed-n-${i}" value="${esc(e.n)}">
@@ -2413,7 +2431,7 @@ $("#app").addEventListener("change", async e => {
   if(tg.dataset.scheduleDay!=null && S.scheduleEditing){S.scheduleEditing.days[+tg.dataset.scheduleDay]=tg.value || null;render();return;}
   if(tg.hasAttribute?.("data-schedule-cursor") && S.scheduleEditing){S.scheduleEditing.cursor=+tg.value;return;}
   if (tg.id === "programFile" && tg.files?.[0]) { useProgramFile(tg.files[0]); return; }
-  if (tg.dataset.ed === "color" && S.editing) { S.editing.color = tg.value; return; }
+  if (tg.dataset.ed === "color" && S.editing) { S.editing.color = tg.value; if(tg.type==="color")render(); return; }
   if (tg.dataset.colourfor) { setWorkoutColour(tg.dataset.colourfor,tg.value).then(render).catch(()=>toast(t("Couldn't save. Try again."))); return; }
   if (tg.dataset.act === "variant") { const de = getDraft(S.dayId).ex[+tg.dataset.i]; if(de.name!==tg.value){de.name=tg.value;de.exerciseId=resolveExerciseIdentity(tg.value)||undefined;} de.unit = unitFor(tg.value, getDay(S.dayId)); saveDrafts(); render(); }
   if (tg.id === "bUnit") { S.bodyUnit = tg.value; return; }
@@ -2783,7 +2801,7 @@ async function saveWorkout(btn){
   capSupersets(ex);
   if (!name) { toast(t("Give the workout a name.")); return; }
   if (!ex.length) { toast(t("Add at least one exercise.")); return; }
-  const colour = COLOUR_IDS.has(w.color) ? w.color : colourOf(w);
+  const colour = isColour(toColourKey(w.color)) ? toColourKey(w.color) : colourOf(w);
   const clean = { id: w.id, name: name.slice(0,30), type: TYPE_FROM_COLOUR[colour] || "other", unit: w.unit === "kg" ? "kg" : "lb", ex };
   btn.disabled = true; btn.textContent = t("Saving…");
   try {

@@ -1581,3 +1581,9 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .colour-pick .swatch{width:16px;height:16px}
 .colour-hint{margin:0;font-size:var(--fs-s)}
 .template-detail .colour-pick{margin:12px 0 4px}
+.colour-own{padding:6px}
+.colour-own .swatch{width:24px;height:24px}
+.colour-add{position:relative;gap:6px}
+.colour-add input[type=color]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.colour-add svg{width:16px;height:16px;vertical-align:-3px}
+.colour-add:focus-within{outline:2px solid var(--focus);outline-offset:2px}

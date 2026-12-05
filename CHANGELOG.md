@@ -4,7 +4,7 @@
 
 ### Added
 - A new look, chalk and iron: names and numbers are set in Big Shoulders Display, which reads like plate lettering, and every colour is a competition plate.
-- Each workout can have a colour you pick: red, yellow, green, blue, white or none. Pick it on the workout's page or in the editor; it shows on Today, the week, Plan, History and the calendar, whose key names your workouts. Nothing is coloured until you choose, and the app no longer labels workouts push, pull or legs. Red, yellow and green on your own workouts go into backups; blue, white and colours on the built-in workouts stay on this device.
+- Each workout can have a colour you pick: red, yellow, green, blue, white, none, or any colour of your own with Custom. A colour you add is offered again on your other workouts. Pick it on the workout's page or in the editor; it shows on Today, the week, Plan, History and the calendar, whose key names your workouts. Nothing is coloured until you choose, and the app no longer labels workouts push, pull or legs. Red, yellow and green on your own workouts go into backups; blue, white, custom colours and colours on the built-in workouts stay on this device.
 - The workout meter is now a barbell: each exercise is a plate on both sleeves, heaviest first, and it fills as you tick sets.
 - Switching to a ready-made plan can be undone from the toast, which also says your old plan is still in Your plans.
 - Any exercise in the library can be added to one of your own workouts with Add to a workout.
