@@ -2,7 +2,7 @@
    Two places: chalk (a chalk-white page, white surfaces, ink text) for planning and looking
    back, and iron (the dark theme's colours) for training: setup, the workout, rest and the
    summary are always iron. Every colour is a competition plate: blue, the 20 kg plate, is the
-   action colour; push, pull and legs take red (25), yellow (15) and green (10). Names and
+   action colour, and each workout wears the plate colour its owner picks (or none). Names and
    numbers are set in Big Shoulders Display, which reads like plate lettering; Instrument Sans
    is for reading. Sentence case throughout. */
 
@@ -18,6 +18,12 @@
  --push:#d7322a;--pull:#e2ab12;--legs:#1e9a52;--other:#7d838c;
  --push-text:#b3271a;--pull-text:#8a5d00;--legs-text:#0f6b40;--other-text:#5b626a;
  --push-soft:#fde8e4;--pull-soft:#fbf0d2;--legs-soft:#dff3e8;--other-soft:#e3e6e0;
+ /* Workout colours: dot, text, soft background, and ink on a solid fill. */
+ --c-red:#d7322a;--c-red-text:#b3271a;--c-red-soft:#fde8e4;--c-red-ink:#fff;
+ --c-yellow:#e2ab12;--c-yellow-text:#8a5d00;--c-yellow-soft:#fbf0d2;--c-yellow-ink:#1a1400;
+ --c-green:#1e9a52;--c-green-text:#0f6b40;--c-green-soft:#dff3e8;--c-green-ink:#06170d;
+ --c-blue:#3a63d8;--c-blue-text:#2443a8;--c-blue-soft:#e3e9fd;--c-blue-ink:#fff;
+ --c-white:#f7f7f2;--c-white-text:#4a5058;--c-white-soft:#ecece6;--c-white-ink:#15181b;
  --warn:#9a4a12;--warn-soft:#fdeee3;--danger:#b3261e;--danger-soft:#fbe9e7;
  --ok:#0f6b40;--focus:#1d45f5;--heat:#1d45f5;
  --shadow:0 18px 44px -12px rgba(16,19,22,.28);--overlay:rgba(16,19,22,.42);
@@ -40,6 +46,11 @@
  --push:#ff5a4a;--pull:#f0b429;--legs:#3fc287;--other:#9aa2aa;
  --push-text:#ff9488;--pull-text:#f5c95a;--legs-text:#6fd9a5;--other-text:#9aa2aa;
  --push-soft:#3a1714;--pull-soft:#33270a;--legs-soft:#11301f;--other-soft:#252a30;
+ --c-red:#ff5a4a;--c-red-text:#ff9488;--c-red-soft:#3a1714;--c-red-ink:#1a0503;
+ --c-yellow:#f0b429;--c-yellow-text:#f5c95a;--c-yellow-soft:#33270a;--c-yellow-ink:#1a1400;
+ --c-green:#3fc287;--c-green-text:#6fd9a5;--c-green-soft:#11301f;--c-green-ink:#06170d;
+ --c-blue:#7d97ff;--c-blue-text:#a9bbff;--c-blue-soft:#1a2448;--c-blue-ink:#0a1030;
+ --c-white:#ecede8;--c-white-text:#ecede8;--c-white-soft:#2a2e33;--c-white-ink:#15181b;
  --warn:#ffc2a0;--warn-soft:#2a1a10;--danger:#ff8a80;--danger-soft:#3a1715;
  --ok:#6fd9a5;--focus:#9db0ff;--heat:#6f8aff;
  --shadow:0 18px 44px -12px rgba(0,0,0,.6);--overlay:rgba(0,0,0,.62);
@@ -49,10 +60,14 @@
 @supports (transition-timing-function:linear(0,1)){
  :root{--ease-pop:cubic-bezier(.34,1.2,.64,1)}
 }
-.type-pull{--type:var(--pull);--type-text:var(--pull-text);--type-soft:var(--pull-soft)}
-.type-push{--type:var(--push);--type-text:var(--push-text);--type-soft:var(--push-soft)}
-.type-legs{--type:var(--legs);--type-text:var(--legs-text);--type-soft:var(--legs-soft)}
-.type-other,.type-rest{--type:var(--other);--type-text:var(--other-text);--type-soft:var(--other-soft)}
+.type-red,.plate-red{--type:var(--c-red);--type-text:var(--c-red-text);--type-soft:var(--c-red-soft);--plate:var(--c-red);--plate-ink:var(--c-red-ink)}
+.type-yellow,.plate-yellow{--type:var(--c-yellow);--type-text:var(--c-yellow-text);--type-soft:var(--c-yellow-soft);--plate:var(--c-yellow);--plate-ink:var(--c-yellow-ink)}
+.type-green,.plate-green{--type:var(--c-green);--type-text:var(--c-green-text);--type-soft:var(--c-green-soft);--plate:var(--c-green);--plate-ink:var(--c-green-ink)}
+.type-blue,.plate-blue{--type:var(--c-blue);--type-text:var(--c-blue-text);--type-soft:var(--c-blue-soft);--plate:var(--c-blue);--plate-ink:var(--c-blue-ink)}
+.type-white,.plate-white{--type:var(--c-white);--type-text:var(--c-white-text);--type-soft:var(--c-white-soft);--plate:var(--c-white);--plate-ink:var(--c-white-ink)}
+.type-none,.type-other,.type-rest{--type:var(--other);--type-text:var(--other-text);--type-soft:var(--other-soft)}
+/* A white plate needs an edge to show on chalk. */
+.swatch.type-white,.type-white .stripe,.type-white .dot,.type-white .hist-dot,.calendar-legend i.type-white,.calendar-mark.type-white,.week-dot.plate-white,.week-day.plate-white.completed strong{box-shadow:inset 0 0 0 1.5px var(--line-strong)}
 
 /* ---------- base ---------- */
 *,*::before,*::after{box-sizing:border-box}
@@ -251,7 +266,6 @@ caption{text-align:start;font-weight:600;padding-bottom:8px}
 .week-day small svg{width:15px;height:15px;stroke-width:3;color:var(--accent-text)}
 .week-day.completed strong{background:var(--accent);color:var(--accent-ink)}
 .week-dot{display:block;width:9px;height:9px;border-radius:50%;background:var(--plate,var(--other))}
-.week-dot.plate-push{--plate:var(--push)}.week-dot.plate-pull{--plate:var(--pull)}.week-dot.plate-legs{--plate:var(--legs)}
 .week-day.is-unlogged .week-dot,.week-dot.is-hollow{background:none;box-shadow:inset 0 0 0 2px var(--plate,var(--control))}
 .week-day.is-unlogged strong{color:var(--muted)}
 .week-note{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0 0;font-size:var(--fs-xs);color:var(--muted)}
@@ -813,7 +827,6 @@ h1,h2,h3,.display-title,.section-title,.tile-title,.metric-value,.hero h2,.page-
 .week-heading .icon-btn{background:none;border-color:transparent}
 .week-day strong{border-radius:var(--radius-sm)}
 .week-day.completed strong{background:var(--plate,var(--ink));color:var(--plate-ink,var(--bg))}
-.week-day.plate-push{--plate:var(--push);--plate-ink:#fff}.week-day.plate-pull{--plate:var(--pull);--plate-ink:#1a1400}.week-day.plate-legs{--plate:var(--legs);--plate-ink:#06170d}
 .week-day small svg{color:var(--ink)}
 .home-metrics{gap:20px}
 .tile{background:none;border:0;border-top:1px solid var(--line-strong);border-radius:0;padding:14px 2px}
@@ -1324,7 +1337,8 @@ html[data-input=pointer] .pk-option:focus-visible{box-shadow:none}
 .hero-plate .bore{stroke-width:7}
 .hero-plate text{fill:currentColor;font:800 var(--fs-2xl)/1 var(--display);font-stretch:75%;letter-spacing:.14em;text-transform:uppercase}
 .hero>:not(.hero-plate){position:relative}
-.hero.type-other .hero-plate,.hero.is-rest .hero-plate{color:var(--ink);opacity:.13}
+.hero.type-none .hero-plate,.hero.is-rest .hero-plate{color:var(--ink);opacity:.13}
+.hero.type-white .hero-plate{color:var(--ink);opacity:.18}
 .hero.is-active .hero-plate{color:var(--accent-ink);opacity:.2}
 @media(min-width:760px){.hero-plate{width:300px;height:300px;inset-inline-end:-96px;top:-30px}}
 
@@ -1562,3 +1576,8 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .settings-profile .setting-row input{max-width:220px}
 /* Weights and reps are numbers you read at a glance between sets: plate lettering. */
 .workout-set-row input{font-family:var(--display);font-weight:800;font-size:var(--fs-xl);font-variant-numeric:tabular-nums}
+.colour-pick{border:0;margin:0;padding:0;min-width:0;display:grid;gap:8px}
+.colour-pick legend{padding:0;margin-bottom:8px}
+.colour-pick .swatch{width:16px;height:16px}
+.colour-hint{margin:0;font-size:var(--fs-s)}
+.template-detail .colour-pick{margin:12px 0 4px}

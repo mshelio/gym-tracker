@@ -22,8 +22,11 @@ test('the week strip tells unlogged days from days still to come',async({page})=
  await page.reload();
  await expect(page.locator('.week-day.is-unlogged')).toHaveCount(1);
  await expect(page.locator('.week-day').nth(0)).toHaveAttribute('aria-label',/: planned$/);
- // Dots carry the workout's plate colour.
- await expect(page.locator('.week-day').nth(4).locator('.week-dot')).toHaveClass(/plate-push/);
+ // Workouts have no colour until the person picks one; then the dot carries it.
+ await expect(page.locator('.week-day').nth(4).locator('.week-dot')).toHaveClass(/plate-none/);
+ await page.evaluate(()=>localStorage.setItem('gt-colours',JSON.stringify({pushB:'blue'})));
+ await page.reload();
+ await expect(page.locator('.week-day').nth(4).locator('.week-dot')).toHaveClass(/plate-blue/);
  // The session count is not styled like a link.
  const colours=await page.evaluate(()=>[getComputedStyle(document.querySelector('.week-heading p b')).color,getComputedStyle(document.querySelector('.week-heading h2')).color]);
  expect(colours[0]).toBe(colours[1]);
