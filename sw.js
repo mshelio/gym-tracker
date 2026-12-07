@@ -1,5 +1,5 @@
 // Versioned app shell only. Never cache IndexedDB, API mutations or user backups.
-const VERSION='gt-shell-3141f4a5';
+const VERSION='gt-shell-c12fa240';
 const SHELL=['./js/exercise-images.js','./js/exercise-db.js','./js/plans.js','./','./index.html','./manifest.webmanifest','./css/styles.css','./ppl-default-workouts.json',
  './js/app.js','./js/i18n.js','./js/locales/fr.js','./js/locales/ar.js','./js/theme.js','./js/motion.js','./js/pickers.js','./js/pwa.js','./js/config.js','./js/state.js','./js/workouts.js','./js/render.js',
  './js/schedules.js','./js/storage.js','./js/timers.js','./js/exercise-settings.js',
@@ -44,6 +44,22 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
 self.addEventListener('message',event=>{
  if(event.data?.type==='SKIP_WAITING')self.skipWaiting();
  if(event.data?.type==='KEEP_PHOTOS'&&Array.isArray(event.data.urls))event.waitUntil(keepPhotos(event.data.urls));
+});
+// Workout-day reminders. The app keeps ./reminder.json in its own cache: the hour, the planned days of the next
+// two weeks with what to say, and the days already logged. The browser wakes this worker now and then.
+async function remind(){
+ const cache=await caches.open('gt-reminder'),url=new URL('./reminder.json',scope).href,res=await cache.match(url);if(!res)return;
+ const r=await res.json();if(!r.on)return;
+ const now=new Date(),d=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ if(now.getHours()<r.hour||!r.days?.[d]||(r.done||[]).includes(d)||r.sent===d)return;
+ const open=await self.clients.matchAll({type:'window'});if(open.some(c=>c.visibilityState==='visible'))return;
+ await self.registration.showNotification(r.days[d].title,{body:r.days[d].body,tag:'gt-reminder',icon:new URL('./assets/icons/icon-192.png',scope).href});
+ r.sent=d;await cache.put(url,new Response(JSON.stringify(r),{headers:{'content-type':'application/json'}}));
+}
+self.addEventListener('periodicsync',event=>{if(event.tag==='gt-reminder')event.waitUntil(remind());});
+self.addEventListener('notificationclick',event=>{
+ event.notification.close();
+ event.waitUntil((async()=>{const list=await self.clients.matchAll({type:'window',includeUncontrolled:true});if(list[0]){await list[0].focus();return;}await self.clients.openWindow(new URL('./#start',scope).href);})());
 });
 self.addEventListener('fetch',event=>{
  const request=event.request;

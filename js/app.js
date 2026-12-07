@@ -143,6 +143,8 @@ async function initStore(){
   render();
   maybeWelcome();
   requestPersistentStorage();
+  void loadAutoBackup();void syncReminder();
+  handleLaunchAction();
 }
 async function persist(field, value){
   const previous = S[field]; S[field] = value;
@@ -160,6 +162,7 @@ async function putSession(s,advance=false,move=advance){
   // One full-snapshot commit: session, schedule cursor, draft deletion and selection.
   if(!await writeLocal()){Object.assign(S,previous);throw new Error(hasConflict()?t("Another tab changed your data"):t("Browser storage unavailable"));}
   if(advance){timerWorkoutId=null;restOverlayOpen=false;}
+  void syncReminder();
 }
 async function saveCalendarEvent(event){
  const next=upsertCalendarEvent(S.calendarEvents,event);
@@ -206,7 +209,7 @@ function nextPlanned(){
   }
   return null;
 }
-const doneToday=()=>sortSessions(S.sessions).find(x=>x.date===today())||null;
+const doneToday=()=>sortSessions(S.sessions).find(x=>x.date===today()&&x.dayId!=="cardio")||null;
 function nextScheduleLabel(){if(!activeSchedule())return t("Choose a plan");return nextSlot()==null ? t("Rest day") : getDay(nextSlot())?.name || t("Choose workout");}
 function validateSchedules(list,custom=S.custom){
   if(!Array.isArray(list) || !list.length || new Set(list.map(s=>s.id)).size!==list.length)throw new Error(t("Schedules must have unique IDs and include at least one schedule."));
@@ -228,6 +231,7 @@ async function saveScheduleList(list,activeId=S.activeScheduleId){
   const previous={schedules:S.schedules,activeScheduleId:S.activeScheduleId,dayId:S.dayId};
   S.schedules=list;S.activeScheduleId=activeId;S.dayId=nextDayId();
   if(!await writeLocal()){Object.assign(S,previous);throw new Error(t("Browser storage is full or unavailable"));}
+  void syncReminder();
 }
 async function useSchedule(id){
   if(!S.schedules.some(s=>s.id===id))return;
@@ -594,7 +598,7 @@ function backupInfo(){
  try{exported=Number(localStorage.getItem("gt-last-export"))||0;snoozed=Number(localStorage.getItem("gt-backup-snooze"))||0;}catch{}
  const now=Date.now();if(exported<0||exported>now||!Number.isFinite(exported))exported=0;
  // Storage the browser may clear on its own gets a shorter reminder.
- const days=storagePersisted===false?14:30;
+ const days=7;
  return {exported,days,due:S.sessions.length>=3&&now>=snoozed&&(!exported||now-exported>=days*86400000)};
 }
 function backupStatus(){
@@ -609,9 +613,163 @@ function backupLine(){
  const when=exported?t("Last exported {date}.",{date:esc(new Date(exported).toLocaleDateString(intlLocale(),{day:"numeric",month:"short",year:"numeric"}))}):t("Not backed up yet, so this browser holds the only copy.");
  return storagePersisted===false?when+" "+t("The browser may clear it on its own."):when;
 }
+
+/* ---------- this device: backup file handle, progress photos ---------- */
+// Kept apart from the training data: neither goes into backups.
+function deviceDB(){return new Promise((ok,no)=>{const r=indexedDB.open("gt-device",1);r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains("kv"))db.createObjectStore("kv");if(!db.objectStoreNames.contains("photos"))db.createObjectStore("photos",{keyPath:"id"});};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
+async function deviceStore(name,mode,fn){const db=await deviceDB();return new Promise((ok,no)=>{const tx=db.transaction(name,mode);const req=fn(tx.objectStore(name));tx.oncomplete=()=>ok(req?.result);tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error);});}
+// Automatic backups: Chrome and Edge can keep writing to one file the person picked once.
+const canAutoBackup=()=>typeof window!=="undefined"&&typeof window.showSaveFilePicker==="function"&&typeof indexedDB!=="undefined";
+let autoBackup={on:false,name:"",needsPermission:false,at:0};
+async function loadAutoBackup(){
+ if(!canAutoBackup())return;
+ try{const h=await deviceStore("kv","readonly",st=>st.get("backup"));if(!h)return;
+  let at=0;try{at=Number(localStorage.getItem("gt-auto-backup-at"))||0;}catch{}
+  autoBackup={on:true,name:h.name,needsPermission:(await h.queryPermission({mode:"readwrite"}))!=="granted",at};render();}catch{}
+}
+async function writeAutoBackup(ask=false){
+ if(!canAutoBackup())return false;
+ try{
+  const h=await deviceStore("kv","readonly",st=>st.get("backup"));if(!h)return false;
+  let p=await h.queryPermission({mode:"readwrite"});if(p!=="granted"&&ask)p=await h.requestPermission({mode:"readwrite"});
+  if(p!=="granted"){autoBackup={...autoBackup,on:true,name:h.name,needsPermission:true};return false;}
+  const json=JSON.stringify(buildAppData([]),null,2),w=await h.createWritable();await w.write(json);await w.close();
+  const now=Date.now();try{localStorage.setItem("gt-last-export",String(now));localStorage.setItem("gt-auto-backup-at",String(now));localStorage.removeItem("gt-backup-snooze");}catch{}
+  autoBackup={on:true,name:h.name,needsPermission:false,at:now};return true;
+ }catch{return false;}
+}
+async function startAutoBackup(){
+ try{const h=await window.showSaveFilePicker({suggestedName:"gym-tracker-backup.json",types:[{description:"JSON",accept:{"application/json":[".json"]}}]});
+  await deviceStore("kv","readwrite",st=>st.put(h,"backup"));autoBackup={on:true,name:h.name,needsPermission:false,at:0};
+  if(await writeAutoBackup(true))toast(t("A backup is saved to {file} after every workout.",{file:h.name}));render();
+ }catch(e){if(e?.name!=="AbortError")toast(t("Couldn't set up the backup file."));}
+}
+async function stopAutoBackup(){try{await deviceStore("kv","readwrite",st=>st.delete("backup"));}catch{}autoBackup={on:false,name:"",needsPermission:false,at:0};render();toast(t("Automatic backups stopped. The file stays where it is."));}
+function autoBackupBlock(){
+ if(!canAutoBackup())return '<p class="muted auto-backup">'+t("This browser can't save backups on its own, so Today reminds you every week instead.")+'</p>';
+ if(!autoBackup.on)return '<div class="auto-backup"><h3>'+t("Automatic backups")+'</h3><p class="muted">'+t("Pick a file once, for example in a folder that syncs to the cloud, and a fresh backup is saved there after every workout.")+'</p><button class="btn" data-act="autobackupstart">'+t("Save backups automatically")+'</button></div>';
+ return '<div class="auto-backup"><h3>'+t("Automatic backups")+'</h3><p>'+t("Saving to {file} after every workout.",{file:'<b>'+esc(autoBackup.name)+'</b>'})+(autoBackup.at?' '+t("Last saved {date}.",{date:esc(new Date(autoBackup.at).toLocaleString(intlLocale()))}):'')+'</p>'+(autoBackup.needsPermission?'<p class="muted">'+t("The browser needs your OK again before it writes the file.")+'</p>':'')+'<div class="row-actions">'+(autoBackup.needsPermission?'<button class="btn" data-act="autobackupallow">'+t("Allow and save now")+'</button>':'<button class="btn small" data-act="autobackupnow">'+t("Save now")+'</button>')+'<button class="btn small ghost" data-act="autobackupstop">'+t("Stop")+'</button></div></div>';
+}
+// Progress photos: scaled down to 1280px and kept on this device only.
+const photoURLs=new Map();
+async function fillPhotos(){
+ const grid=document.querySelector("[data-photo-grid]");if(!grid)return;
+ let list=[];try{list=await deviceStore("photos","readonly",st=>st.getAll());}catch{grid.innerHTML='<p class="muted">'+t("Photos aren't available in this browser.")+'</p>';return;}
+ if(!grid.isConnected)return;
+ list.sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt);
+ grid.innerHTML=list.length?list.map(p=>{if(!photoURLs.has(p.id))photoURLs.set(p.id,URL.createObjectURL(p.blob));const armed=S.armedDelete==="photo:"+p.id;
+  return '<figure class="progress-photo"><img src="'+photoURLs.get(p.id)+'" alt="'+t("Progress photo, {date}",{date:esc(fmtDate(p.date))})+'" loading="lazy"><figcaption><span>'+esc(fmtDate(p.date))+'</span><button type="button" class="link-btn quiet-delete" data-act="delphoto" data-id="'+esc(p.id)+'">'+(armed?t("Tap again to delete"):t("Delete"))+'</button></figcaption></figure>';}).join(""):'<p class="empty">'+t("No photos yet. Same light, same spot, every few weeks works best.")+'</p>';
+}
+async function addPhoto(file){
+ if(!file||!/^image\//.test(file.type)){toast(t("Choose an image file."));return;}
+ try{
+  const bmp=await createImageBitmap(file),scale=Math.min(1,1280/Math.max(bmp.width,bmp.height)),c=document.createElement("canvas");
+  c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+  const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.85));if(!blob)throw new Error("encode");
+  await deviceStore("photos","readwrite",st=>st.put({id:uid("p"),date:today(),blob,createdAt:Date.now()}));
+  toast(t("Photo added"));void fillPhotos();
+ }catch{toast(t("Couldn't add the photo. Try another one."));}
+}
+async function deletePhoto(id){
+ if(S.armedDelete!=="photo:"+id){S.armedDelete="photo:"+id;void fillPhotos();return;}
+ S.armedDelete=null;try{await deviceStore("photos","readwrite",st=>st.delete(id));const url=photoURLs.get(id);if(url)URL.revokeObjectURL(url);photoURLs.delete(id);toast(t("Photo deleted"));}catch{toast(t("Couldn't delete. Try again."));}
+ void fillPhotos();
+}
+function photoSection(){return '<section class="section progress-photos" aria-labelledby="photos-heading"><div class="section-heading"><h2 id="photos-heading" class="section-title">'+t("Progress photos")+'</h2><label class="btn small">'+icon('plus')+' '+t("Add photo")+'<input type="file" accept="image/*" data-photo-input class="sr-only"></label></div><p class="muted">'+t("Photos stay on this device. They are not in backups.")+'</p><div class="photo-grid" data-photo-grid></div></section>';}
+// More body measurements, stored in centimetres like the waist.
+const BODY_EXTRAS=[["chest","Chest"],["arm","Upper arm"],["thigh","Thigh"]];
+function bodyExtraFields(){return '<details class="body-more" data-disclosure="body-more" '+(openDisclosures.has("body-more")?"open":"")+'><summary>'+t("More measurements")+'</summary><div class="sheet-grid">'+BODY_EXTRAS.map(([k,l])=>'<label class="field-label">'+t(l)+' ('+waistUnit()+')<input type="text" inputmode="decimal" autocomplete="off" id="b-'+k+'" placeholder="'+t("optional")+'"></label>').join("")+'</div></details>';}
+/* ---------- cardio ---------- */
+const CARDIO=[["run","Running"],["walk","Walking"],["bike","Cycling"],["row","Rowing"],["swim","Swimming"],["elliptical","Elliptical"],["stairs","Stair climber"],["other","Cardio"]];
+const isCardio=s=>s?.dayId==="cardio";
+function cardioSummary(s){
+ const min=Math.round((s.exercises||[]).reduce((n,e)=>n+(e.sets||[]).reduce((m,x)=>m+(num(x.r)||0),0),0)/60),c=s.cardio||{};
+ return [t("{n} min",{n:min}),c.distance?fmtNum(c.distance)+" "+(c.distanceUnit==="mi"?t("mi"):t("km")):"",c.calories?t("{n} kcal",{n:c.calories}):""].filter(Boolean).join(listComma());
+}
+function cardioSheet(){
+ const metric=(S.defaultUnit||DEFAULT_UNIT)==="kg";
+ return sheetHead("",t("Log cardio"),"")+'<div class="sheet-grid"><label class="field-label">'+t("Activity")+'<select id="cdKind">'+CARDIO.map(([k,l])=>'<option value="'+k+'">'+t(l)+'</option>').join("")+'</select></label><label class="field-label">'+t("Date")+'<input type="date" id="cdDate" value="'+today()+'"></label><label class="field-label">'+t("Minutes")+'<input type="number" inputmode="numeric" min="1" max="600" id="cdMin" data-autofocus></label><label class="field-label">'+(metric?t("Distance in km (optional)"):t("Distance in miles (optional)"))+'<input type="text" inputmode="decimal" autocomplete="off" id="cdDist"></label><label class="field-label">'+t("Calories (optional)")+'<input type="number" inputmode="numeric" min="1" max="10000" id="cdCal"></label></div><label class="field-label">'+t("Notes")+'<textarea id="cdNotes" rows="2"></textarea></label><div class="sheet-actions"><button class="btn primary" data-act="savecardio">'+t("Save cardio")+'</button></div>';
+}
+async function saveCardio(){
+ const kind=$("#cdKind").value,minutes=Math.round(num($("#cdMin").value)||0),date=$("#cdDate").value,distText=$("#cdDist").value.trim(),dist=distText?weightValue(distText):null,calText=$("#cdCal").value.trim(),cal=Math.round(num(calText)||0);
+ if(!(minutes>=1&&minutes<=600)){fieldError($("#cdMin"),t("Enter the minutes, from 1 to 600."));return;}
+ if(!validDataDate(date)){fieldError($("#cdDate"),t("Pick a valid date for this session."));return;}
+ if(distText&&!(dist>0&&dist<=1000)){fieldError($("#cdDist"),t("Enter a distance above 0, like 5 or 5.2."));return;}
+ if(calText&&!(cal>=1&&cal<=10000)){fieldError($("#cdCal"),t("Enter calories from 1 to 10000."));return;}
+ const label=t(CARDIO.find(c=>c[0]===kind)?.[1]||"Cardio"),metric=(S.defaultUnit||DEFAULT_UNIT)==="kg";
+ const extra={...(dist?{distance:Math.round(dist*100)/100,distanceUnit:metric?"km":"mi"}:{}),...(cal?{calories:cal}:{})};
+ const s={id:uid("s"),dayId:"cardio",dayName:label,type:"other",date,notes:($("#cdNotes").value||"").trim(),createdAt:Date.now(),exercises:[{name:label,unit:metric?"kg":"lb",measure:"time",sets:[{w:0,r:minutes*60,completed:true}]}],...(Object.keys(extra).length?{cardio:extra}:{})};
+ try{await putSession(s,false,false);closeSheet();toast(t("Cardio logged"));void writeAutoBackup();}catch{toast(t("Couldn't save. Try again."));}
+}
+/* ---------- last week, in one card ---------- */
+function weekRecap(){
+ if(!S.sessions.length)return "";
+ const now=today(),weekday=(new Date(now+"T12:00:00Z").getUTCDay()+6)%7;if(weekday>2)return "";
+ const from=dateOffset(now,-weekday-7),to=dateOffset(from,6);
+ let seen="";try{seen=localStorage.getItem("gt-recap-seen")||"";}catch{}if(seen===from)return "";
+ const week=S.sessions.filter(s=>s.date>=from&&s.date<=to);if(!week.length)return "";
+ const lifts=week.filter(s=>!isCardio(s)),cardio=week.length-lifts.length,unit=S.defaultUnit||DEFAULT_UNIT;
+ const volume=Math.round(lifts.reduce((n,s)=>n+s.exercises.filter(e=>measureOf(e)==="reps"&&!isAssisted(e.name)).reduce((m,e)=>m+e.sets.reduce((k,x)=>k+(conv(num(x.w)||0,e.unit||unit,unit)||0)*(num(x.r)||0),0),0),0));
+ const bests=S.sessions.length<3000?lifts.reduce((n,s)=>n+newRecords(S.sessions.filter(x=>x.date<s.date),s).length,0):0;
+ const parts=[lifts.length?t("Workouts: {n}",{n:lifts.length}):"",cardio?t("Cardio: {n}",{n:cardio}):"",volume>0?t("Lifted: {volume} {unit}",{volume:fmtNum(volume),unit:esc(unitWord(unit))}):"",bests?t("New bests: {n}",{n:bests}):""].filter(Boolean);
+ let balance="";
+ if(lifts.length){try{const m=muscleVolumeSummary(lifts,{from,to,unit,secondaryCredit:0.5}),sets=new Map();for(const x of [...m.primary,...m.secondary])sets.set(x.muscle,(sets.get(x.muscle)||0)+x.hardSets);
+  const ranked=Object.keys(MUSCLE_HEADS).filter(k=>k!=="forearms"&&k!=="adductors").map(k=>[k,sets.get(k)||0]).sort((a,b)=>b[1]-a[1]);
+  if(ranked[0]?.[1]>0)balance=t("Most work: {most}. Least: {least}.",{most:muscleWord(ranked[0][0]),least:muscleWord(ranked.at(-1)[0])});}catch{}}
+ return '<aside class="week-recap" aria-labelledby="recap-heading"><div><h2 id="recap-heading">'+t("Last week")+'</h2><p>'+parts.join(listComma())+'.</p>'+(balance?'<p class="muted">'+capitalize(balance)+'</p>':'')+'</div><button type="button" class="icon-btn" data-act="recapdone" data-week="'+from+'" aria-label="'+t("Dismiss last week's summary")+'">'+icon('close')+'</button></aside>';
+}
+/* ---------- reminders ---------- */
+// The service worker wakes now and then (periodic background sync, installed Chrome and Edge) and shows a
+// notification on a planned day with nothing logged. It reads what to say from a small cached file.
+const remindersSupported=()=>typeof Notification!=="undefined"&&typeof navigator!=="undefined"&&"serviceWorker" in navigator&&typeof ServiceWorkerRegistration!=="undefined"&&"periodicSync" in ServiceWorkerRegistration.prototype;
+function reminderPref(){try{const r=JSON.parse(localStorage.getItem("gt-reminder")||"{}");return {on:r.on===true,hour:Number.isInteger(r.hour)?r.hour:18};}catch{return {on:false,hour:18};}}
+function setReminderPref(r){try{localStorage.setItem("gt-reminder",JSON.stringify(r));}catch{}}
+async function syncReminder(){
+ try{
+  if(typeof caches==="undefined")return;const pref=reminderPref(),url=new URL("./reminder.json",document.baseURI).href,cache=await caches.open("gt-reminder");
+  if(!pref.on){await cache.delete(url);return;}
+  const prev=await cache.match(url).then(r=>r?r.json():null).catch(()=>null),plan=activeSchedule(),days={},end=dateOffset(today(),13);
+  if(plan?.mode==="weekly")for(const d of calendarDays(today(),end,S.sessions,S.calendarEvents||[],plan))if(d.type==="planned")days[d.date]={title:t("Workout day"),body:t("{workout} is on your plan today.",{workout:getDay(d.workoutId)?.name||t("Workout")})};
+  const done=[...new Set(S.sessions.filter(s=>!isCardio(s)&&s.date>=today()).map(s=>s.date))];
+  await cache.put(url,new Response(JSON.stringify({on:true,hour:pref.hour,days,done,sent:prev?.sent||""}),{headers:{"content-type":"application/json"}}));
+ }catch{}
+}
+async function toggleReminders(input){
+ const pref=reminderPref();
+ if(input.checked){
+  let ok=false;try{ok=(await Notification.requestPermission())==="granted";}catch{}
+  if(!ok){input.checked=false;toast(t("Notifications are blocked. Allow them in your browser's site settings."));return;}
+  try{const reg=await navigator.serviceWorker.ready;await reg.periodicSync.register("gt-reminder",{minInterval:3*3600*1000});}
+  catch{input.checked=false;toast(t("This browser won't wake the app for reminders. Install the app first."));return;}
+  setReminderPref({...pref,on:true});toast(t("Reminders on"));
+ }else{
+  try{const reg=await navigator.serviceWorker.ready;await reg.periodicSync.unregister("gt-reminder");}catch{}
+  setReminderPref({...pref,on:false});toast(t("Reminders off"));
+ }
+ await syncReminder();render();
+}
+function reminderSettings(){
+ const r=reminderPref(),weekly=activeSchedule()?.mode==="weekly";
+ const body=remindersSupported()?'<label class="toggle-row"><span>'+t("Remind me on workout days")+'<small>'+t("A notification at the time you choose, on days your weekly plan has a workout and nothing is logged yet.")+'</small></span><input type="checkbox" data-act="remindertoggle" '+(r.on?"checked":"")+'></label><label class="setting-row"><span>'+t("Time")+'</span><select data-reminder-hour '+(r.on?"":"disabled")+'>'+[6,7,8,9,12,16,17,18,19,20].map(h=>'<option value="'+h+'" '+(r.hour===h?"selected":"")+'>'+new Date(2026,0,1,h).toLocaleTimeString(intlLocale(),{hour:"numeric",minute:"2-digit"})+'</option>').join("")+'</select></label>'+(r.on&&!weekly?'<p class="muted">'+t("Reminders follow a weekly plan. Yours repeats without weekdays, so there's nothing to remind you of.")+'</p>':'')
+  :'<p class="muted">'+t("This browser can't send reminders while the app is closed. Install the app with Chrome or Edge to get them.")+'</p>';
+ return '<section class="section settings-reminders" aria-labelledby="reminders-heading"><h2 class="eyebrow" id="reminders-heading">'+t("Reminders")+'</h2>'+body+'</section>';
+}
+/* ---------- home screen shortcuts ---------- */
+// The installed app's shortcuts open ./#start, ./#body or ./#cardio.
+function handleLaunchAction(){
+ const a=(typeof location!=="undefined"&&location.hash||"").slice(1);if(!["start","body","cardio"].includes(a))return;
+ try{history.replaceState(history.state,"",location.pathname+location.search);}catch{}
+ if(welcomeStep>=0)return;
+ if(a==="body"){openSheet({kind:"weight"});return;}
+ if(a==="cardio"){openSheet({kind:"cardio"});return;}
+ if(S.tab!=="home")navigateView("home");
+ document.querySelector('#app [data-act="homecontinue"],#app [data-act="homestart"]')?.click();
+}
 function backupReminder(){
+ if(autoBackup.on&&autoBackup.needsPermission)return `<aside class="backup-reminder" aria-label="${t("Backup reminder")}">${icon('download')}<div><h2>${t("Your backup file needs your OK")}</h2><p class="muted">${t("The browser asks again after a restart before the app can write to {file}.",{file:esc(autoBackup.name)})}</p></div><div class="row-actions"><button class="btn small" data-act="autobackupallow">${t("Allow and save now")}</button></div></aside>`;
+ if(autoBackup.on)return "";
  const info=backupInfo();if(!info.due)return "";
- return `<aside class="backup-reminder" aria-label="${t("Backup reminder")}">${icon('download')}<div><h2>${t("Keep a copy of your training")}</h2><p class="muted">${info.exported?t("It has been at least {days} days since your last export.",{days:info.days}):t("Your log lives only on this device and has never been exported.")}</p></div><div class="row-actions"><button class="btn small" data-destination="data">${t("Back up my data")}</button><button class="btn small ghost" data-act="snoozebackup">${t("Remind me in a week")}</button></div></aside>`;
+ return `<aside class="backup-reminder" aria-label="${t("Backup reminder")}">${icon('download')}<div><h2>${t("Keep a copy of your training")}</h2><p class="muted">${info.exported?t("It has been a week or more since your last backup."):t("Your log lives only on this device and has never been exported.")}</p></div><div class="row-actions"><button class="btn small" data-destination="data">${t("Back up my data")}</button><button class="btn small ghost" data-act="snoozebackup">${t("Remind me in a week")}</button></div></aside>`;
 }
 // The first day this person used the app: the day setup finished, or their first session if earlier.
 // Planned days before it were never theirs to miss. A per-device UI flag, like the welcome.
@@ -768,8 +926,8 @@ function viewHome(){
  const weeklyCount=S.sessions.filter(x=>x.date>=thisWeekStart&&x.date<=today()).length,finished=!active&&doneToday();
  const lastTile=finished?"":last?`<button class="tile today-last" data-act="opensession" data-id="${esc(last.id)}"><span class="eyebrow">${t("Last session")}</span><strong class="tile-title">${esc(last.dayName)}</strong><span class="muted">${t("{date}, {n} sets",{date:esc(fmtDate(last.date)),n:last.exercises.reduce((n,e)=>n+e.sets.length,0)})}</span><span class="tile-action">${t("View session")}</span></button>`
   :`<div class="tile today-last"><span class="eyebrow">${t("Last session")}</span><p class="muted">${t("Your first completed workout will appear here.")}</p></div>`;
- return `<section class="today-dashboard" aria-label="${t("Today dashboard")}">${weekOverview(week,weeklyCount)}${todayHero(active,day)}${finished?todayMuscles(null,true):day||S.sessions.length||activeSchedule()?todayMuscles(day,!day&&!!activeSchedule()):""}
- <div class="home-metrics"><button class="tile" data-act="homebody"><span class="eyebrow">${t("Body weight")}</span><strong class="metric-value">${body?esc(body.weight)+' <small>'+esc(bodyUnitOf(body))+'</small>':'—'}</strong><span class="muted">${body?esc(fmtDate(body.date)):t("No entries yet")}</span><span class="tile-action">${t("+ Log weight")}</span></button>${lastTile}</div>${backupReminder()}</section>`;
+ return `<section class="today-dashboard" aria-label="${t("Today dashboard")}">${weekOverview(week,weeklyCount)}${weekRecap()}${todayHero(active,day)}${finished?todayMuscles(null,true):day||S.sessions.length||activeSchedule()?todayMuscles(day,!day&&!!activeSchedule()):""}
+ <div class="home-metrics"><button class="tile" data-act="homebody"><span class="eyebrow">${t("Body weight")}</span><strong class="metric-value">${body?esc(body.weight)+' <small>'+esc(bodyUnitOf(body))+'</small>':'—'}</strong><span class="muted">${body?esc(fmtDate(body.date)):t("No entries yet")}</span><span class="tile-action">${t("+ Log weight")}</span></button>${lastTile}</div><div class="row-actions home-extra"><button class="btn small ghost" data-act="opensheet" data-sheet="cardio">${icon('plus')} ${t("Log cardio")}</button></div>${backupReminder()}</section>`;
 }
 const STARTER_WORKOUTS={
  full:{name:"Full body",description:"One balanced session: squat, push, pull and core",names:["Back squat","Dumbbell bench press","Seated cable row","Romanian deadlift","Cable crunch"]},
@@ -962,6 +1120,7 @@ function viewSettings(){
  return `<section class="section settings-form" aria-label="${t("Training settings")}"><h2 class="eyebrow">${t("Preferences")}</h2><label class="setting-row"><span>${t("Appearance")}</span><select id="theme-preference" aria-label="${t("Color theme")}">${['system','light','dark'].map(th=>`<option value="${th}" ${theme===th?'selected':''}>${th==='system'?t("Auto"):th==='light'?t("Light"):t("Dark")}</option>`).join('')}</select></label><label class="setting-row"><span>${t("Language")}</span><select id="language-preference" data-key="language-preference" aria-label="${t("Language")}">${[['auto',t("Auto")],['en','English'],['fr','Français'],['ar','العربية']].map(([v,label])=>`<option value="${v}" ${languagePreference()===v?'selected':''} ${v==='auto'?'':`lang="${v}"`}>${label}</option>`).join('')}</select></label><label class="setting-row"><span>${t("Units")}</span><select data-setting="unit">${[['kg',t("Metric")],['lb',t("Imperial")]].map(([u,label])=>`<option value="${u}" ${(S.defaultUnit||DEFAULT_UNIT)===u?'selected':''}>${label}</option>`).join('')}</select></label><p class="muted setting-help">${t("Metric uses kilograms and meters, imperial pounds and yards. It applies to new workouts and new distance exercises; sets you've already logged keep their units.")}</p><label class="setting-row"><span>${t("Rest between sets")}</span><select data-setting="rest">${[...new Set([30,60,90,120,180,240,300,S.globalRestSeconds])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${S.globalRestSeconds===n?'selected':''}>${restLabel(n)}</option>`).join('')}</select></label><label class="setting-row check-setting"><span>${t("Show progression suggestions")}</span><input type="checkbox" data-act="progressiontoggle" ${S.progressionEnabled===false?'':'checked'}></label></section>
  ${profileSettings()}
  <section class="section settings-data"><h2 class="eyebrow">${t("Your data")}</h2><p class="muted data-summary">${listWords([t("{n} sessions",{n:S.sessions.length}),t("{n} saved workouts",{n:allDays().length}),t("{n} body entries",{n:S.body.length})])}. ${backupLine()}</p><button class="btn" data-destination="data">${icon('download')} ${esc(t("Data and backups"))}</button></section>
+ ${reminderSettings()}
  <section class="section settings-updates" aria-labelledby="updates-heading"><h2 class="eyebrow" id="updates-heading">${t("App updates")}</h2><p class="muted">${t("The app updates itself when it can. Check now to get the newest version straight away. Your workouts and drafts stay on this device.")}</p><div class="row-actions"><button type="button" class="btn" data-check-updates>${icon('download')} ${t("Check for updates")}</button></div><p class="update-status muted" data-update-status role="status" aria-live="polite"></p><p class="muted small" data-app-version></p></section>
  <section class="section settings-help" aria-labelledby="help-heading"><h2 class="eyebrow" id="help-heading">${t("Help")}</h2><p class="muted">${t("See where everything is in five short steps, or read the full guide.")}</p><div class="row-actions"><button type="button" class="btn" data-act="tourstart">${tallyMark(5)} ${t("Take the tour")}</button><a class="btn ghost" href="https://github.com/mshelio/gym-tracker/wiki" target="_blank" rel="noopener">${t("User guide")}</a></div></section>`;
 }
@@ -1092,6 +1251,7 @@ function render(){
   app.innerHTML=`<div class="view view-${S.tab}"${modal?' inert aria-hidden="true"':''}>${intro}${viewFor(S.tab)}${resumeBar()}${S.tab==="more"?siteFooter():""}</div>${sheetMarkup()}${restDraft?restOverlayMarkup(restDraft):""}`;
   updateSessionMeter();
   applyExerciseFilter();
+  if(S.tab==="body")void fillPhotos();
   if (key) { const el = app.querySelector(`[data-key="${CSS.escape(key)}"]`); if (el) { el.focus({preventScroll:true}); try { if (selStart != null) el.setSelectionRange(selStart, selStart); } catch {} } }
   if(dialogControl)app.querySelector(`.sheet ${dialogControl},[data-rest-overlay] ${dialogControl}`)?.focus({preventScroll:true});
   if(mapFocus){const el=[...app.querySelectorAll(".muscle-map [data-muscle]")].find(x=>x.id===mapFocus.id&&x.dataset.muscle===mapFocus.muscle)||[...app.querySelectorAll(".muscle-map [data-muscle]")].find(x=>x.dataset.muscle===mapFocus.muscle);el?.focus({preventScroll:true});}
@@ -1422,7 +1582,7 @@ function swapSheet(){
 }function weightSheet(){
  const last=sortBody(S.body).filter(b=>num(b.weight)>0).at(-1),unit=S.bodyUnit||last?.unit||"kg";
  return `${sheetHead("",t("Body weight"),last?t("Last {weight} {unit} on {date}",{weight:esc(last.weight),unit:esc(bodyUnitOf(last)),date:esc(fmtDate(last.date))}):"")}<div class="weight-entry"><label class="sr-only" for="bWeight">${t("Weight")}</label><input type="text" inputmode="decimal" autocomplete="off" id="bWeight" data-autofocus placeholder="${unit==="kg"?"80":"175"}"><select id="bUnit" aria-label="${t("Body weight unit")}">${["kg","lb"].map(u=>`<option ${u===unit?"selected":""}>${u}</option>`).join("")}</select></div>
- <div class="sheet-grid"><label class="field-label">${t("Date")}<input type="date" id="bDate" value="${today()}"></label><label class="field-label">${waistUnit()==="in"?t("Waist in (optional)"):t("Waist cm (optional)")}<input type="text" inputmode="decimal" autocomplete="off" id="bWaist" placeholder="—"></label></div>
+ <div class="sheet-grid"><label class="field-label">${t("Date")}<input type="date" id="bDate" value="${today()}"></label><label class="field-label">${waistUnit()==="in"?t("Waist in (optional)"):t("Waist cm (optional)")}<input type="text" inputmode="decimal" autocomplete="off" id="bWaist" placeholder="—"></label></div>${bodyExtraFields()}
  <div class="sheet-actions"><button class="btn primary" data-act="addbody">${t("Add entry")}</button></div><button class="link-btn" data-destination="body">${t("See your trend in Progress")}</button>`;
 }
 // One way to write a rest length everywhere it is chosen: "45 s", "1 min 30 s", "2 min".
@@ -1441,6 +1601,7 @@ function exerciseSheet(g,i){
  const d=getDraft(S.dayId),e=(g==="x"?d.extra:d.ex)[i];if(!e)return "";
  const definition=g==="x"?null:matchDraftDefinition(getDay(S.dayId),e,i),options=definition?.alt?.length?[definition.n,...definition.alt]:null;
  return `${sheetHead(t("Exercise options"),e.name?exName(e.name):esc(t("Extra exercise")))}
+ ${e.name.trim()?`<label class="field-label">${t("Your notes")}<textarea data-f="exnote" data-g="${g}" data-i="${i}" data-key="exnote-${g}-${i}" rows="2" maxlength="500" placeholder="${t("Seat height, grip, anything to remember")}">${esc(settingFor(e,i,g).note||"")}</textarea><small class="field-help">${t("Shown on this exercise every workout.")}</small></label>`:""}
  ${options?`<label class="field-label exercise-substitution">${t("Swap exercise")}<select aria-label="${t("Exercise or alternative")}" data-act="variant" data-i="${i}">${options.map(o=>`<option value="${esc(o)}" ${o===e.name?"selected":""}>${exName(o)}</option>`).join("")}</select></label>`:""}
  ${g!=="x"&&i<d.ex.length-1?`<label class="toggle-row"><span>${t("Superset with {name}",{name:esc(d.ex[i+1].name)})}</span><input type="checkbox" data-act="supersetpair" data-i="${i}" ${e.supersetNext?"checked":""}></label>`:""}
  <details class="sheet-group sheet-more" data-disclosure="exercise-setup" ${openDisclosures.has("exercise-setup")?"open":""}><summary>${t("Unit, counting and defaults")}</summary>
@@ -1475,6 +1636,64 @@ function prAttemptControls(e,s,g,i,j){
  ${s.prAttempt?`<p class="pr-goal">${target}</p><button type="button" class="btn" data-act="prramp" ${at} ${s.completed?"disabled":""}>${t("Add warm-up ramp: 50%, 70%, 85%")}</button>
  <ul class="pr-safety"><li>${t("Set safety arms or pins, or ask for a spotter.")}</li><li>${t("Use the same depth and form as your normal sets. A rep that breaks form doesn't count.")}</li><li>${t("Stop on sharp pain, and skip the attempt if anything is sore or injured.")}</li><li>${t("One attempt is enough. Rest 3 to 5 minutes before it.")}</li></ul>`:""}</div>`;
 }
+/* ---------- plates, warm-ups and lighter weeks ---------- */
+// What goes on each side of a standard bar (20 kg or 45 lb), heaviest first, in competition plate colours.
+const BAR={kg:20,lb:45},PLATES={kg:[25,20,15,10,5,2.5,1.25],lb:[45,35,25,10,5,2.5]};
+const PLATE_COLOUR={kg:{25:"red",20:"blue",15:"yellow",10:"green",5:"white"},lb:{45:"blue",35:"yellow",25:"green",10:"white"}};
+const isBarbell=name=>resolveExerciseMetadata(name)?.equipment==="barbell";
+const weightValue=v=>num(String(v??"").trim().replace(",","."));
+function platesFor(weight,unit){
+ const u=unit==="lb"?"lb":"kg",bar=BAR[u];if(!(weight>0))return null;
+ let side=(weight-bar)/2;if(side<-1e-9)return {u,bar,under:true,plates:[],left:0};
+ const plates=[];for(const p of PLATES[u])while(side>=p-1e-9){plates.push(p);side-=p;}
+ return {u,bar,plates,left:Math.round(side*2*100)/100};
+}
+function plateLine(weight,unit){
+ const r=platesFor(weight,unit);if(!r)return "";
+ const bar={bar:fmtNum(r.bar),unit:esc(unitWord(r.u))};
+ if(r.under)return `<p class="plate-line muted">${t("Lighter than the empty bar ({bar} {unit}).",bar)}</p>`;
+ if(!r.plates.length)return `<p class="plate-line muted">${t("Just the empty bar ({bar} {unit}).",bar)}</p>`;
+ const chips=r.plates.map(p=>`<span class="plate-chip plate-${PLATE_COLOUR[r.u][p]||"none"}">${fmtNum(p)}</span>`).join("");
+ return `<div class="plate-line"><span class="muted">${t("Each side of a {bar} {unit} bar",bar)}</span><span class="plate-chips" aria-label="${esc(r.plates.map(p=>fmtNum(p)).join(listComma()))}">${chips}</span>${r.left>0?`<small class="muted">${t("{left} {unit} more needs smaller plates.",{left:fmtNum(r.left),unit:esc(unitWord(r.u))})}</small>`:""}</div>`;
+}
+// The weight the working sets will use: typed today, or last time's heaviest working set.
+function workWeight(ex){
+ const typed=ex.sets.find(s=>(s.type||"working")==="working"&&weightValue(s.w)>0);if(typed)return weightValue(typed.w);
+ const last=lastFor(ex.name,ex.exerciseId);if(!last)return null;
+ const w=Math.max(0,...(last.sets||[]).filter(s=>(s.type||"working")==="working").map(s=>conv(num(s.w)||0,last.unit,ex.unit)));
+ return w>0?w:null;
+}
+// Bar, then about half, 70% and 85% of the working weight, rounded to loadable steps, lightest first.
+function warmupSets(ex,work){
+ const u=ex.unit==="lb"?"lb":"kg",step=u==="kg"?2.5:5,bar=isBarbell(ex.name)?BAR[u]:0,round=w=>Math.max(bar,Math.round(w/step)*step);
+ const plan=[...(bar?[[bar,10]]:[]),[work*.5,5],[work*.7,3],[work*.85,1]].map(([w,r])=>[round(w),r]).reduce((kept,[w,r])=>w>0&&w<work&&(!kept.length||w>kept.at(-1)[0])?[...kept,[w,r]]:kept,[]);
+ return plan.map(([w,r])=>({w:String(w),r:String(r),type:"warmup",restSeconds:60}));
+}
+// A lift has stalled when its best estimated 1RM in the last three sessions is no better than before them (five sessions or more).
+let stallCache={ref:null,map:new Map()};
+function stalledLift(name){
+ if(stallCache.ref!==S.sessions)stallCache={ref:S.sessions,map:new Map()};
+ if(stallCache.map.has(name))return stallCache.map.get(name);
+ const pts=[];
+ for(const s of S.sessions){const e=s.exercises.find(x=>x.name===name&&measureOf(x)==="reps");if(!e)continue;let best=0;
+  for(const x of e.sets){if((x.type||"working")!=="working")continue;const w=conv(num(x.w)||0,e.unit,"kg"),r=num(x.r)||0;if(w>0&&r>0)best=Math.max(best,e1rm(w,r));}
+  if(best>0)pts.push({date:s.date,c:s.createdAt||0,best});}
+ pts.sort((a,b)=>a.date.localeCompare(b.date)||a.c-b.c);
+ const stalled=pts.length>=5&&Math.max(...pts.slice(-3).map(p=>p.best))<=Math.max(...pts.slice(0,-3).map(p=>p.best))+1e-9;
+ stallCache.map.set(name,stalled);return stalled;
+}
+function exerciseExtras(de,g,i,m,done){
+ if(!de.name?.trim())return "";
+ const note=settingFor(de,i,g).note,at=`data-g="${g}" data-i="${i}"`,out=[];
+ if(note)out.push(`<p class="exercise-note">${icon('info')}<span>${esc(note)}</span></p>`);
+ if(m==="reps"&&!done){
+  const work=workWeight(de);
+  if(work&&stalledLift(de.name))out.push(`<div class="coach-aside"><p>${t("No new best in your last three sessions. A lighter week often restarts progress.")}</p><button type="button" class="btn small" data-act="deload" ${at}>${t("Use 90% today")}</button></div>`);
+  const kind=resolveExerciseMetadata(de.name)?.equipment;
+  if(work&&(kind==="barbell"||kind==="dumbbell")&&!de.sets.some(s=>s.type==="warmup")&&warmupSets(de,work).length)out.push(`<div class="coach-aside"><p>${t("Warm up to {weight} {unit}: {sets}.",{weight:fmtNum(work),unit:esc(unitWord(de.unit)),sets:warmupSets(de,work).map(s=>`${fmtNum(num(s.w))} × ${s.r}`).join(listComma())})}</p><button type="button" class="btn small" data-act="warmupsets" ${at}>${t("Add warm-up sets")}</button></div>`);
+ }
+ return out.join("");
+}
 const DROP_PERCENTS=[10,15,20,25,30,40];
 const roundLoad=value=>Math.round(value*2)/2;
 // The drop chain saved for this exercise: 20% and one drop unless the person chose otherwise.
@@ -1498,7 +1717,7 @@ function setSheet(g,i,j){
  const step=Math.round(convertIncrement(amount,e.incrementUnit||saved.incrementUnit||e.unit,e.unit)*100)/100;
  const at=`data-g="${g}" data-i="${i}" data-j="${j}"`;
  return `${sheetHead(exName(name),t("Set {n}",{n:j+1}),String(s.w??"").trim()||String(s.r??"").trim()?`${esc(String(s.w??"").trim()||"—")} ${esc(unitWord(e.unit))} × ${esc(String(s.r??"").trim()||"—")}`:ph&&num(ph.r)>0?(num(ph.w)>0?t("Empty. Ticking logs {weight} {unit} × {reps}",{weight:esc(ph.w),unit:esc(unitWord(e.unit)),reps:esc(ph.r)}):t("Empty. Ticking logs {reps}",{reps:esc(ph.r)})):t("Nothing entered yet"))}
- <div class="sheet-group"><p class="eyebrow">${t("Weight")}</p><div class="row-actions"><button type="button" class="btn" data-act="adjustweight" ${at} data-direction="-1" aria-label="${t("Decrease {name} set {n} weight",sv)}" ${s.completed?"disabled":""}>− ${step}</button><output class="weight-now" aria-live="polite">${String(s.w??"").trim()?esc(String(s.w).trim()):ph&&num(ph.w)>0?`<span class="is-pencilled">${esc(ph.w)}</span>`:"—"} ${esc(unitWord(e.unit))}</output><button type="button" class="btn" data-act="adjustweight" ${at} data-direction="1" aria-label="${t("Increase {name} set {n} weight",sv)}" ${s.completed?"disabled":""}>+ ${step}</button>${ph?`<button type="button" class="btn ghost" data-act="uselastset" ${at} aria-label="${t("Use previous {name} set {n}",sv)}" ${s.completed?"disabled":""}>${t("Use last: {weight} {unit} × {reps}",{weight:esc(ph.w),unit:esc(e.unit),reps:esc(ph.r)})}</button>`:""}</div></div>
+ <div class="sheet-group"><p class="eyebrow">${t("Weight")}</p><div class="row-actions"><button type="button" class="btn" data-act="adjustweight" ${at} data-direction="-1" aria-label="${t("Decrease {name} set {n} weight",sv)}" ${s.completed?"disabled":""}>− ${step}</button><output class="weight-now" aria-live="polite">${String(s.w??"").trim()?esc(String(s.w).trim()):ph&&num(ph.w)>0?`<span class="is-pencilled">${esc(ph.w)}</span>`:"—"} ${esc(unitWord(e.unit))}</output><button type="button" class="btn" data-act="adjustweight" ${at} data-direction="1" aria-label="${t("Increase {name} set {n} weight",sv)}" ${s.completed?"disabled":""}>+ ${step}</button>${ph?`<button type="button" class="btn ghost" data-act="uselastset" ${at} aria-label="${t("Use previous {name} set {n}",sv)}" ${s.completed?"disabled":""}>${t("Use last: {weight} {unit} × {reps}",{weight:esc(ph.w),unit:esc(e.unit),reps:esc(ph.r)})}</button>`:""}</div>${isBarbell(e.name)?plateLine(weightValue(String(s.w??"").trim()||ph?.w),e.unit):""}</div>
  <details class="sheet-group sheet-more" data-disclosure="set-kind" ${(s.type&&s.type!=="working")||s.rir!=null&&s.rir!==""||s.restSeconds!=null||openDisclosures.has("set-kind")?"open":""}><summary>${t("Set type, effort and rest")}<small class="muted"> ${esc(({working:t("Working"),warmup:t("Warm-up"),drop:t("Drop"),"reverse-drop":t("Reverse drop")})[s.type||"working"])}</small></summary>
  <div class="sheet-group"><p class="eyebrow" id="set-type-label">${t("Set type")}</p><div class="seg" role="group" aria-labelledby="set-type-label">${[["working",t("Working")],["warmup",t("Warm-up")],["drop",t("Drop")],["reverse-drop",t("Reverse drop")]].map(([type,l])=>`<button type="button" data-act="settype" data-type="${type}" ${at} aria-pressed="${(s.type||"working")===type}">${l}</button>`).join("")}</div><p class="muted setting-help">${t("Warm-ups don't count toward your records. A drop is lighter, straight after the set before; a reverse drop is heavier.")}</p></div>
  <div class="sheet-grid"><label class="field-label">${t("Reps in reserve")}<small class="field-help">${t("Reps you could still have done. 0 is nothing left; 1 to 3 is a hard set.")}</small><input type="number" min="0" max="10" step="1" inputmode="numeric" aria-label="${t("{name} set {n} RIR",sv)}" data-f="rir" ${at} data-key="rir-${g}-${i}-${j}" value="${s.rir??""}" placeholder="—"></label><label class="field-label">${t("Rest after this set")}<select data-f="setrest" ${at} data-key="setrest-${g}-${i}-${j}"><option value="" ${s.restSeconds==null?"selected":""}>${t("Default")}</option>${[...new Set([0,15,30,45,60,90,120,180,240,300,...(s.restSeconds!=null?[s.restSeconds]:[])])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${s.restSeconds===n?"selected":""}>${n?restLabel(n):t("No timer")}</option>`).join("")}</select></label></div></details>
@@ -1509,7 +1728,7 @@ function setSheet(g,i,j){
 }
 function sheetMarkup(s=sheet){
  if(!s||!S.ready)return "";
- const body=s.kind==="swap"?swapSheet():s.kind==="weight"?weightSheet():s.kind==="session"&&getDay(S.dayId)?sessionSheet():s.kind==="exercise"?exerciseSheet(s.g||"",+s.i):s.kind==="set"?setSheet(s.g||"",+s.i,+s.j):s.kind==="muscles"?muscleSheet(s.name):s.kind==="addto"?addToSheet(s.name):s.kind==="reschedule"?rescheduleSheet():"";
+ const body=s.kind==="swap"?swapSheet():s.kind==="weight"?weightSheet():s.kind==="session"&&getDay(S.dayId)?sessionSheet():s.kind==="exercise"?exerciseSheet(s.g||"",+s.i):s.kind==="set"?setSheet(s.g||"",+s.i,+s.j):s.kind==="muscles"?muscleSheet(s.name):s.kind==="addto"?addToSheet(s.name):s.kind==="reschedule"?rescheduleSheet():s.kind==="cardio"?cardioSheet():"";
  if(!body)return "";
  return `<div class="sheet-layer" data-sheet-layer><button type="button" class="sheet-backdrop" data-act="closesheet" tabindex="-1" aria-hidden="true"></button><section class="sheet sheet-${esc(s.kind)}" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><span class="sheet-grabber" aria-hidden="true"></span>${body}</section></div>`;
 }
@@ -1525,6 +1744,7 @@ function exerciseCard(d,e,i,isOpen,group="base"){
    <div class="focused-exercise-body">
     <div class="exercise-head">${e?`<div class="target-block"><p class="target">${m==="time"?t("Target <b>{sets} × {lo}–{hi} sec</b> hold",{sets:e.s,lo:e.lo,hi:e.hi}):m==="distance"?(du==="yd"?t("Target <b>{sets} × {lo}–{hi} yd</b> each",{sets:e.s,lo,hi}):t("Target <b>{sets} × {lo}–{hi} m</b> each",{sets:e.s,lo,hi})):t("Target <b>{sets} × {lo}–{hi}</b>",{sets:e.s,lo:e.lo,hi:e.hi})}</p></div>`:isExtra?`<input type="text" class="ex-name" list="exercise-name-suggestions" aria-label="${t("Extra exercise name")}" placeholder="${t("Exercise name")}" data-f="xname" data-i="${i}" data-key="xname-${i}" value="${esc(name)}">`:`<p class="target">${t("Saved exercise, not in the current template")}</p>`}<button type="button" class="btn small ghost ex-options" data-act="opensheet" data-sheet="exercise" data-g="${g}" data-i="${i}" aria-label="${name?t("Exercise options for {name}",{name:esc(name)}):t("Exercise options for extra exercise")}">${icon('sliders')}<span>${t("Options")}</span></button></div>
     ${name.trim()?(m==="reps"?coachBlock(de,e,g,i,lb,id):lb.html):""}
+    ${exerciseExtras(de,g,i,m,done)}
     <div class="colhead workout-set-heading" aria-hidden="true"><span>${t("Set")}</span><span>${esc(unitWord(de.unit))}</span><span>${m==="reps"?t("Reps"):m==="time"?t("Sec"):du==="yd"?t("Yards"):t("Meters")}</span><span>${t("Done")}</span><span></span></div>
     <div class="sets">${setRows(i, g, name||t("Extra exercise"), de.sets, lb.last, lo, hi, de.unit, m, historicBest(de), du)}</div>
     <div class="row-actions two"><button class="btn small" data-act="addset" ${g?'data-g="x" ':''}data-i="${i}">${icon('plus')} ${t("Add set")}</button><button class="btn small" data-act="copyforward" ${g?'data-g="x" ':''}data-i="${i}" ${lb.last||isExtra?"":"disabled"}>${t("Copy last time")}</button></div>
@@ -1707,10 +1927,11 @@ function viewHistory(){
     const lifts=(s.exercises||[]).filter(e=>measureOf(e)==="reps"&&!isAssisted(e.name)),vu=historyUnit;
     const hard = hardSetCount([s]), counts = [t("{n} sets",{n:sets})];
     if(hard!==sets)counts.push(t("{n} hard sets",{n:hard}));
+    if(isCardio(s))counts.splice(0,counts.length,cardioSummary(s));
     const vol = Math.round(lifts.reduce((a,e)=>a+(e.sets||[]).reduce((b,x)=>b+(conv(x.w||0, exUnit(e,s), vu)||0)*(num(x.r)||0),0),0));
-    const rows = (s.exercises||[]).map(e => `<tr><td>${exName(e.name)}</td><td>${(e.sets||[]).map(x=>`${esc(x.w ?? 0)}×${esc(x.r)}${x.type&&x.type!=="working"?" ["+esc(x.type)+"]":""}${[x.toFailure?t("failure"):"",x.restSeconds!=null?t("{seconds}s rest",{seconds:x.restSeconds}):""].filter(Boolean).map(v=>" ("+v+")").join("")}`).join(listComma())} ${exUnit(e,s)}</td></tr>`).join("");
+    const rows = isCardio(s)?`<tr><td>${esc(s.dayName)}</td><td>${esc(cardioSummary(s))}</td></tr>`:(s.exercises||[]).map(e => `<tr><td>${exName(e.name)}</td><td>${(e.sets||[]).map(x=>`${esc(x.w ?? 0)}×${esc(x.r)}${x.type&&x.type!=="working"?" ["+esc(x.type)+"]":""}${[x.toFailure?t("failure"):"",x.restSeconds!=null?t("{seconds}s rest",{seconds:x.restSeconds}):""].filter(Boolean).map(v=>" ("+v+")").join("")}`).join(listComma())} ${exUnit(e,s)}</td></tr>`).join("");
     const armed = S.armedDelete === s.id;
-    return `${head}<details data-session-id="${esc(s.id)}" class="hist type-${esc(day.type)}"><summary><span class="hist-dot" aria-hidden="true"></span><span class="hist-main"><strong>${esc(day.name)}</strong><span class="muted hist-date">${esc(fmtDate(s.date))}</span></span><span class="meta"><span class="hist-sets">${new Intl.ListFormat(intlLocale(),{style:"short",type:"unit"}).format(counts)}</span><span class="hist-vol">${vol.toLocaleString(intlLocale())} ${vu}</span></span></summary>
+    return `${head}<details data-session-id="${esc(s.id)}" class="hist type-${esc(day.type)}"><summary><span class="hist-dot" aria-hidden="true"></span><span class="hist-main"><strong>${esc(day.name)}</strong><span class="muted hist-date">${esc(fmtDate(s.date))}</span></span><span class="meta"><span class="hist-sets">${new Intl.ListFormat(intlLocale(),{style:"short",type:"unit"}).format(counts)}</span><span class="hist-vol">${isCardio(s)?"":vol.toLocaleString(intlLocale())+" "+vu}</span></span></summary>
       <div class="body"><div class="responsive-table" tabindex="0" role="region" aria-label="${t("Exercise sets in saved session")}"><table><thead><tr><th scope="col">${t("Exercise")}</th><th scope="col">${t("Logged sets")}</th></tr></thead><tbody>${rows}</tbody></table></div>
       ${s.notes ? `<p class="muted">${esc(s.notes)}</p>` : ""}
       <div class="row-actions"><button class="btn small" data-act="historyedit" data-id="${esc(s.id)}">${t("Edit session")}</button><button class="btn small danger" data-act="delsession" data-id="${esc(s.id)}" aria-label="${armed?t("Confirm delete session {name} on {date}",{name:esc(day.name),date:esc(fmtDate(s.date))}):t("Delete session {name} on {date}",{name:esc(day.name),date:esc(fmtDate(s.date))})}">${armed ? t("Confirm delete session") : t("Delete session")}</button></div></div></details>`;
@@ -1834,7 +2055,7 @@ function progressInsights(){
   }
  }
  if(riser)items.push({tone:"good",title:t("{name} is up {percent}%",{name:exLabel(riser.name),percent:Math.round(riser.gain)}),detail:t("Estimated one-rep max went from {from} to {to} {unit} in {n} weeks.",{from:+tidyNumber(riser.first),to:+tidyNumber(riser.last),unit,n:riser.weeks}),lift:riser.name});
- const levelled=stalled&&stalled.name!==riser?.name?{tone:"watch",title:t("{name} has levelled off",{name:exLabel(stalled.name)}),detail:t("No new best in your last three sessions (best {best} {unit}). A small change in reps or load can restart it.",{best:+tidyNumber(stalled.best),unit}),lift:stalled.name}:null;
+ const levelled=stalled&&stalled.name!==riser?.name?{tone:"watch",title:t("{name} has levelled off",{name:exLabel(stalled.name)}),detail:t("No new best in your last three sessions (best {best} {unit}). A lighter week at about 90% often restarts it; the workout offers one.",{best:+tidyNumber(stalled.best),unit}),lift:stalled.name}:null;
  // Balance: the muscles that get the least direct work each week.
  const muscles=muscleVolumeSummary(S.sessions,{from:recentFrom,to:recentTo,unit,secondaryCredit:0.5});
  // Helper work counts at half (secondaryCredit), as in Muscle balance, so a squatter's glutes aren't "0".
@@ -1932,24 +2153,25 @@ function viewBody(){
   const visibleBody=S.body.filter(b=>(!filter.from||b.date>=filter.from)&&(!filter.to||b.date<=filter.to));
   const bpts = visibleBody.filter(b=>num(b.weight)).map(b=>({x:new Date(b.date+"T12:00:00").getTime(), y:conv(b.weight, bodyUnitOf(b), bu)}));
   const wpts = visibleBody.filter(b=>num(b.waist)).map(b=>({x:new Date(b.date+"T12:00:00").getTime(), y:waistShown(num(b.waist))}));
-  const recent = visibleBody.slice().reverse().slice(0,8).map(b => `<li><span>${esc(fmtDate(b.date))}</span><span>${b.weight?esc(b.weight)+" "+bodyUnitOf(b):""}${b.weight&&b.waist?listComma():""}${b.waist?(waistUnit()==="in"?t("{waist} in waist",{waist:esc(fmtNum(waistShown(num(b.waist))))}):t("{waist} cm waist",{waist:esc(fmtNum(num(b.waist)))})):""}</span>
+  const recent = visibleBody.slice().reverse().slice(0,8).map(b => `<li><span>${esc(fmtDate(b.date))}</span><span>${b.weight?esc(b.weight)+" "+bodyUnitOf(b):""}${b.weight&&b.waist?listComma():""}${b.waist?(waistUnit()==="in"?t("{waist} in waist",{waist:esc(fmtNum(waistShown(num(b.waist))))}):t("{waist} cm waist",{waist:esc(fmtNum(num(b.waist)))})):""}${BODY_EXTRAS.filter(([k])=>num(b[k])).map(([k,l])=>listComma()+esc(t(l))+" "+esc(fmtNum(waistShown(num(b[k]))))+" "+waistUnit()).join("")}</span>
     <button class="link-btn quiet-delete" data-act="delbody" data-id="${esc(b.id)}" aria-label="${t("Delete body entry {date}",{date:esc(fmtDate(b.date))})}">${t("Delete")}</button></li>`).join("");
   return `<section id="progress-body" class="section progress-body" aria-labelledby="body-heading"><h2 id="body-heading" class="section-title">${t("Log a measurement")}</h2>
       <div class="form-row">
         <label class="field-label">${t("Date")}<input type="date" id="bDate" value="${today()}"></label>
         <div class="field-label weight-field"><label for="bWeight">${t("Weight")}</label><span class="field-pair"><input type="text" inputmode="decimal" autocomplete="off" id="bWeight" placeholder="${esc(sortBody(S.body).filter(b=>num(b.weight)>0).at(-1)?.weight??"")}"><select id="bUnit" aria-label="${t("Body weight unit")}">${["kg","lb"].map(u=>`<option ${u===(S.bodyUnit||bu)?"selected":""}>${u}</option>`).join("")}</select></span></div>
         <label class="field-label">${waistUnit()==="in"?t("Waist (in)"):t("Waist (cm)")}<input type="text" inputmode="decimal" autocomplete="off" id="bWaist" placeholder="${t("optional")}"></label>
-      </div>
+      </div>${bodyExtraFields()}
       <div class="row-actions"><button class="btn primary" data-act="addbody">${t("Add entry")}</button></div>
       <p class="muted">${t("Weigh in a few mornings a week. The trend matters more than any single day.")}</p></section>
       ${bpts.length ? `<section class="section"><h2 class="section-title">${t("Body weight")}</h2>${chartSVG(bpts,"var(--accent-line)",bu)}</section>` : ""}
       ${wpts.length ? `<section class="section"><h2 class="section-title">${t("Waist")}</h2>${chartSVG(wpts,"var(--muted)",waistUnit())}</section>` : ""}
-      <section class="section"><h2 class="section-title">${t("Recent entries")}</h2>${recent ? `<ul class="list">${recent}</ul>` : `<div class="empty">${t("No body entries yet.")}</div>`}</section>`;
+      ${BODY_EXTRAS.map(([k,l])=>{const pts=visibleBody.filter(b=>num(b[k])).map(b=>({x:new Date(b.date+"T12:00:00").getTime(),y:waistShown(num(b[k]))}));return pts.length?`<section class="section"><h2 class="section-title">${t(l)}</h2>${chartSVG(pts,"var(--muted)",waistUnit())}</section>`:"";}).join("")}
+      <section class="section"><h2 class="section-title">${t("Recent entries")}</h2>${recent ? `<ul class="list">${recent}</ul>` : `<div class="empty">${t("No body entries yet.")}</div>`}</section>${photoSection()}`;
 }
 
 function viewData(){
   return `<div class="data-grid" role="region" aria-label="${t("Backup and restore settings")}"><div class="section stack"><h2 class="section-title">${t("Back up this device")}</h2>${backupStatus()}
-    <p class="muted">${t("Puts your workouts, schedules, drafts and settings in one file you can keep anywhere.")}</p><button class="btn primary" data-act="export">${t("Export a backup file")}</button>
+    <p class="muted">${t("Puts your workouts, schedules, drafts and settings in one file you can keep anywhere.")}</p><button class="btn primary" data-act="export">${t("Export a backup file")}</button>${autoBackupBlock()}
     <textarea id="exportOut" readonly hidden aria-label="${t("Exported JSON")}"></textarea><button class="btn" data-act="copyexport" id="copyBtn" hidden>${t("Copy the backup as text")}</button></div>
     <div class="section stack"><h2 class="section-title">${t("Restore a backup")}</h2><p class="muted">${t("Works offline, with a backup from any version of Gym Tracker. The whole file is checked before anything changes.")}</p><label class="file-label">${t("Choose backup file")}<input type="file" id="importFile" accept="application/json,.json" aria-label="${t("Choose JSON backup")}"></label>
     <label class="field-label">${t("Import mode")}<select id="importMode" aria-describedby="import-mode-help"><option value="merge">${t("Add to what's here")}</option><option value="replace">${t("Replace everything here")}</option></select></label><p id="import-mode-help" class="muted">${t("Adding keeps what's here and brings in the rest. Replacing deletes anything that isn't in the backup, so export one first.")}</p><p id="importResult" role="status" aria-live="polite" aria-atomic="true" hidden></p><details class="sheet-more paste-backup" data-disclosure="paste-backup" ${openDisclosures.has("paste-backup")?"open":""}><summary>${t("Paste a backup as text")}</summary><textarea id="importText" placeholder="${t("Paste the backup text here…")}" aria-label="${t("Backup text")}"></textarea></details><button class="btn" data-act="import">${t("Review and import backup")}</button></div></div>
@@ -2355,6 +2577,7 @@ $("#app").addEventListener("input", e => {
     return;
   }
   const f = tg.dataset.f; if (!f || S.tab !== "log") return;
+  if(f==="exnote"){const d0=getDraft(S.dayId),e=(tg.dataset.g==="x"?d0.extra:d0.ex)[+tg.dataset.i];if(!e?.name?.trim())return;const key=settingKey(e,+tg.dataset.i,tg.dataset.g||""),prior={...settingFor(e,+tg.dataset.i,tg.dataset.g||"")},note=tg.value.slice(0,500);if(note.trim())prior.note=note;else delete prior.note;S.exerciseDefaults={...(S.exerciseDefaults||{}),[key]:prior};saveDrafts();return;}
   if(f==="increment"){const e=(tg.dataset.g==="x"?getDraft(S.dayId).extra:getDraft(S.dayId).ex)[+tg.dataset.i];e.loadIncrement=tg.value;saveDrafts();return;}
   const d = getDraft(S.dayId);
   if(['betweenExercisesRest','supersetTransitionRest','supersetRoundRest','setrest'].includes(f)){
@@ -2388,6 +2611,8 @@ $("#app").addEventListener("focusout", e => {
 });
 
 $("#app").addEventListener("change", async e => {
+  if(e.target?.matches?.("[data-photo-input]")){void addPhoto(e.target.files?.[0]);e.target.value="";return;}
+  if(e.target?.matches?.("[data-reminder-hour]")){setReminderPref({...reminderPref(),hour:Number(e.target.value)});void syncReminder();toast(t("Reminder time saved"));return;}
   if(e.target.matches?.("[data-history-workout]")){historyWorkout=e.target.value;render();return;}
   if(e.target.id==="importMode"){const b=$('[data-act="import"]');if(b&&b.dataset.armed){delete b.dataset.armed;b.textContent=t("Review and import backup");const r=$("#importResult");if(r)r.hidden=true;}return;}
   if(e.target.dataset.act==="reviewcount"&&sessionReview){sessionReview.keepNext=!e.target.checked;const at=scrollY;render();scrollTo(0,at);return;}
@@ -2599,6 +2824,17 @@ $("#app").addEventListener("click", async e => {
    }
    saveDrafts();render();document.querySelector(`[data-act="${act}"][data-g="${b.dataset.g}"][data-i="${b.dataset.i}"][data-j="${b.dataset.j}"]`)?.focus({preventScroll:true});return;
   }
+  if(act==="warmupsets"){
+   const ex=grp(),work=workWeight(ex);if(!work){toast(t("Enter your working weight first."));return;}
+   const sets=warmupSets(ex,work);if(!sets.length)return;ex.sets.unshift(...sets);saveDrafts();render();
+   toast(t("{n} warm-up sets added. They don't count toward your records.",{n:sets.length}));return;
+  }
+  if(act==="deload"){
+   const ex=grp(),last=lastFor(ex.name,ex.exerciseId),step=loadStep(ex,+b.dataset.i,b.dataset.g||"");let changed=0;
+   ex.sets.forEach((s,j)=>{if(s.completed||(s.type||"working")!=="working")return;const prev=last?.sets?.[j],base=weightValue(s.w)>0?weightValue(s.w):prev&&(prev.type||"working")==="working"?conv(num(prev.w)||0,last.unit,ex.unit):workWeight(ex);if(!(base>0))return;s.w=String(Math.max(step,Math.round(base*.9/step)*step));changed++;});
+   if(!changed){toast(t("Enter your working weight first."));return;}
+   saveDrafts();render();toast(t("Weights set to 90%. Keep the reps, then build back up next time."));return;
+  }
   if(act==="prramp"){
    const ex=grp(),j=+b.dataset.j,set=ex.sets[j];if(!set||set.completed)return;
    const best=historicBest(ex),target=num(set.w)>0?num(set.w):best?beatWeight(best,num(set.r)>0?num(set.r):3,loadStep(ex,+b.dataset.i,b.dataset.g)):null;
@@ -2735,6 +2971,13 @@ d.restTimer=seconds>0?timerTools.start(seconds):null;if(d.restTimer){announce(t(
     render(); return;
   }
   if (act === "addbody") return addBody();
+  if (act === "savecardio") return saveCardio();
+  if (act === "autobackupstart") return startAutoBackup();
+  if (act === "autobackupstop") return stopAutoBackup();
+  if (act === "autobackupnow" || act === "autobackupallow") { const ok=await writeAutoBackup(true); render(); toast(ok?t("Backup saved to {file}",{file:autoBackup.name}):t("Couldn't write the backup file.")); return; }
+  if (act === "recapdone") { try{localStorage.setItem("gt-recap-seen",b.dataset.week||"");}catch{} render(); return; }
+  if (act === "delphoto") return deletePhoto(b.dataset.id);
+  if (act === "remindertoggle") return toggleReminders(b);
   if (act === "export") return exportJSON();
   if (act === "copyexport") { const ta = $("#exportOut"); ta.select(); try { await navigator.clipboard.writeText(ta.value); toast(t("Copied")); } catch { document.execCommand && document.execCommand("copy"); toast(t("Copied")); } return; }
   if (act === "import") {
@@ -2813,7 +3056,7 @@ async function saveSession(btn,{reviewOnly=false,includeUnticked}={}){
     await putSession(s,true,!(sessionReview?.partial&&sessionReview.keepNext));
     setSaveStatus("saved");
     savedSummaryMeta={elapsed,planned:[...d.ex,...d.extra].reduce((n,e)=>n+e.sets.length,0),records:newRecords(before,s),count:S.sessions.length,next:activeSchedule()&&nextPlanned()?{schedule:activeSchedule().name,label:nextPlanned()}:null};
-    savedSummary=s;sessionReview=null;timerWorkoutId=null;navigateView("summary");
+    savedSummary=s;sessionReview=null;timerWorkoutId=null;navigateView("summary");void writeAutoBackup();
     toast(t("Session saved"));
     // Browsers are likelier to grant persistence once the site holds real data, so ask again after the first save.
     if(!persistAskedAfterSave&&storagePersisted!==true){persistAskedAfterSave=true;requestPersistentStorage();}
@@ -2864,13 +3107,15 @@ async function addBody(){
   const badWeight=!validWeightText($("#bWeight").value),badWaist=!validWeightText($("#bWaist").value);
   if (badWeight || badWaist) { fieldError(badWeight?$("#bWeight"):$("#bWaist"),t("Enter numbers only, like 72.5 or 72,5.")); return; }
   const date = $("#bDate").value, weight = num($("#bWeight").value), waist = waistStored(num($("#bWaist").value)), unit = $("#bUnit").value === "lb" ? "lb" : "kg"; S.bodyUnit = unit;
-  if (!validDataDate(date) || (weight!=null && weight<=0) || (waist!=null && waist<=0) || (!weight && !waist)) { fieldError(!validDataDate(date)?$("#bDate"):$("#bWeight"),t("Add a weight or waist measurement.")); return; }
-  const b = { id: "b" + date, date, weight: weight ?? null, waist: waist ?? null, unit, createdAt: Date.now() };
+  if (!validDataDate(date) || (weight!=null && weight<=0) || (waist!=null && waist<=0) || (!weight && !waist && !BODY_EXTRAS.some(([k])=>String($("#b-"+k)?.value??"").trim()))) { fieldError(!validDataDate(date)?$("#bDate"):$("#bWeight"),t("Add a weight or waist measurement.")); return; }
+  const prev=S.body.find(x=>x.id==="b"+date),extras={};
+  for(const [k] of BODY_EXTRAS){const v=$("#b-"+k)?.value??"";if(!String(v).trim())continue;if(!validWeightText(v)||!(num(v)>0)){fieldError($("#b-"+k),t("Enter numbers only, like 72.5 or 72,5."));return;}extras[k]=waistStored(num(v));}
+  const b = { ...(prev||{}), id: "b" + date, date, weight: weight ?? prev?.weight ?? null, waist: waist ?? prev?.waist ?? null, unit: weight!=null||!prev?unit:prev.unit, ...extras, createdAt: Date.now() };
   try { await putBody(b); if(sheet?.kind==="weight")closeSheet(); else render(); toast(t("Entry added")); }
   catch { toast(t("Couldn't save. Try again.")); }
 }
 
-const DATA_SCHEMA = {"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Gym Tracker app data","description":"Version 4 backup with flexible schedules. Default workouts remain in ppl-default-workouts.json. IDs are unique per collection; schedules must reference available workouts, include a training day, and weekly plans have seven days.","type":"object","properties":{"app":{"const":"ppl-tracker"},"version":{"const":4},"exportedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"sessions":{"type":"array","items":{"$ref":"#/$defs/session"}},"body":{"type":"array","items":{"$ref":"#/$defs/body"}},"custom":{"type":"array","items":{"$ref":"#/$defs/custom"}},"drafts":{"type":"object","propertyNames":{"$ref":"#/$defs/id"},"additionalProperties":{"$ref":"#/$defs/draft"}},"preferences":{"$ref":"#/$defs/preferences"},"schedules":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/schedule"}},"calendarEvents":{"type":"array","items":{"$ref":"#/$defs/calendarEvent"}}},"required":["app","version","exportedAt","sessions","body","custom","drafts","preferences","schedules"],"additionalProperties":false,"$defs":{"id":{"type":"string","pattern":"^(?!(?:__proto__|constructor|prototype)$)[A-Za-z0-9_\\-.~:@+]{1,190}$"},"unit":{"type":"string","enum":["kg","lb"]},"date":{"type":"string","format":"date"},"set":{"type":"object","properties":{"w":{"type":"number","minimum":0},"r":{"type":"integer","minimum":1},"id":{"$ref":"#/$defs/id"},"type":{"type":"string","enum":["working","warmup","drop","reverse-drop"]},"completed":{"type":"boolean"},"completedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"rir":{"anyOf":[{"type":"integer","minimum":0,"maximum":10},{"type":"null"}]},"restSeconds":{"type":"integer","minimum":0,"maximum":3600},"toFailure":{"type":"boolean"},"prAttempt":{"type":"boolean"}},"required":["w","r"],"additionalProperties":false},"exercise":{"type":"object","properties":{"name":{"type":"string","minLength":1},"unit":{"type":"string","enum":["kg","lb"]},"sets":{"type":"array","items":{"$ref":"#/$defs/set"},"minItems":1},"exerciseId":{"$ref":"#/$defs/id"},"supersetNext":{"type":"boolean"},"measure":{"type":"string","enum":["reps","time","distance"]},"distanceUnit":{"type":"string","enum":["m","yd"]}},"required":["name","unit","sets"],"additionalProperties":false},"session":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"dayId":{"$ref":"#/$defs/id"},"dayName":{"type":"string"},"type":{"type":"string","enum":["pull","push","legs","other"]},"date":{"type":"string","format":"date"},"notes":{"type":"string"},"exercises":{"type":"array","items":{"$ref":"#/$defs/exercise"},"minItems":1},"createdAt":{"type":"integer","minimum":0},"betweenExercisesRest":{"type":"integer","minimum":0,"maximum":600},"supersetTransitionRest":{"type":"integer","minimum":0,"maximum":600},"supersetRoundRest":{"type":"integer","minimum":0,"maximum":600}},"required":["id","dayId","dayName","type","date","notes","exercises","createdAt"],"additionalProperties":false},"body":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"date":{"type":"string","format":"date"},"weight":{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}]},"waist":{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}]},"unit":{"type":"string","enum":["kg","lb"]},"createdAt":{"type":"integer","minimum":0}},"required":["id","date","weight","waist","unit","createdAt"],"additionalProperties":false},"customExercise":{"type":"object","properties":{"n":{"type":"string","minLength":1},"s":{"type":"integer","minimum":1,"maximum":30},"lo":{"type":"integer","minimum":1,"maximum":10000},"hi":{"type":"integer","minimum":1,"maximum":10000},"alt":{"type":"array","items":{"type":"string"}},"exerciseId":{"$ref":"#/$defs/id"},"supersetNext":{"type":"boolean"},"measure":{"type":"string","enum":["reps","time","distance"]},"distanceUnit":{"type":"string","enum":["m","yd"]}},"required":["n","s","lo","hi","alt"],"additionalProperties":false},"custom":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"name":{"type":"string","minLength":1},"type":{"type":"string","enum":["pull","push","legs","other"]},"unit":{"type":"string","enum":["kg","lb"]},"ex":{"type":"array","items":{"$ref":"#/$defs/customExercise"},"minItems":1}},"required":["id","name","type","unit","ex"],"additionalProperties":false},"draftValue":{"anyOf":[{"type":"string"},{"type":"number"}]},"draftSet":{"type":"object","properties":{"w":{"$ref":"#/$defs/draftValue"},"r":{"$ref":"#/$defs/draftValue"},"id":{"type":"string"},"type":{"type":"string","enum":["working","warmup","drop","reverse-drop"]},"completed":{"type":"boolean"},"completedAt":{"type":"string","format":"date-time"},"rir":{"anyOf":[{"type":"integer","minimum":0,"maximum":10},{"type":"null"}]},"restSeconds":{"type":"integer","minimum":0,"maximum":3600},"toFailure":{"type":"boolean"},"prAttempt":{"type":"boolean"}},"required":["w","r"],"additionalProperties":false},"draftExercise":{"type":"object","properties":{"name":{"type":"string"},"unit":{"type":"string","enum":["kg","lb"]},"sets":{"type":"array","items":{"$ref":"#/$defs/draftSet"},"minItems":1},"exerciseId":{"type":"string"},"restSeconds":{"type":"integer","minimum":15,"maximum":600},"loadIncrement":{"anyOf":[{"type":"number","exclusiveMinimum":0,"maximum":100},{"type":"string"},{"type":"null"}]},"incrementUnit":{"type":"string","enum":["kg","lb"]},"supersetNext":{"type":"boolean"},"measure":{"type":"string","enum":["reps","time","distance"]},"distanceUnit":{"type":"string","enum":["m","yd"]}},"required":["name","unit","sets"],"additionalProperties":false},"draft":{"type":"object","properties":{"sig":{"type":"string"},"date":{"type":"string","format":"date"},"notes":{"type":"string"},"ex":{"type":"array","items":{"$ref":"#/$defs/draftExercise"},"minItems":1},"extra":{"type":"array","items":{"$ref":"#/$defs/draftExercise"}},"startedAt":{"type":"number","minimum":0},"restSeconds":{"type":"integer","minimum":15,"maximum":600},"recoveryWarning":{"type":"boolean"},"restTimer":{"anyOf":[{"type":"null"},{"type":"object","properties":{"durationSeconds":{"type":"integer","minimum":0,"maximum":3600},"deadline":{"type":"number"},"pausedRemainingMs":{"anyOf":[{"type":"number","minimum":0},{"type":"null"}]}},"required":["durationSeconds","deadline","pausedRemainingMs"],"additionalProperties":false}]},"workoutTimer":{"type":"object","properties":{"state":{"type":"string","enum":["idle","running","paused","stopped"]},"elapsedMs":{"type":"number","minimum":0},"startedAt":{"anyOf":[{"type":"null"},{"type":"number","minimum":0}]}},"required":["state","elapsedMs","startedAt"],"additionalProperties":false},"betweenExercisesRest":{"type":"integer","minimum":0,"maximum":600},"supersetTransitionRest":{"type":"integer","minimum":0,"maximum":600},"supersetRoundRest":{"type":"integer","minimum":0,"maximum":600}},"required":["sig","date","notes","ex","extra"],"additionalProperties":false},"preferences":{"type":"object","properties":{"bodyUnit":{"type":"string","enum":["kg","lb"]},"selectedWorkoutId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"progressExercise":{"anyOf":[{"type":"string"},{"type":"null"}]},"activeScheduleId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"exerciseDefaults":{"type":"object","propertyNames":{"type":"string","minLength":1,"maxLength":300,"pattern":"^(?!(__proto__|constructor|prototype)$).+$"},"additionalProperties":{"type":"object","properties":{"restSeconds":{"type":"integer","minimum":15,"maximum":600},"loadIncrement":{"type":"number","exclusiveMinimum":0,"maximum":100},"incrementUnit":{"type":"string","enum":["kg","lb"]},"primaryMuscle":{"type":"string","enum":["chest","back","shoulders","biceps","triceps","forearms","quadriceps","hamstrings","glutes","calves","core","adductors"]},"secondaryMuscles":{"type":"array","items":{"type":"string","enum":["chest","back","shoulders","biceps","triceps","forearms","quadriceps","hamstrings","glutes","calves","core","adductors"]},"maxItems":6},"focus":{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z-]{1,40}$"},"maxItems":6},"equipment":{"type":"string","minLength":1,"maxLength":30},"dropPercent":{"type":"integer","minimum":5,"maximum":50},"dropCount":{"type":"integer","minimum":1,"maximum":3}},"additionalProperties":false}},"workoutColours":{"type":"object","propertyNames":{"type":"string","minLength":1,"maxLength":80,"pattern":"^(?!(__proto__|constructor|prototype)$).+$"},"additionalProperties":{"type":"string","pattern":"^(red|yellow|green|blue|white|none|c-[0-9a-f]{6})$"}},"progressionEnabled":{"type":"boolean"},"globalRestSeconds":{"type":"integer","minimum":15,"maximum":600},"defaultUnit":{"$ref":"#/$defs/unit"}},"required":["bodyUnit","selectedWorkoutId","progressExercise","activeScheduleId"],"additionalProperties":false},"schedule":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"name":{"type":"string","minLength":1,"maxLength":80},"mode":{"type":"string","enum":["cycle","weekly"]},"days":{"type":"array","minItems":1,"maxItems":28,"items":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]}},"cursor":{"type":"integer","minimum":0}},"required":["id","name","mode","days","cursor"],"additionalProperties":false},"calendarEvent":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"date":{"$ref":"#/$defs/date"},"type":{"type":"string","enum":["planned","rest","skipped","completed"]},"workoutId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"sessionId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"}},"required":["id","date","type","updatedAt"],"additionalProperties":false}}};
+const DATA_SCHEMA = {"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Gym Tracker app data","description":"Version 4 backup with flexible schedules. Default workouts remain in ppl-default-workouts.json. IDs are unique per collection; schedules must reference available workouts, include a training day, and weekly plans have seven days.","type":"object","properties":{"app":{"const":"ppl-tracker"},"version":{"const":4},"exportedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"sessions":{"type":"array","items":{"$ref":"#/$defs/session"}},"body":{"type":"array","items":{"$ref":"#/$defs/body"}},"custom":{"type":"array","items":{"$ref":"#/$defs/custom"}},"drafts":{"type":"object","propertyNames":{"$ref":"#/$defs/id"},"additionalProperties":{"$ref":"#/$defs/draft"}},"preferences":{"$ref":"#/$defs/preferences"},"schedules":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/schedule"}},"calendarEvents":{"type":"array","items":{"$ref":"#/$defs/calendarEvent"}}},"required":["app","version","exportedAt","sessions","body","custom","drafts","preferences","schedules"],"additionalProperties":false,"$defs":{"id":{"type":"string","pattern":"^(?!(?:__proto__|constructor|prototype)$)[A-Za-z0-9_\\-.~:@+]{1,190}$"},"unit":{"type":"string","enum":["kg","lb"]},"date":{"type":"string","format":"date"},"set":{"type":"object","properties":{"w":{"type":"number","minimum":0},"r":{"type":"integer","minimum":1},"id":{"$ref":"#/$defs/id"},"type":{"type":"string","enum":["working","warmup","drop","reverse-drop"]},"completed":{"type":"boolean"},"completedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"rir":{"anyOf":[{"type":"integer","minimum":0,"maximum":10},{"type":"null"}]},"restSeconds":{"type":"integer","minimum":0,"maximum":3600},"toFailure":{"type":"boolean"},"prAttempt":{"type":"boolean"}},"required":["w","r"],"additionalProperties":false},"exercise":{"type":"object","properties":{"name":{"type":"string","minLength":1},"unit":{"type":"string","enum":["kg","lb"]},"sets":{"type":"array","items":{"$ref":"#/$defs/set"},"minItems":1},"exerciseId":{"$ref":"#/$defs/id"},"supersetNext":{"type":"boolean"},"measure":{"type":"string","enum":["reps","time","distance"]},"distanceUnit":{"type":"string","enum":["m","yd"]}},"required":["name","unit","sets"],"additionalProperties":false},"session":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"dayId":{"$ref":"#/$defs/id"},"dayName":{"type":"string"},"type":{"type":"string","enum":["pull","push","legs","other"]},"date":{"type":"string","format":"date"},"notes":{"type":"string"},"exercises":{"type":"array","items":{"$ref":"#/$defs/exercise"},"minItems":1},"createdAt":{"type":"integer","minimum":0},"betweenExercisesRest":{"type":"integer","minimum":0,"maximum":600},"supersetTransitionRest":{"type":"integer","minimum":0,"maximum":600},"supersetRoundRest":{"type":"integer","minimum":0,"maximum":600},"cardio":{"type":"object","properties":{"distance":{"type":"number","exclusiveMinimum":0,"maximum":1000},"distanceUnit":{"type":"string","enum":["km","mi"]},"calories":{"type":"integer","minimum":1,"maximum":10000}},"additionalProperties":false}},"required":["id","dayId","dayName","type","date","notes","exercises","createdAt"],"additionalProperties":false},"body":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"date":{"type":"string","format":"date"},"weight":{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}]},"waist":{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}]},"unit":{"type":"string","enum":["kg","lb"]},"createdAt":{"type":"integer","minimum":0},"chest":{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}]},"arm":{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}]},"thigh":{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}]}},"required":["id","date","weight","waist","unit","createdAt"],"additionalProperties":false},"customExercise":{"type":"object","properties":{"n":{"type":"string","minLength":1},"s":{"type":"integer","minimum":1,"maximum":30},"lo":{"type":"integer","minimum":1,"maximum":10000},"hi":{"type":"integer","minimum":1,"maximum":10000},"alt":{"type":"array","items":{"type":"string"}},"exerciseId":{"$ref":"#/$defs/id"},"supersetNext":{"type":"boolean"},"measure":{"type":"string","enum":["reps","time","distance"]},"distanceUnit":{"type":"string","enum":["m","yd"]}},"required":["n","s","lo","hi","alt"],"additionalProperties":false},"custom":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"name":{"type":"string","minLength":1},"type":{"type":"string","enum":["pull","push","legs","other"]},"unit":{"type":"string","enum":["kg","lb"]},"ex":{"type":"array","items":{"$ref":"#/$defs/customExercise"},"minItems":1}},"required":["id","name","type","unit","ex"],"additionalProperties":false},"draftValue":{"anyOf":[{"type":"string"},{"type":"number"}]},"draftSet":{"type":"object","properties":{"w":{"$ref":"#/$defs/draftValue"},"r":{"$ref":"#/$defs/draftValue"},"id":{"type":"string"},"type":{"type":"string","enum":["working","warmup","drop","reverse-drop"]},"completed":{"type":"boolean"},"completedAt":{"type":"string","format":"date-time"},"rir":{"anyOf":[{"type":"integer","minimum":0,"maximum":10},{"type":"null"}]},"restSeconds":{"type":"integer","minimum":0,"maximum":3600},"toFailure":{"type":"boolean"},"prAttempt":{"type":"boolean"}},"required":["w","r"],"additionalProperties":false},"draftExercise":{"type":"object","properties":{"name":{"type":"string"},"unit":{"type":"string","enum":["kg","lb"]},"sets":{"type":"array","items":{"$ref":"#/$defs/draftSet"},"minItems":1},"exerciseId":{"type":"string"},"restSeconds":{"type":"integer","minimum":15,"maximum":600},"loadIncrement":{"anyOf":[{"type":"number","exclusiveMinimum":0,"maximum":100},{"type":"string"},{"type":"null"}]},"incrementUnit":{"type":"string","enum":["kg","lb"]},"supersetNext":{"type":"boolean"},"measure":{"type":"string","enum":["reps","time","distance"]},"distanceUnit":{"type":"string","enum":["m","yd"]}},"required":["name","unit","sets"],"additionalProperties":false},"draft":{"type":"object","properties":{"sig":{"type":"string"},"date":{"type":"string","format":"date"},"notes":{"type":"string"},"ex":{"type":"array","items":{"$ref":"#/$defs/draftExercise"},"minItems":1},"extra":{"type":"array","items":{"$ref":"#/$defs/draftExercise"}},"startedAt":{"type":"number","minimum":0},"restSeconds":{"type":"integer","minimum":15,"maximum":600},"recoveryWarning":{"type":"boolean"},"restTimer":{"anyOf":[{"type":"null"},{"type":"object","properties":{"durationSeconds":{"type":"integer","minimum":0,"maximum":3600},"deadline":{"type":"number"},"pausedRemainingMs":{"anyOf":[{"type":"number","minimum":0},{"type":"null"}]}},"required":["durationSeconds","deadline","pausedRemainingMs"],"additionalProperties":false}]},"workoutTimer":{"type":"object","properties":{"state":{"type":"string","enum":["idle","running","paused","stopped"]},"elapsedMs":{"type":"number","minimum":0},"startedAt":{"anyOf":[{"type":"null"},{"type":"number","minimum":0}]}},"required":["state","elapsedMs","startedAt"],"additionalProperties":false},"betweenExercisesRest":{"type":"integer","minimum":0,"maximum":600},"supersetTransitionRest":{"type":"integer","minimum":0,"maximum":600},"supersetRoundRest":{"type":"integer","minimum":0,"maximum":600}},"required":["sig","date","notes","ex","extra"],"additionalProperties":false},"preferences":{"type":"object","properties":{"bodyUnit":{"type":"string","enum":["kg","lb"]},"selectedWorkoutId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"progressExercise":{"anyOf":[{"type":"string"},{"type":"null"}]},"activeScheduleId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"exerciseDefaults":{"type":"object","propertyNames":{"type":"string","minLength":1,"maxLength":300,"pattern":"^(?!(__proto__|constructor|prototype)$).+$"},"additionalProperties":{"type":"object","properties":{"restSeconds":{"type":"integer","minimum":15,"maximum":600},"loadIncrement":{"type":"number","exclusiveMinimum":0,"maximum":100},"incrementUnit":{"type":"string","enum":["kg","lb"]},"primaryMuscle":{"type":"string","enum":["chest","back","shoulders","biceps","triceps","forearms","quadriceps","hamstrings","glutes","calves","core","adductors"]},"secondaryMuscles":{"type":"array","items":{"type":"string","enum":["chest","back","shoulders","biceps","triceps","forearms","quadriceps","hamstrings","glutes","calves","core","adductors"]},"maxItems":6},"focus":{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z-]{1,40}$"},"maxItems":6},"equipment":{"type":"string","minLength":1,"maxLength":30},"dropPercent":{"type":"integer","minimum":5,"maximum":50},"dropCount":{"type":"integer","minimum":1,"maximum":3},"note":{"type":"string","maxLength":500}},"additionalProperties":false}},"workoutColours":{"type":"object","propertyNames":{"type":"string","minLength":1,"maxLength":80,"pattern":"^(?!(__proto__|constructor|prototype)$).+$"},"additionalProperties":{"type":"string","pattern":"^(red|yellow|green|blue|white|none|c-[0-9a-f]{6})$"}},"progressionEnabled":{"type":"boolean"},"globalRestSeconds":{"type":"integer","minimum":15,"maximum":600},"defaultUnit":{"$ref":"#/$defs/unit"}},"required":["bodyUnit","selectedWorkoutId","progressExercise","activeScheduleId"],"additionalProperties":false},"schedule":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"name":{"type":"string","minLength":1,"maxLength":80},"mode":{"type":"string","enum":["cycle","weekly"]},"days":{"type":"array","minItems":1,"maxItems":28,"items":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]}},"cursor":{"type":"integer","minimum":0}},"required":["id","name","mode","days","cursor"],"additionalProperties":false},"calendarEvent":{"type":"object","properties":{"id":{"$ref":"#/$defs/id"},"date":{"$ref":"#/$defs/date"},"type":{"type":"string","enum":["planned","rest","skipped","completed"]},"workoutId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"sessionId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"}},"required":["id","date","type","updatedAt"],"additionalProperties":false}}};
 function validDataDate(date){
   return typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(Date.parse(date+"T12:00:00Z")) && new Date(date+"T12:00:00Z").toISOString().slice(0,10) === date;
 }
@@ -2940,8 +3185,8 @@ function migrateLegacy(j){
   const normalizeUnit = u => u == null ? DEFAULT_UNIT : u;
   const bodyUnit = ["kg","lb"].includes(j.preferences?.bodyUnit) ? j.preferences.bodyUnit : DEFAULT_UNIT;
   return {app:"ppl-tracker",version:4,exportedAt:j.exportedAt || null,
-    calendarEvents:j.calendarEvents||[],sessions:(j.sessions || []).map(s=>({id:s.id,...Object.fromEntries(["betweenExercisesRest","supersetTransitionRest","supersetRoundRest"].filter(k=>s[k]!=null).map(k=>[k,s[k]])),dayId:s.dayId || "legacy",dayName:s.dayName || "Workout",type:s.type || "other",date:s.date,notes:s.notes || "",createdAt:s.createdAt ?? 0,exercises:(s.exercises || []).map(e=>({name:e.name,...(e.supersetNext?{supersetNext:true}:{}),...measureFields(e),...(e.exerciseId ? {exerciseId:e.exerciseId} : {}),unit:normalizeUnit(e.unit || s.unit),sets:Array.isArray(e.sets) ? e.sets.map(x=>({...Object.fromEntries(["id","type","completed","completedAt","rir","restSeconds","toFailure","prAttempt"].filter(k=>x[k]!==undefined).map(k=>[k,x[k]])),w:x.w == null ? 0 : Number(x.w),r:Number(x.r)})) : e.sets}))})),
-    body:(j.body || []).map(b=>({id:b.id,date:b.date,weight:b.weight == null ? null : Number(b.weight),waist:b.waist == null ? null : Number(b.waist),unit:b.unit == null ? bodyUnit : b.unit,createdAt:b.createdAt ?? 0})),
+    calendarEvents:j.calendarEvents||[],sessions:(j.sessions || []).map(s=>({id:s.id,...Object.fromEntries(["betweenExercisesRest","supersetTransitionRest","supersetRoundRest"].filter(k=>s[k]!=null).map(k=>[k,s[k]])),...(s.cardio&&typeof s.cardio==="object"?{cardio:s.cardio}:{}),dayId:s.dayId || "legacy",dayName:s.dayName || "Workout",type:s.type || "other",date:s.date,notes:s.notes || "",createdAt:s.createdAt ?? 0,exercises:(s.exercises || []).map(e=>({name:e.name,...(e.supersetNext?{supersetNext:true}:{}),...measureFields(e),...(e.exerciseId ? {exerciseId:e.exerciseId} : {}),unit:normalizeUnit(e.unit || s.unit),sets:Array.isArray(e.sets) ? e.sets.map(x=>({...Object.fromEntries(["id","type","completed","completedAt","rir","restSeconds","toFailure","prAttempt"].filter(k=>x[k]!==undefined).map(k=>[k,x[k]])),w:x.w == null ? 0 : Number(x.w),r:Number(x.r)})) : e.sets}))})),
+    body:(j.body || []).map(b=>({id:b.id,date:b.date,weight:b.weight == null ? null : Number(b.weight),waist:b.waist == null ? null : Number(b.waist),...Object.fromEntries(["chest","arm","thigh"].filter(k=>b[k]!=null).map(k=>[k,Number(b[k])])),unit:b.unit == null ? bodyUnit : b.unit,createdAt:b.createdAt ?? 0})),
     custom:(j.custom || []).map(c=>({id:c.id,name:c.name,type:c.type || "other",unit:normalizeUnit(c.unit),ex:(c.ex || []).map(e=>({n:e.n,s:e.s,lo:e.lo,hi:e.hi,alt:e.alt || [],...templateFields(e),...(e.exerciseId ? {exerciseId:e.exerciseId} : {})}))})),
     drafts:normalizeDrafts(j.drafts),schedules:j.schedules || [starterSchedule(j.sessions || [])],preferences:{...preferences(),...(j.preferences || {}),activeScheduleId:Object.hasOwn(j.preferences||{},"activeScheduleId")?j.preferences.activeScheduleId:(j.schedules?.[0]?.id || "starter-ppl")}};
 }

@@ -15,6 +15,8 @@ export function normalizeExerciseSetting(raw) {
   // How far each drop set lowers the load, and how many drops follow a set.
   if(Number.isInteger(raw.dropPercent)&&raw.dropPercent>=5&&raw.dropPercent<=50)result.dropPercent=raw.dropPercent;
   if(Number.isInteger(raw.dropCount)&&raw.dropCount>=1&&raw.dropCount<=3)result.dropCount=raw.dropCount;
+  // A note to self: seat height, grip, a machine setting.
+  if(typeof raw.note==="string"&&raw.note.trim())result.note=raw.note.slice(0,500);
   return result;
 }
 

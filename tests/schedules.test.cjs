@@ -398,12 +398,12 @@ async function settle(){for(let i=0;i<10;i++) await Promise.resolve()}
   const missing=setup({fetchFail:true});await settle();assert.equal(missing.api.S.ready,false);assert(missing.node('#app').innerHTML.includes('Choose program JSON'));
   await missing.api.useProgramFile({text:async()=>JSON.stringify(canonical)});assert.equal(missing.api.S.ready,true);
   // Persistent storage: asked for at startup without blocking it; the default stub has no navigator.storage and must not throw.
-  assert(!offline.api.viewData().includes('storage-status'));assert.equal(offline.api.backupInfo().days,30);
+  assert(!offline.api.viewData().includes('storage-status'));assert.equal(offline.api.backupInfo().days,7);
   let persistCalls=0;const granted=setup({navigatorStorage:{persisted:async()=>false,persist:async()=>{persistCalls++;return true;}}});await settle();await settle();
-  assert.equal(persistCalls,1);assert(granted.api.viewData().includes('Storage: protected from automatic clearing'));assert.equal(granted.api.backupInfo().days,30);
+  assert.equal(persistCalls,1);assert(granted.api.viewData().includes('Storage: protected from automatic clearing'));assert.equal(granted.api.backupInfo().days,7);
   const gd=granted.api.getDraft(granted.api.S.dayId);gd.ex[0].sets[0]={w:'50',r:'10',completed:true};await granted.api.saveSession({});await settle();assert.equal(granted.api.S.sessions.length,1);assert.equal(persistCalls,1);
   let deniedCalls=0;const denied=setup({navigatorStorage:{persisted:async()=>false,persist:async()=>{deniedCalls++;return false;}}});await settle();await settle();
-  assert.equal(deniedCalls,1);assert(denied.api.viewData().includes('Your browser may clear this data. Export backups regularly.'));assert.equal(denied.api.backupInfo().days,14);
+  assert.equal(deniedCalls,1);assert(denied.api.viewData().includes('Your browser may clear this data. Export backups regularly.'));assert.equal(denied.api.backupInfo().days,7);
   const dd=denied.api.getDraft(denied.api.S.dayId);dd.ex[0].sets[0]={w:'50',r:'10',completed:true};await denied.api.saveSession({});await settle();assert.equal(denied.api.S.sessions.length,1);assert.equal(deniedCalls,2);
   const dd2=denied.api.getDraft(denied.api.S.dayId);dd2.ex[0].sets[0]={w:'50',r:'10',completed:true};await denied.api.saveSession({});await settle();assert.equal(denied.api.S.sessions.length,2);assert.equal(deniedCalls,2);
   // The reminder waits for three sessions.

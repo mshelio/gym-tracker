@@ -3,6 +3,17 @@
 ## [Unreleased]
 
 ### Added
+- Automatic backups: on Chrome and Edge, pick a file once (for example in a folder that syncs to the cloud) on the Data page and a fresh backup is written there after every workout. Other browsers keep the reminder on Today, now weekly instead of monthly.
+- A plate calculator: for barbell lifts, the set sheet shows which plates go on each side of a 20 kg (45 lb) bar.
+- Warm-up sets for any heavy lift: one tap adds the bar, then about 50%, 70% and 85% of your working weight. Warm-ups don't count toward records.
+- Stalled lifts: when a lift hasn't set a new best in its last three sessions, the workout offers a lighter day at 90%, and Progress says so.
+- Your own notes on each exercise (seat height, grip), shown on it every workout. Notes go into backups as an optional note on each exercise setting.
+- Last week's summary on Today from Monday to Wednesday: workouts, cardio, weight lifted, new bests, and the most and least trained muscles.
+- Workout-day reminders: a notification at the time you choose on days your weekly plan has a workout and nothing is logged. Needs the installed app in Chrome or Edge.
+- Cardio logging: activity, minutes, and optional distance and calories, saved to History and backups like any workout (an optional cardio field on the session).
+- Chest, upper arm and thigh measurements next to waist, with charts, and progress photos that stay on this device and are not in backups.
+- Home-screen shortcuts for the installed app: Start workout, Body weight and Cardio.
+- Backups stay version 4: every new field is optional, so older backups still restore and older versions ignore what they don't know.
 - A new look, chalk and iron: names and numbers are set in Big Shoulders Display, which reads like plate lettering, and every colour is a competition plate.
 - Each workout can have a colour you pick: red, yellow, green, blue, white, none, or any colour of your own with Custom. A colour you add is offered again on your other workouts. Pick it on the workout's page or in the editor; it shows on Today, the week, Plan, History and the calendar, whose key names your workouts. Nothing is coloured until you choose, and the app no longer labels workouts push, pull or legs. Every colour, including custom ones and those on the built-in workouts, goes into backups (an optional workoutColours setting; backups stay version 4) and comes back on restore. Colours an earlier version kept on this device move into your saved data on first launch.
 - The workout meter is now a barbell: each exercise is a plate on both sleeves, heaviest first, and it fills as you tick sets.
