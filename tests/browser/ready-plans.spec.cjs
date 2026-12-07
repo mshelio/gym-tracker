@@ -8,20 +8,16 @@ test('answers shape the greeting, the body log and the ready-made plans',async({
  await page.goto('/gym-tracker/');
  const next=()=>page.locator('#welcome [data-welcome=next]').click();
  await next();await next();await next();// language, units, a new plan
- await page.locator('[data-welcome-field=name]').fill('Sam');
- await page.locator('[data-welcome-field=weight]').fill('78.5');
- await next();await next();// about you, goal
+ await next();// goal
  await page.locator('[data-welcome-level="3"]').click();await next();
  await page.locator('[data-welcome-place=gym]').click();await next();
  await page.locator('[data-welcome-days="4"]').click();await next();
  await page.locator('[data-welcome-focus=glutes]').click();
  await page.locator('[data-welcome-avoid=knees]').click();
  await next();
- await expect(page.locator('#welcome h1')).toContainText('Sam');
  await page.locator('#welcome [data-welcome=notour]').click();
- await expect(page.getByText(/^Hi Sam, it's /)).toBeVisible();
  const profile=await page.evaluate(()=>JSON.parse(localStorage.getItem('gt-profile')));
- expect(profile).toMatchObject({name:'Sam',level:3,place:'gym',days:4,focus:['glutes'],avoid:['knees']});
+ expect(profile).toMatchObject({level:3,place:'gym',days:4,focus:['glutes'],avoid:['knees']});
 
  await page.locator('nav.tabs [data-tab=plan]').click();
  await page.locator('[data-act=openplans]').first().click();
@@ -53,8 +49,7 @@ test('answers shape the greeting, the body log and the ready-made plans',async({
  await expect(page.getByText('Full body A',{exact:true})).toHaveCount(0);
 
  await page.getByRole('button',{name:'Settings',exact:true}).click();
- await expect(page.locator('.data-summary')).toContainText(/1 body entr/);
- await expect(page.locator('.settings-profile [data-profile-field=name]')).toHaveValue('Sam');
+ await page.locator('.settings-profile [data-profile-field=name]').fill('Sam');
 });
 });
 

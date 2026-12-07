@@ -17,6 +17,22 @@ test('the cardio shortcut opens the cardio sheet and saves a cardio session',asy
  await expect(page.locator('main')).toContainText('5.2 km');
 });
 
+test('changing only the weight and ticking logs last time reps, and warm-ups keep them aligned',async({page})=>{
+ await page.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.setItem('gt-welcome-v1','done');
+  localStorage.setItem('ppl-tracker-v1',JSON.stringify({sessions:[{id:'p1',date:'2026-11-01',dayId:'pushA',dayName:'Push A',type:'push',createdAt:1,notes:'',exercises:[{name:'Barbell bench press',unit:'kg',sets:[{w:80,r:8,completed:true},{w:80,r:7,completed:true},{w:80,r:6,completed:true}]}]}],body:[],custom:[],drafts:{},calendarEvents:[],schedules:[],preferences:{defaultUnit:'kg'}}));}});
+ await page.goto('/gym-tracker/');
+ await startTemplate(page,'Push A');
+ await enterSession(page);
+ await page.getByRole('button',{name:/^Add warm-up sets/}).click();
+ // Working set 1 is now row 5 and still shows last time's first set.
+ await expect(page.getByLabel('Barbell bench press set 5 reps',{exact:true})).toHaveAttribute('placeholder','8');
+ await expect(page.getByLabel('Barbell bench press set 7 reps',{exact:true})).toHaveAttribute('placeholder','6');
+ await page.getByLabel(/^Barbell bench press set 5 weight in /).fill('82.5');
+ await page.getByRole('button',{name:'Barbell bench press set 5 mark complete',exact:true}).click();
+ await expect(page.getByLabel('Barbell bench press set 5 reps',{exact:true})).toHaveValue('8');
+ await expect(page.locator('#loggedSets')).toHaveText('1');
+});
+
 test('barbell lifts show plates, warm-ups and your own note',async({page})=>{
  await seed(page);
  await page.goto('/gym-tracker/');

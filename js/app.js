@@ -87,6 +87,8 @@ function toast(msg,action){
  const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastTimer);
  const withAction=!!(action&&document.createElement); t.classList?.toggle?.("has-action",withAction);
  if(withAction){const b=document.createElement("button");b.type="button";b.textContent=action.label;b.addEventListener("click",()=>{t.classList.remove("show");action.run();});t.append(b);}
+ try{const bar=document.querySelector(".rest-bar");t.style.setProperty("--toast-b",(bar?Math.round(bar.getBoundingClientRect().height)+12:16)+"px");
+  t.classList.remove("at-top");const a=document.activeElement?.getBoundingClientRect?.(),r=t.getBoundingClientRect();if(a&&a.height&&a.bottom>r.top-8&&a.top<r.bottom+8)t.classList.add("at-top");}catch{}
  toastTimer=setTimeout(()=>t.classList.remove("show"),withAction?7000:2200);
 }
 /* ---------- browser storage ---------- */
@@ -149,6 +151,7 @@ async function initStore(){
 async function persist(field, value){
   const previous = S[field]; S[field] = value;
   if (!await writeLocal()) { S[field] = previous; throw new Error(t("Browser storage unavailable")); }
+  scheduleAutoBackup();
 }
 async function putSession(s,advance=false,move=advance){
   const previous={sessions:S.sessions,schedules:S.schedules,drafts:S.drafts,dayId:S.dayId};
@@ -550,9 +553,13 @@ function rememberColour(id,colour,type){const m={...colourMap()};if(colour===def
 const forgetColour=id=>{const m={...colourMap()};if(id in m){delete m[id];saveColourMap(m);}};
 const capitalize=s=>String(s||"").replace(/^./,c=>c.toUpperCase());
 const clockState=clock=>({idle:t("Ready"),running:t("Training"),paused:t("Paused"),stopped:t("Stopped")})[clock.state];
-function draftProgress(d){const sets=[...d.ex,...d.extra].flatMap(e=>e.sets);return {done:sets.filter(s=>s.completed===true).length,total:sets.length};}
+const isWarmup=s=>s?.type==="warmup";
+// Warm-ups added today push the working sets down; last time's sets line up again after them.
+const warmupShift=(lastSets,sets)=>Math.max(0,(sets||[]).filter(isWarmup).length-(lastSets||[]).filter(isWarmup).length);
+function matchLastSet(lastSets,sets,j){if(!lastSets)return null;const k=j-warmupShift(lastSets,sets);return k>=0?lastSets[k]||null:null;}
+function draftProgress(d){const sets=[...d.ex,...d.extra].flatMap(e=>e.sets).filter(s=>!isWarmup(s));return {done:sets.filter(s=>s.completed===true).length,total:sets.length};}
 // Only ticked sets are saved; the review can opt in sets that have reps but no tick.
-function loggedSet(s,includeUnticked){return s.completed===true||(!!includeUnticked&&num(s.r)>0&&s.completed!==false);}
+function loggedSet(s,includeUnticked){return s.completed===true||(!!includeUnticked&&!isWarmup(s)&&num(s.r)>0&&s.completed!==false);}
 // Weight fields are text inputs so a decimal comma ("72,5") survives; accept only empty or plain decimals, so "7a" is not read as 7.
 function validWeightText(v){return /^\d*(?:[.,]\d+)?$/.test(String(v??"").trim());}
 function nextSetLabel(d){
@@ -605,7 +612,7 @@ function backupStatus(){
  const {exported}=backupInfo();
  const storageLine=storagePersisted===true?t("Storage: protected from automatic clearing."):storagePersisted===false?t("Your browser may clear this data. Export backups regularly."):'';
  const counts=listWords([t("{n} sessions",{n:S.sessions.length}),t("{n} saved workouts",{n:allDays().length}),t("{n} body entries",{n:S.body.length})]);
- return `<p class="muted backup-export-status">${counts}. ${exported?t("Last exported {date}. Check that the file is saved somewhere safe.",{date:esc(new Date(exported).toLocaleString(intlLocale()))}):t("No export recorded on this device.")}${storageLine?` <span class="storage-status">${storageLine}</span>`:''}</p>`;
+ return `<p class="muted backup-export-status">${counts}. ${exported?t("Last exported {date}. Check that the file is saved somewhere safe.",{date:esc(new Date(exported).toLocaleString(intlLocale()))}):t("Not backed up yet, so this browser holds the only copy.")}${storageLine?` <span class="storage-status">${storageLine}</span>`:''}</p>`;
 }
 // Settings shows one line: when the last backup was, or that there is none, plus the one risk that matters.
 function backupLine(){
@@ -641,14 +648,23 @@ async function writeAutoBackup(ask=false){
 async function startAutoBackup(){
  try{const h=await window.showSaveFilePicker({suggestedName:"gym-tracker-backup.json",types:[{description:"JSON",accept:{"application/json":[".json"]}}]});
   await deviceStore("kv","readwrite",st=>st.put(h,"backup"));autoBackup={on:true,name:h.name,needsPermission:false,at:0};
-  if(await writeAutoBackup(true))toast(t("A backup is saved to {file} after every workout.",{file:h.name}));render();
+  if(await writeAutoBackup(true))toast(t("{file} is now updated after every change.",{file:h.name}));render();
  }catch(e){if(e?.name!=="AbortError")toast(t("Couldn't set up the backup file."));}
 }
+// Phones can't keep a file open, but they can hand a fresh backup to Files, Drive or email.
+const canShareBackup=()=>{try{return typeof navigator!=="undefined"&&typeof navigator.canShare==="function"&&typeof File==="function"&&navigator.canShare({files:[new File(["{}"],"backup.json",{type:"application/json"})]});}catch{return false;}};
+async function shareBackup(){
+ try{const file=new File([JSON.stringify(buildAppData([]),null,2)],"gym-tracker-backup-"+today()+".json",{type:"application/json"});await navigator.share({files:[file],title:t("Gym Tracker backup")});
+  try{localStorage.setItem("gt-last-export",String(Date.now()));localStorage.removeItem("gt-backup-snooze");}catch{}toast(t("Backup shared"));render();}
+ catch(e){if(e?.name!=="AbortError")toast(t("Couldn't share the backup. Export it instead."));}
+}
+let autoBackupTimer=null;
+function scheduleAutoBackup(){if(!autoBackup.on||autoBackup.needsPermission)return;clearTimeout(autoBackupTimer);autoBackupTimer=setTimeout(()=>{void writeAutoBackup();},3000);}
 async function stopAutoBackup(){try{await deviceStore("kv","readwrite",st=>st.delete("backup"));}catch{}autoBackup={on:false,name:"",needsPermission:false,at:0};render();toast(t("Automatic backups stopped. The file stays where it is."));}
 function autoBackupBlock(){
- if(!canAutoBackup())return '<p class="muted auto-backup">'+t("This browser can't save backups on its own, so Today reminds you every week instead.")+'</p>';
- if(!autoBackup.on)return '<div class="auto-backup"><h3>'+t("Automatic backups")+'</h3><p class="muted">'+t("Pick a file once, for example in a folder that syncs to the cloud, and a fresh backup is saved there after every workout.")+'</p><button class="btn" data-act="autobackupstart">'+t("Save backups automatically")+'</button></div>';
- return '<div class="auto-backup"><h3>'+t("Automatic backups")+'</h3><p>'+t("Saving to {file} after every workout.",{file:'<b>'+esc(autoBackup.name)+'</b>'})+(autoBackup.at?' '+t("Last saved {date}.",{date:esc(new Date(autoBackup.at).toLocaleString(intlLocale()))}):'')+'</p>'+(autoBackup.needsPermission?'<p class="muted">'+t("The browser needs your OK again before it writes the file.")+'</p>':'')+'<div class="row-actions">'+(autoBackup.needsPermission?'<button class="btn" data-act="autobackupallow">'+t("Allow and save now")+'</button>':'<button class="btn small" data-act="autobackupnow">'+t("Save now")+'</button>')+'<button class="btn small ghost" data-act="autobackupstop">'+t("Stop")+'</button></div></div>';
+ if(!canAutoBackup())return canShareBackup()?'<div class="auto-backup"><h3>'+t("Back up to another app")+'</h3><p class="muted">'+t("This browser can't keep writing to one file. Share a backup to Files, Drive or email instead; Today reminds you every week.")+'</p><button class="btn" data-act="sharebackup">'+t("Share a backup")+'</button></div>':'<p class="muted auto-backup">'+t("This browser can't save backups on its own, so Today reminds you every week instead.")+'</p>';
+ if(!autoBackup.on)return '<div class="auto-backup"><h3>'+t("Automatic backups")+'</h3><p class="muted">'+t("Pick a file once, for example in a folder that syncs to the cloud, and it's updated a few seconds after every change.")+'</p><button class="btn" data-act="autobackupstart">'+t("Save backups automatically")+'</button></div>';
+ return '<div class="auto-backup"><h3>'+t("Automatic backups")+'</h3><p>'+t("Saving to {file} after every change.",{file:'<b>'+esc(autoBackup.name)+'</b>'})+(autoBackup.at?' '+t("Last saved {date}.",{date:esc(new Date(autoBackup.at).toLocaleString(intlLocale()))}):'')+'</p>'+(autoBackup.needsPermission?'<p class="muted">'+t("The browser needs your OK again before it writes the file.")+'</p>':'')+'<div class="row-actions">'+(autoBackup.needsPermission?'<button class="btn" data-act="autobackupallow">'+t("Allow and save now")+'</button>':'<button class="btn small" data-act="autobackupnow">'+t("Save now")+'</button>')+'<button class="btn small ghost" data-act="autobackupstop">'+t("Stop")+'</button></div></div>';
 }
 // Progress photos: scaled down to 1280px and kept on this device only.
 const photoURLs=new Map();
@@ -711,12 +727,13 @@ function weekRecap(){
  const lifts=week.filter(s=>!isCardio(s)),cardio=week.length-lifts.length,unit=S.defaultUnit||DEFAULT_UNIT;
  const volume=Math.round(lifts.reduce((n,s)=>n+s.exercises.filter(e=>measureOf(e)==="reps"&&!isAssisted(e.name)).reduce((m,e)=>m+e.sets.reduce((k,x)=>k+(conv(num(x.w)||0,e.unit||unit,unit)||0)*(num(x.r)||0),0),0),0));
  const bests=S.sessions.length<3000?lifts.reduce((n,s)=>n+newRecords(S.sessions.filter(x=>x.date<s.date),s).length,0):0;
- const parts=[lifts.length?t("Workouts: {n}",{n:lifts.length}):"",cardio?t("Cardio: {n}",{n:cardio}):"",volume>0?t("Lifted: {volume} {unit}",{volume:fmtNum(volume),unit:esc(unitWord(unit))}):"",bests?t("New bests: {n}",{n:bests}):""].filter(Boolean);
+ const stat=(n,label)=>`<span><b>${n}</b>${label}</span>`;
+ const parts=[lifts.length?stat(lifts.length,t("Workouts")):"",cardio?stat(cardio,t("Cardio")):"",volume>0?stat(fmtNum(volume),t("{unit} lifted",{unit:esc(unitWord(unit))})):"",bests?stat(bests,t("New bests")):""].filter(Boolean);
  let balance="";
  if(lifts.length){try{const m=muscleVolumeSummary(lifts,{from,to,unit,secondaryCredit:0.5}),sets=new Map();for(const x of [...m.primary,...m.secondary])sets.set(x.muscle,(sets.get(x.muscle)||0)+x.hardSets);
   const ranked=Object.keys(MUSCLE_HEADS).filter(k=>k!=="forearms"&&k!=="adductors").map(k=>[k,sets.get(k)||0]).sort((a,b)=>b[1]-a[1]);
-  if(ranked[0]?.[1]>0)balance=t("Most work: {most}. Least: {least}.",{most:muscleWord(ranked[0][0]),least:muscleWord(ranked.at(-1)[0])});}catch{}}
- return '<aside class="week-recap" aria-labelledby="recap-heading"><div><h2 id="recap-heading">'+t("Last week")+'</h2><p>'+parts.join(listComma())+'.</p>'+(balance?'<p class="muted">'+capitalize(balance)+'</p>':'')+'</div><button type="button" class="icon-btn" data-act="recapdone" data-week="'+from+'" aria-label="'+t("Dismiss last week's summary")+'">'+icon('close')+'</button></aside>';
+  if(ranked[0]?.[1]>0)balance=ranked.at(-1)[1]>0?t("Most work: {most}. Least: {least}.",{most:muscleWord(ranked[0][0]),least:muscleWord(ranked.at(-1)[0])}):t("Most work: {most}. {least} got none.",{most:muscleWord(ranked[0][0]),least:capitalize(muscleWord(ranked.at(-1)[0]))});}catch{}}
+ return '<aside class="week-recap" aria-labelledby="recap-heading"><div><h2 id="recap-heading">'+t("Last week")+'</h2><div class="recap-stats">'+parts.join("")+'</div>'+(balance?'<p class="muted">'+capitalize(balance)+'</p>':'')+'</div><button type="button" class="icon-btn" data-act="recapdone" data-week="'+from+'" aria-label="'+t("Dismiss last week's summary")+'">'+icon('close')+'</button></aside>';
 }
 /* ---------- reminders ---------- */
 // The service worker wakes now and then (periodic background sync, installed Chrome and Edge) and shows a
@@ -750,7 +767,7 @@ async function toggleReminders(input){
 }
 function reminderSettings(){
  const r=reminderPref(),weekly=activeSchedule()?.mode==="weekly";
- const body=remindersSupported()?'<label class="toggle-row"><span>'+t("Remind me on workout days")+'<small>'+t("A notification at the time you choose, on days your weekly plan has a workout and nothing is logged yet.")+'</small></span><input type="checkbox" data-act="remindertoggle" '+(r.on?"checked":"")+'></label><label class="setting-row"><span>'+t("Time")+'</span><select data-reminder-hour '+(r.on?"":"disabled")+'>'+[6,7,8,9,12,16,17,18,19,20].map(h=>'<option value="'+h+'" '+(r.hour===h?"selected":"")+'>'+new Date(2026,0,1,h).toLocaleTimeString(intlLocale(),{hour:"numeric",minute:"2-digit"})+'</option>').join("")+'</select></label>'+(r.on&&!weekly?'<p class="muted">'+t("Reminders follow a weekly plan. Yours repeats without weekdays, so there's nothing to remind you of.")+'</p>':'')
+ const body=remindersSupported()?'<label class="toggle-row"><span>'+t("Remind me on workout days")+'<small>'+(weekly?t("A notification at the time you choose, on days your weekly plan has a workout and nothing is logged yet."):t("Reminders follow a weekly plan. Yours repeats without weekdays, so there's nothing to remind you of."))+'</small></span><input type="checkbox" data-act="remindertoggle" '+(r.on&&weekly?"checked":"")+(weekly?"":" disabled")+'></label><label class="setting-row"><span>'+t("Time")+'</span><select data-reminder-hour '+(r.on&&weekly?"":"disabled")+'>'+[6,7,8,9,12,16,17,18,19,20].map(h=>'<option value="'+h+'" '+(r.hour===h?"selected":"")+'>'+new Date(2026,0,1,h).toLocaleTimeString(intlLocale(),{hour:"numeric",minute:"2-digit"})+'</option>').join("")+'</select></label>'
   :'<p class="muted">'+t("This browser can't send reminders while the app is closed. Install the app with Chrome or Edge to get them.")+'</p>';
  return '<section class="section settings-reminders" aria-labelledby="reminders-heading"><h2 class="eyebrow" id="reminders-heading">'+t("Reminders")+'</h2>'+body+'</section>';
 }
@@ -769,7 +786,7 @@ function backupReminder(){
  if(autoBackup.on&&autoBackup.needsPermission)return `<aside class="backup-reminder" aria-label="${t("Backup reminder")}">${icon('download')}<div><h2>${t("Your backup file needs your OK")}</h2><p class="muted">${t("The browser asks again after a restart before the app can write to {file}.",{file:esc(autoBackup.name)})}</p></div><div class="row-actions"><button class="btn small" data-act="autobackupallow">${t("Allow and save now")}</button></div></aside>`;
  if(autoBackup.on)return "";
  const info=backupInfo();if(!info.due)return "";
- return `<aside class="backup-reminder" aria-label="${t("Backup reminder")}">${icon('download')}<div><h2>${t("Keep a copy of your training")}</h2><p class="muted">${info.exported?t("It has been a week or more since your last backup."):t("Your log lives only on this device and has never been exported.")}</p></div><div class="row-actions"><button class="btn small" data-destination="data">${t("Back up my data")}</button><button class="btn small ghost" data-act="snoozebackup">${t("Remind me in a week")}</button></div></aside>`;
+ return `<aside class="backup-reminder" aria-label="${t("Backup reminder")}">${icon('download')}<div><h2>${t("Keep a copy of your training")}</h2><p class="muted">${info.exported?t("It has been a week or more since your last backup."):t("Not backed up yet, so this browser holds the only copy.")}</p></div><div class="row-actions">${!canAutoBackup()&&canShareBackup()?`<button class="btn small" data-act="sharebackup">${t("Share a backup")}</button>`:`<button class="btn small" data-destination="data">${t("Back up my data")}</button>`}<button class="btn small ghost" data-act="snoozebackup">${t("Remind me in a week")}</button></div></aside>`;
 }
 // The first day this person used the app: the day setup finished, or their first session if earlier.
 // Planned days before it were never theirs to miss. A per-device UI flag, like the welcome.
@@ -783,7 +800,7 @@ function weekOverview(week,count){
  const since=startedOn(),unlogged=d=>d.type==='planned'&&d.date<today()&&(!since||d.date>=since);
  return `<section class="section week-overview" aria-label="${t("Weekly training overview")}"><div class="week-heading"><button class="icon-btn" data-act="homeweek" data-delta="-1" aria-label="${t("Previous week")}">${icon('back')}</button><div><h2>${homeWeekOffset===0?t("This week"):esc(fmtDate(week[0].date))+' – '+esc(fmtDate(week[6].date))}</h2>${homeWeekOffset===0?`<p class="muted">${t("<b>{n}</b> sessions, Monday to Sunday",{n:count})}</p>`:`<button class="week-reset" data-act="homeweekreset">${t("Back to this week")}</button>`}</div><button class="icon-btn" data-act="homeweek" data-delta="1" aria-label="${t("Next week")}">${icon('next')}</button></div>
  <div class="week-strip">${week.map((d,i)=>{const gone=unlogged(d),plate=d.type==='planned'?colourOf(getDay(d.workoutId)):d.type==='completed'?(()=>{const s=S.sessions.find(x=>x.date===d.date);return s?sessionColour(s):'none';})():'';
-   return `<div class="week-day ${d.type}${gone?' is-unlogged':''}${d.type==='completed'?' plate-'+esc(plate):''}" ${d.date===today()?'aria-current="date"':''} aria-label="${t("{date}: {status}",{date:esc(fmtDate(d.date)),status:d.type==='none'?t("No scheduled workout"):d.type==='completed'?t("completed"):gone?t("planned, not logged"):d.type==='planned'?t("planned"):d.type==='rest'?t("rest"):d.type==='skipped'?t("skipped"):d.type})}"><span>${weekdayName(i,"narrow")}</span><strong>${Number(d.date.slice(-2))}</strong><small aria-hidden="true">${d.type==='completed'?icon('check'):d.type==='planned'?`<i class="week-dot plate-${esc(plate)}"></i>`:d.type==='rest'?'<i class="week-rest"></i>':d.type==='skipped'?'×':''}</small></div>`;}).join('')}</div>${week.some(d=>d.type==='completed'||d.type==='planned')?`<p class="week-note" aria-hidden="true">${week.some(d=>d.type==='completed')?`<span>${icon('check')}${t("Logged")}</span>`:''}${week.some(d=>d.type==='planned'&&!unlogged(d))?`<span><i class="week-dot plate-none"></i>${t("Planned")}</span>`:''}${week.some(unlogged)?`<span><i class="week-dot is-hollow"></i>${t("Planned but not logged")}</span>`:''}</p>`:''}</section>`;
+   return `<div class="week-day ${d.type}${gone?' is-unlogged':''}${d.type==='completed'?' plate-'+esc(plate):''}" ${d.date===today()?'aria-current="date"':''} aria-label="${t("{date}: {status}",{date:esc(fmtDate(d.date)),status:d.type==='none'?t("No scheduled workout"):d.type==='completed'?t("completed"):gone?t("planned, not logged"):d.type==='planned'?t("planned"):d.type==='rest'?t("rest"):d.type==='skipped'?t("skipped"):d.type})}"><span>${weekdayName(i,"narrow")}</span><strong>${Number(d.date.slice(-2))}</strong><small aria-hidden="true">${d.type==='completed'?icon('check'):d.type==='planned'?`<i class="week-dot plate-${esc(plate)}"></i>`:d.type==='rest'?'<i class="week-rest"></i>':d.type==='skipped'?'×':''}</small></div>`;}).join('')}</div>${week.some(d=>d.type==='planned')?`<p class="week-note" aria-hidden="true">${week.some(d=>d.type==='planned'&&!unlogged(d))?`<span><i class="week-dot plate-none"></i>${t("Planned")}</span>`:''}${week.some(unlogged)?`<span><i class="week-dot is-hollow"></i>${t("Planned but not logged")}</span>`:''}</p>`:''}</section>`;
 }
 // This week's days around today, for swapping a workout with a rest day. Weekly plans only.
 function weekSwapState(){
@@ -849,7 +866,7 @@ function todayHero(active,day){
  }
  if(day){
   const sets=day.ex.reduce((n,e)=>n+e.s,0);
-  return `<section class="today-workout hero type-${colourOf(day)}" aria-label="${t("Up next")}">${heroPlate(colourOf(day))}<div class="hero-row"><p class="eyebrow hero-plan">${heroPlanLine(false)}</p></div><h2>${esc(day.name)}</h2><div class="hero-stats"><span>${t("<b>{n}</b>exercises",{n:day.ex.length})}</span><span>${t("<b>{n}</b>sets",{n:sets})}</span><span>${t("<b>~{n}</b>minutes",{n:Math.round(sets*2.5/5)*5})}</span></div>${heroThumbs(day)}<button class="btn primary" data-act="homestart" data-id="${esc(day.id)}">${t("Start workout")} ${icon('arrow')}</button><div class="hero-more"><button class="btn small ghost" data-act="opensheet" data-sheet="swap">${icon('swap')} ${t("Switch workout")}</button>${weekSwapButton()}</div></section>`;
+  return `<section class="today-workout hero type-${colourOf(day)}" aria-label="${t("Up next")}">${heroPlate(colourOf(day))}<div class="hero-row"><p class="eyebrow hero-plan">${heroPlanLine(false)}</p></div><h2>${esc(day.name)}</h2><div class="hero-stats"><span>${t("<b>{n}</b>exercises",{n:day.ex.length})}</span><span>${t("<b>{n}</b>sets",{n:sets})}</span><span>${t("<b>~{n}</b>minutes",{n:Math.round(sets*2.5/5)*5})}</span></div>${heroThumbs(day)}<button class="btn primary" data-act="homestart" data-id="${esc(day.id)}">${t("Start workout")} ${icon('arrow')}</button><div class="hero-more"><button class="btn small ghost" data-act="opensheet" data-sheet="swap">${icon('swap')} ${t("Switch workout")}</button>${weekSwapButton()}<button class="btn small ghost" data-act="opensheet" data-sheet="cardio">${icon('plus')} ${t("Log cardio")}</button></div></section>`;
  }
  if(activeSchedule())return `<section class="today-workout hero is-rest" aria-label="${t("Recovery day")}">${heroPlate("rest")}<p class="eyebrow hero-plan">${heroPlanLine(true)}</p><h2>${t("Time to recover")}</h2><p class="muted">${t("Rest is part of your plan. You can still train whenever you are ready.")}</p><button class="btn primary" data-act="opensheet" data-sheet="swap">${t("Choose a workout")}</button><div class="hero-more">${weekSwapButton()}${activeSchedule().mode==='cycle'?`<button class="btn small ghost" data-act="skipscheduled">${icon('check')} ${t("Mark rest complete")}</button>`:''}</div></section>`;
  const ppl=S.schedules.some(s=>s.id==="starter-ppl");
@@ -924,10 +941,11 @@ function viewHome(){
  const body=sortBody(S.body).filter(b=>num(b.weight)>0).at(-1);
  const thisWeekStart=dateOffset(today(),-((new Date(today()+"T12:00:00Z").getUTCDay()+6)%7));
  const weeklyCount=S.sessions.filter(x=>x.date>=thisWeekStart&&x.date<=today()).length,finished=!active&&doneToday();
- const lastTile=finished?"":last?`<button class="tile today-last" data-act="opensession" data-id="${esc(last.id)}"><span class="eyebrow">${t("Last session")}</span><strong class="tile-title">${esc(last.dayName)}</strong><span class="muted">${t("{date}, {n} sets",{date:esc(fmtDate(last.date)),n:last.exercises.reduce((n,e)=>n+e.sets.length,0)})}</span><span class="tile-action">${t("View session")}</span></button>`
+ const lastTile=finished?"":last?`<button class="tile today-last" data-act="opensession" data-id="${esc(last.id)}"><span class="eyebrow">${t("Last session")}</span><strong class="tile-title">${esc(last.dayName)}</strong><span class="muted">${esc(fmtDate(last.date))}${listComma()}${isCardio(last)?cardioSummary(last):t("{n} sets",{n:last.exercises.reduce((n,e)=>n+e.sets.filter(s=>!isWarmup(s)).length,0)})}</span><span class="tile-action">${t("View session")}</span></button>`
   :`<div class="tile today-last"><span class="eyebrow">${t("Last session")}</span><p class="muted">${t("Your first completed workout will appear here.")}</p></div>`;
- return `<section class="today-dashboard" aria-label="${t("Today dashboard")}">${weekOverview(week,weeklyCount)}${weekRecap()}${todayHero(active,day)}${finished?todayMuscles(null,true):day||S.sessions.length||activeSchedule()?todayMuscles(day,!day&&!!activeSchedule()):""}
- <div class="home-metrics"><button class="tile" data-act="homebody"><span class="eyebrow">${t("Body weight")}</span><strong class="metric-value">${body?esc(body.weight)+' <small>'+esc(bodyUnitOf(body))+'</small>':'—'}</strong><span class="muted">${body?esc(fmtDate(body.date)):t("No entries yet")}</span><span class="tile-action">${t("+ Log weight")}</span></button>${lastTile}</div><div class="row-actions home-extra"><button class="btn small ghost" data-act="opensheet" data-sheet="cardio">${icon('plus')} ${t("Log cardio")}</button></div>${backupReminder()}</section>`;
+ const hero=todayHero(active,day),cardioInHero=hero.includes('data-sheet="cardio"');
+ return `<section class="today-dashboard" aria-label="${t("Today dashboard")}">${weekOverview(week,weeklyCount)}${weekRecap()}${hero}${finished?todayMuscles(null,true):day||S.sessions.length||activeSchedule()?todayMuscles(day,!day&&!!activeSchedule()):""}
+ <div class="home-metrics"><button class="tile" data-act="homebody"><span class="eyebrow">${t("Body weight")}</span><strong class="metric-value">${body?esc(body.weight)+' <small>'+esc(bodyUnitOf(body))+'</small>':'—'}</strong><span class="muted">${body?esc(fmtDate(body.date)):t("No entries yet")}</span><span class="tile-action">${t("+ Log weight")}</span></button>${lastTile}</div>${cardioInHero?"":`<div class="row-actions home-extra"><button class="btn small ghost" data-act="opensheet" data-sheet="cardio">${icon('plus')} ${t("Log cardio")}</button></div>`}${backupReminder()}</section>`;
 }
 const STARTER_WORKOUTS={
  full:{name:"Full body",description:"One balanced session: squat, push, pull and core",names:["Back squat","Dumbbell bench press","Seated cable row","Romanian deadlift","Cable crunch"]},
@@ -1161,18 +1179,18 @@ function sinceLastTime(session,e){
  for(const p of S.sessions){if(p.id===session.id||(p.date||"")>(session.date||""))continue;const x=(p.exercises||[]).find(same);if(!x)continue;
   const was=top(x.sets||[],x.unit||p.unit||e.unit);if(!was)continue;
   const dw=Math.round((now.w-was.w)*100)/100,v={weight:tidy(Math.abs(dw),e.unit),unit:esc(e.unit),reps:now.r-was.r};
-  const main=dw>0.01?t("+{weight} {unit} on your top set",v):dw<-0.01?t("Top set {weight} {unit} lighter than last time",v):now.r>was.r?t("+{n} reps on your top set",{n:now.r-was.r}):now.r===was.r?t("Top set matched last time"):t("{n} fewer reps on your top set",{n:was.r-now.r});
+  const main=dw>0.01?t("+{weight} {unit} on your top set",v):dw<-0.01?(was.w>0&&now.w/was.w>=.85&&now.w/was.w<=.95?t("Lighter day, about 90% of last time"):t("Top set {weight} {unit} lighter than last time",v)):now.r>was.r?t("+{n} reps on your top set",{n:now.r-was.r}):now.r===was.r?t("Top set matched last time"):t("{n} fewer reps on your top set",{n:was.r-now.r});
    const more=vol(e.sets,e.unit)>vol(x.sets||[],x.unit||p.unit||e.unit)*1.005;
    return more&&!(dw>0.01||now.r>was.r)?main+listComma()+t("more total volume"):main;}
  return t("First time logged");
 }
 function sessionVolume(session){
  const units=[...new Set(session.exercises.map(e=>e.unit))];
- return units.length===1?{volume:Math.round(session.exercises.reduce((n,e)=>measureOf(e)!=="reps"||isAssisted(e.name)?n:n+e.sets.reduce((m,x)=>m+num(x.w)*num(x.r),0),0)),unit:units[0]}:null;
+ return units.length===1?{volume:Math.round(session.exercises.reduce((n,e)=>measureOf(e)!=="reps"||isAssisted(e.name)?n:n+e.sets.reduce((m,x)=>isWarmup(x)?m:m+num(x.w)*num(x.r),0),0)),unit:units[0]}:null;
 }
 function viewSessionSummary(){
  if(!savedSummary)return viewHome();
- const meta=savedSummaryMeta||{},sets=savedSummary.exercises.reduce((n,e)=>n+e.sets.length,0),planned=Math.max(sets,meta.planned||sets),whole=sets>=planned,loaded=whole?3:Math.max(1,Math.min(2,Math.round(3*sets/planned)));
+ const meta=savedSummaryMeta||{},sets=savedSummary.exercises.reduce((n,e)=>n+e.sets.filter(s=>!isWarmup(s)).length,0),planned=Math.max(sets,meta.planned||sets),whole=sets>=planned,loaded=whole?3:Math.max(1,Math.min(2,Math.round(3*sets/planned)));
  // The celebration is kept for something worth it: a new best, the first workout, the 10th and every 25th.
  const records=meta.records||[],count=meta.count||0,milestone=count===1||count===10||(count>0&&count%25===0);
  const lead=records.length===1?t("New best on {name}",{name:exName(records[0].name)}):records.length>1?t("{n} new personal records",{n:records.length}):count===1?t("Your first workout in the log."):milestone?t("That's {n} workouts logged.",{n:count}):"";
@@ -1411,7 +1429,8 @@ function setRows(i, prefix, name, sets, last, lo, hi, unit, measure="reps", best
   const word=measureWordText(measure,du),yd=measure==="distance"&&du==="yd",at=j=>({name:exText(name),n:j+1});
   const issueAt=j=>setIssue?.key===setKey(prefix,i,j)?setIssue:null,invalid=(j,f)=>issueAt(j)?.field===f?' aria-invalid="true" aria-describedby="set-issue"':"";
   return sets.map((s, j) => {
-    const ph = last && last.sets[j] ? { w: tidy(conv(last.sets[j].w ?? 0, last.unit, unit), unit), r: measure==="distance"?convDistance(last.sets[j].r,distanceUnitOf(last),du):last.sets[j].r } : null, todayW=todayWeight(sets,j);
+    const prior=last?matchLastSet(last.sets,sets,j):null;
+    const ph = prior ? { w: tidy(conv(prior.w ?? 0, last.unit, unit), unit), r: measure==="distance"?convDistance(prior.r,distanceUnitOf(last),du):prior.r } : null, todayW=todayWeight(sets,j);
     if(ph&&todayW)ph.w=todayW;
     const badge = setTypeBadge(s.type) || (s.toFailure ? t("F") : "") || (s.prAttempt ? t("PR") : "");
     const drop=s.type==="drop"||s.type==="reverse-drop",holding=measure==="time"&&isHolding(prefix,i,j);
@@ -1453,8 +1472,8 @@ function progressionHint(e,definition,group="",i=0,result=suggestionFor(e,defini
 }
 // One recommendation per exercise: the weight suggestion leads, and last time and the numbers
 // to beat sit one tap down so the sets stay near the top. A new best shows as it happens.
-function coachBlock(e,definition,g,i,lb,id){
- const result=suggestionFor(e,definition),hint=result.weight!=null?progressionHint(e,definition,g,i,result):"";
+function coachBlock(e,definition,g,i,lb,id,override=""){
+ const result=override?{weight:null}:suggestionFor(e,definition),hint=override||(result.weight!=null?progressionHint(e,definition,g,i,result):"");
  const pr=prTargetLine(e,definition,i,g),hit=pr.includes("is-hit");
  const lead=hint||lb.html,last=hint&&lb.last?lb.html:"",best=hit?"":pr;
  if(!last&&!best)return lead+(hit?pr:"");
@@ -1581,7 +1600,7 @@ function swapSheet(){
  ${schedule?`<p class="muted">${t("Training a different workout keeps your plan where it is.")}</p>`:''}<div class="row-actions two"><button class="btn ghost" data-act="homecreate">${icon('plus')} ${t("New workout")}</button><button class="btn ghost" data-destination="library">${t("Manage workouts")}</button></div>`;
 }function weightSheet(){
  const last=sortBody(S.body).filter(b=>num(b.weight)>0).at(-1),unit=S.bodyUnit||last?.unit||"kg";
- return `${sheetHead("",t("Body weight"),last?t("Last {weight} {unit} on {date}",{weight:esc(last.weight),unit:esc(bodyUnitOf(last)),date:esc(fmtDate(last.date))}):"")}<div class="weight-entry"><label class="sr-only" for="bWeight">${t("Weight")}</label><input type="text" inputmode="decimal" autocomplete="off" id="bWeight" data-autofocus placeholder="${unit==="kg"?"80":"175"}"><select id="bUnit" aria-label="${t("Body weight unit")}">${["kg","lb"].map(u=>`<option ${u===unit?"selected":""}>${u}</option>`).join("")}</select></div>
+ return `${sheetHead("",t("Body weight"),last?`<span>${t("Last {weight} {unit} on {date}",{weight:esc(last.weight),unit:esc(bodyUnitOf(last)),date:esc(fmtDate(last.date))})}</span>`:"")}<div class="weight-entry"><label class="sr-only" for="bWeight">${t("Weight")}</label><input type="text" inputmode="decimal" autocomplete="off" id="bWeight" data-autofocus><select id="bUnit" aria-label="${t("Body weight unit")}">${["kg","lb"].map(u=>`<option ${u===unit?"selected":""}>${u}</option>`).join("")}</select></div>
  <div class="sheet-grid"><label class="field-label">${t("Date")}<input type="date" id="bDate" value="${today()}"></label><label class="field-label">${waistUnit()==="in"?t("Waist in (optional)"):t("Waist cm (optional)")}<input type="text" inputmode="decimal" autocomplete="off" id="bWaist" placeholder="—"></label></div>${bodyExtraFields()}
  <div class="sheet-actions"><button class="btn primary" data-act="addbody">${t("Add entry")}</button></div><button class="link-btn" data-destination="body">${t("See your trend in Progress")}</button>`;
 }
@@ -1653,8 +1672,8 @@ function plateLine(weight,unit){
  const bar={bar:fmtNum(r.bar),unit:esc(unitWord(r.u))};
  if(r.under)return `<p class="plate-line muted">${t("Lighter than the empty bar ({bar} {unit}).",bar)}</p>`;
  if(!r.plates.length)return `<p class="plate-line muted">${t("Just the empty bar ({bar} {unit}).",bar)}</p>`;
- const chips=r.plates.map(p=>`<span class="plate-chip plate-${PLATE_COLOUR[r.u][p]||"none"}">${fmtNum(p)}</span>`).join("");
- return `<div class="plate-line"><span class="muted">${t("Each side of a {bar} {unit} bar",bar)}</span><span class="plate-chips" aria-label="${esc(r.plates.map(p=>fmtNum(p)).join(listComma()))}">${chips}</span>${r.left>0?`<small class="muted">${t("{left} {unit} more needs smaller plates.",{left:fmtNum(r.left),unit:esc(unitWord(r.u))})}</small>`:""}</div>`;
+ const top=r.u==="kg"?25:45,chips=r.plates.map(p=>`<span class="plate-chip plate-${PLATE_COLOUR[r.u][p]||"none"}" style="--pr:${(Math.round(p/top*100)/100)}">${fmtNum(p)}</span>`).join("");
+ return `<div class="plate-line"><span class="muted">${t("Each side of a {bar} {unit} bar",bar)}</span><span class="plate-chips" role="img" aria-label="${t("Each side: {plates} {unit}",{plates:esc(r.plates.map(p=>fmtNum(p)).join(listComma())),unit:esc(unitWord(r.u))})}">${chips}</span>${r.left>0?`<small class="muted">${t("{left} {unit} more needs smaller plates.",{left:fmtNum(r.left),unit:esc(unitWord(r.u))})}</small>`:""}</div>`;
 }
 // The weight the working sets will use: typed today, or last time's heaviest working set.
 function workWeight(ex){
@@ -1682,15 +1701,29 @@ function stalledLift(name){
  const stalled=pts.length>=5&&Math.max(...pts.slice(-3).map(p=>p.best))<=Math.max(...pts.slice(0,-3).map(p=>p.best))+1e-9;
  stallCache.map.set(name,stalled);return stalled;
 }
+// A lighter day is 90% of last time's heaviest working set, the same weight on every working set.
+const deloadUndo=new Map(),deloadKey=(g,i)=>`${S.dayId}|${g}|${i}`;
+function deloadWeight(ex,step){
+ const last=lastFor(ex.name,ex.exerciseId),top=last?Math.max(0,...(last.sets||[]).filter(s=>(s.type||"working")==="working").map(s=>conv(num(s.w)||0,last.unit,ex.unit))):0,base=top>0?top:workWeight(ex);
+ return base>0?Math.max(step,Math.round(base*.9/step)*step):null;
+}
+function deloadOn(ex,step){const w=deloadWeight(ex,step),work=ex.sets.filter(s=>(s.type||"working")==="working");return w!=null&&work.length>0&&work.every(s=>weightValue(s.w)===w);}
+// Replaces the progression hint on a stalled lift, so the card gives one piece of advice.
+function stallAside(de,g,i,done){
+ if(!de.name?.trim()||measureOf(de)!=="reps"||!stalledLift(de.name)||!workWeight(de))return "";
+ const step=loadStep(de,i,g),at=`data-g="${g}" data-i="${i}"`;
+ if(deloadOn(de,step))return `<div class="coach-aside is-on"><p>${t("Lighter day: {weight} {unit} on every set. Keep the reps, then build back up next time.",{weight:fmtNum(deloadWeight(de,step)),unit:esc(unitWord(de.unit))})}</p>${done?"":`<button type="button" class="btn small" data-act="deloadundo" ${at}>${t("Undo")}</button>`}</div>`;
+ if(done)return "";
+ return `<div class="coach-aside"><p>${t("No new best in your last three sessions. A lighter day at 90% often restarts progress.")}</p><button type="button" class="btn small" data-act="deload" ${at}>${t("Use 90% today")}</button></div>`;
+}
 function exerciseExtras(de,g,i,m,done){
  if(!de.name?.trim())return "";
  const note=settingFor(de,i,g).note,at=`data-g="${g}" data-i="${i}"`,out=[];
  if(note)out.push(`<p class="exercise-note">${icon('info')}<span>${esc(note)}</span></p>`);
  if(m==="reps"&&!done){
   const work=workWeight(de);
-  if(work&&stalledLift(de.name))out.push(`<div class="coach-aside"><p>${t("No new best in your last three sessions. A lighter week often restarts progress.")}</p><button type="button" class="btn small" data-act="deload" ${at}>${t("Use 90% today")}</button></div>`);
   const kind=resolveExerciseMetadata(de.name)?.equipment;
-  if(work&&(kind==="barbell"||kind==="dumbbell")&&!de.sets.some(s=>s.type==="warmup")&&warmupSets(de,work).length)out.push(`<div class="coach-aside"><p>${t("Warm up to {weight} {unit}: {sets}.",{weight:fmtNum(work),unit:esc(unitWord(de.unit)),sets:warmupSets(de,work).map(s=>`${fmtNum(num(s.w))} × ${s.r}`).join(listComma())})}</p><button type="button" class="btn small" data-act="warmupsets" ${at}>${t("Add warm-up sets")}</button></div>`);
+  if(work&&(kind==="barbell"||kind==="dumbbell")&&!de.sets.some(s=>s.type==="warmup")&&warmupSets(de,work).length){const ws=warmupSets(de,work).map(s=>fmtNum(num(s.w))).join(listComma());out.push(`<button type="button" class="warmup-chip" data-act="warmupsets" ${at} aria-label="${t("Add warm-up sets: {sets} {unit}",{sets:ws,unit:esc(unitWord(de.unit))})}">${icon('plus')}<span>${t("Warm-ups")}</span><span class="muted">${ws} ${esc(unitWord(de.unit))}</span></button>`);}
  }
  return out.join("");
 }
@@ -1711,13 +1744,13 @@ function dropControls(e,s,g,i,j){
 }
 function setSheet(g,i,j){
  const d=getDraft(S.dayId),e=(g==="x"?d.extra:d.ex)[i],s=e?.sets[j];if(!s)return "";
- const name=e.name||t("Extra exercise"),previous=lastFor(e.name,e.exerciseId),prior=previous?.sets[j],sv={name:exText(name),n:j+1};
+ const name=e.name||t("Extra exercise"),previous=lastFor(e.name,e.exerciseId),prior=matchLastSet(previous?.sets,e.sets,j),sv={name:exText(name),n:j+1};
  const ph=prior?{w:todayWeight(e.sets,j)??tidy(conv(prior.w??0,previous.unit,e.unit),e.unit),r:prior.r}:null;
  const saved=settingFor(e,i,g),amount=Number(e.loadIncrement||saved.loadIncrement)||(e.unit==="kg"?2.5:5);
  const step=Math.round(convertIncrement(amount,e.incrementUnit||saved.incrementUnit||e.unit,e.unit)*100)/100;
  const at=`data-g="${g}" data-i="${i}" data-j="${j}"`;
- return `${sheetHead(exName(name),t("Set {n}",{n:j+1}),String(s.w??"").trim()||String(s.r??"").trim()?`${esc(String(s.w??"").trim()||"—")} ${esc(unitWord(e.unit))} × ${esc(String(s.r??"").trim()||"—")}`:ph&&num(ph.r)>0?(num(ph.w)>0?t("Empty. Ticking logs {weight} {unit} × {reps}",{weight:esc(ph.w),unit:esc(unitWord(e.unit)),reps:esc(ph.r)}):t("Empty. Ticking logs {reps}",{reps:esc(ph.r)})):t("Nothing entered yet"))}
- <div class="sheet-group"><p class="eyebrow">${t("Weight")}</p><div class="row-actions"><button type="button" class="btn" data-act="adjustweight" ${at} data-direction="-1" aria-label="${t("Decrease {name} set {n} weight",sv)}" ${s.completed?"disabled":""}>− ${step}</button><output class="weight-now" aria-live="polite">${String(s.w??"").trim()?esc(String(s.w).trim()):ph&&num(ph.w)>0?`<span class="is-pencilled">${esc(ph.w)}</span>`:"—"} ${esc(unitWord(e.unit))}</output><button type="button" class="btn" data-act="adjustweight" ${at} data-direction="1" aria-label="${t("Increase {name} set {n} weight",sv)}" ${s.completed?"disabled":""}>+ ${step}</button>${ph?`<button type="button" class="btn ghost" data-act="uselastset" ${at} aria-label="${t("Use previous {name} set {n}",sv)}" ${s.completed?"disabled":""}>${t("Use last: {weight} {unit} × {reps}",{weight:esc(ph.w),unit:esc(e.unit),reps:esc(ph.r)})}</button>`:""}</div>${isBarbell(e.name)?plateLine(weightValue(String(s.w??"").trim()||ph?.w),e.unit):""}</div>
+ return `${sheetHead(exName(name),t("Set {n}",{n:j+1}),String(s.w??"").trim()||String(s.r??"").trim()?`${esc(String(s.w??"").trim()||"—")} ${esc(unitWord(e.unit))} × ${esc(String(s.r??"").trim()||"—")}`:`<span>${ph&&num(ph.r)>0?(num(ph.w)>0?t("Empty. Ticking logs {weight} {unit} × {reps}",{weight:esc(ph.w),unit:esc(unitWord(e.unit)),reps:esc(ph.r)}):t("Empty. Ticking logs {reps}",{reps:esc(ph.r)})):t("Nothing entered yet")}</span>`)}
+ <div class="sheet-group"><p class="eyebrow">${t("Weight")}</p><div class="row-actions"><button type="button" class="btn" data-act="adjustweight" ${at} data-direction="-1" aria-label="${t("Decrease {name} set {n} weight",sv)}" ${s.completed?"disabled":""}>− ${step}</button><output class="weight-now" aria-live="polite">${String(s.w??"").trim()?esc(String(s.w).trim()):ph&&num(ph.w)>0?`<span class="is-pencilled">${esc(ph.w)}</span>`:"—"} ${esc(unitWord(e.unit))}</output><button type="button" class="btn" data-act="adjustweight" ${at} data-direction="1" aria-label="${t("Increase {name} set {n} weight",sv)}" ${s.completed?"disabled":""}>+ ${step}</button>${ph?`<button type="button" class="btn ghost" data-act="uselastset" ${at} aria-label="${t("Use previous {name} set {n}",sv)}" ${s.completed?"disabled":""}>${t("Last {weight} × {reps}",{weight:esc(ph.w),reps:esc(ph.r)})}</button>`:""}</div>${isBarbell(e.name)?plateLine(weightValue(String(s.w??"").trim()||ph?.w),e.unit):""}</div>
  <details class="sheet-group sheet-more" data-disclosure="set-kind" ${(s.type&&s.type!=="working")||s.rir!=null&&s.rir!==""||s.restSeconds!=null||openDisclosures.has("set-kind")?"open":""}><summary>${t("Set type, effort and rest")}<small class="muted"> ${esc(({working:t("Working"),warmup:t("Warm-up"),drop:t("Drop"),"reverse-drop":t("Reverse drop")})[s.type||"working"])}</small></summary>
  <div class="sheet-group"><p class="eyebrow" id="set-type-label">${t("Set type")}</p><div class="seg" role="group" aria-labelledby="set-type-label">${[["working",t("Working")],["warmup",t("Warm-up")],["drop",t("Drop")],["reverse-drop",t("Reverse drop")]].map(([type,l])=>`<button type="button" data-act="settype" data-type="${type}" ${at} aria-pressed="${(s.type||"working")===type}">${l}</button>`).join("")}</div><p class="muted setting-help">${t("Warm-ups don't count toward your records. A drop is lighter, straight after the set before; a reverse drop is heavier.")}</p></div>
  <div class="sheet-grid"><label class="field-label">${t("Reps in reserve")}<small class="field-help">${t("Reps you could still have done. 0 is nothing left; 1 to 3 is a hard set.")}</small><input type="number" min="0" max="10" step="1" inputmode="numeric" aria-label="${t("{name} set {n} RIR",sv)}" data-f="rir" ${at} data-key="rir-${g}-${i}-${j}" value="${s.rir??""}" placeholder="—"></label><label class="field-label">${t("Rest after this set")}<select data-f="setrest" ${at} data-key="setrest-${g}-${i}-${j}"><option value="" ${s.restSeconds==null?"selected":""}>${t("Default")}</option>${[...new Set([0,15,30,45,60,90,120,180,240,300,...(s.restSeconds!=null?[s.restSeconds]:[])])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${s.restSeconds===n?"selected":""}>${n?restLabel(n):t("No timer")}</option>`).join("")}</select></label></div></details>
@@ -1735,15 +1768,15 @@ function sheetMarkup(s=sheet){
 
 function exerciseCard(d,e,i,isOpen,group="base"){
   const isExtra=group==="extra",de=isExtra?d.extra[i]:d.ex[i],g=isExtra?"x":"",id=(isExtra?"extra-":"base-")+i;
-  const name=de.name||"",m=measureOf(de),du=distanceUnitOf(de),lo=e&&m==="distance"?convDistance(e.lo,distanceUnitOf(e),du):e?.lo,hi=e&&m==="distance"?convDistance(e.hi,distanceUnitOf(e),du):e?.hi,lb=lastBlock(name.trim(),e,de.unit,m),done=de.sets.filter(z=>z.completed===true).length,allDone=done===de.sets.length;
+  const name=de.name||"",m=measureOf(de),du=distanceUnitOf(de),lo=e&&m==="distance"?convDistance(e.lo,distanceUnitOf(e),du):e?.lo,hi=e&&m==="distance"?convDistance(e.hi,distanceUnitOf(e),du):e?.hi,lb=lastBlock(name.trim(),e,de.unit,m),work=de.sets.filter(z=>!isWarmup(z)),done=work.filter(z=>z.completed===true).length,allDone=done===work.length&&de.sets.every(z=>z.completed===true||!isWarmup(z));
   const ssGroup=isExtra?[i]:supersetGroup(d.ex,i),superset=ssGroup.length>1?`${listComma()}${t("{position} of {total} in superset",{position:ssGroup.indexOf(i)+1,total:ssGroup.length})}`:"";
   const muscles=name.trim()?muscleSummary(name):"";
   const next=!isExtra&&i<d.ex.length-1?d.ex[i+1]:null;
   return `<details class="ex active-exercise focused-exercise ${allDone?"is-done":""}" data-exercise-id="${id}" ${isOpen?"open":""} data-exercise-search-item="${esc(exSearch([name,...(e?[e.n,...(e.alt||[])]:[])]))}">
-   <summary class="focused-exercise-summary">${exerciseThumbnail(name)}<span class="focused-exercise-summary-title">${name?exName(name):t("Extra exercise")}<small><span class="sr-only">${t("{done}/{total} sets",{done,total:de.sets.length})}</span><span aria-hidden="true">${t("{n} sets",{n:de.sets.length})}</span>${e?`${listComma()}${m==="time"?t("{lo}–{hi} seconds",{lo:e.lo,hi:e.hi}):m==="distance"?(du==="yd"?t("{lo}–{hi} yards",{lo,hi}):t("{lo}–{hi} meters",{lo,hi})):t("{lo}–{hi} reps",{lo:e.lo,hi:e.hi})}`:""}${superset}</small></span>${allDone?`<span class="done-badge" role="img" aria-label="${t("All sets done")}">${icon('check')}</span>`:`<span class="set-count ${done?"is-part":""}" aria-hidden="true">${done}/${de.sets.length}</span>`}<span class="ex-chevron" aria-hidden="true">${icon('down')}</span></summary>
+   <summary class="focused-exercise-summary">${exerciseThumbnail(name)}<span class="focused-exercise-summary-title">${name?exName(name):t("Extra exercise")}<small><span class="sr-only">${t("{done}/{total} sets",{done,total:work.length})}</span><span aria-hidden="true">${t("{n} sets",{n:work.length})}</span>${e?`${listComma()}${m==="time"?t("{lo}–{hi} seconds",{lo:e.lo,hi:e.hi}):m==="distance"?(du==="yd"?t("{lo}–{hi} yards",{lo,hi}):t("{lo}–{hi} meters",{lo,hi})):t("{lo}–{hi} reps",{lo:e.lo,hi:e.hi})}`:""}${superset}</small></span>${allDone?`<span class="done-badge" role="img" aria-label="${t("All sets done")}">${icon('check')}</span>`:`<span class="set-count ${done?"is-part":""}" aria-hidden="true">${done}/${work.length}</span>`}<span class="ex-chevron" aria-hidden="true">${icon('down')}</span></summary>
    <div class="focused-exercise-body">
     <div class="exercise-head">${e?`<div class="target-block"><p class="target">${m==="time"?t("Target <b>{sets} × {lo}–{hi} sec</b> hold",{sets:e.s,lo:e.lo,hi:e.hi}):m==="distance"?(du==="yd"?t("Target <b>{sets} × {lo}–{hi} yd</b> each",{sets:e.s,lo,hi}):t("Target <b>{sets} × {lo}–{hi} m</b> each",{sets:e.s,lo,hi})):t("Target <b>{sets} × {lo}–{hi}</b>",{sets:e.s,lo:e.lo,hi:e.hi})}</p></div>`:isExtra?`<input type="text" class="ex-name" list="exercise-name-suggestions" aria-label="${t("Extra exercise name")}" placeholder="${t("Exercise name")}" data-f="xname" data-i="${i}" data-key="xname-${i}" value="${esc(name)}">`:`<p class="target">${t("Saved exercise, not in the current template")}</p>`}<button type="button" class="btn small ghost ex-options" data-act="opensheet" data-sheet="exercise" data-g="${g}" data-i="${i}" aria-label="${name?t("Exercise options for {name}",{name:esc(name)}):t("Exercise options for extra exercise")}">${icon('sliders')}<span>${t("Options")}</span></button></div>
-    ${name.trim()?(m==="reps"?coachBlock(de,e,g,i,lb,id):lb.html):""}
+    ${name.trim()?(m==="reps"?coachBlock(de,e,g,i,lb,id,stallAside(de,g,i,done)):lb.html):""}
     ${exerciseExtras(de,g,i,m,done)}
     <div class="colhead workout-set-heading" aria-hidden="true"><span>${t("Set")}</span><span>${esc(unitWord(de.unit))}</span><span>${m==="reps"?t("Reps"):m==="time"?t("Sec"):du==="yd"?t("Yards"):t("Meters")}</span><span>${t("Done")}</span><span></span></div>
     <div class="sets">${setRows(i, g, name||t("Extra exercise"), de.sets, lb.last, lo, hi, de.unit, m, historicBest(de), du)}</div>
@@ -1984,8 +2017,8 @@ function chartSVG(points, color, unit){
   const path=displayed.map((p,i)=>`${i?"L":"M"}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ");
   const dots=displayed.map(p=>`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="3" fill="${color}" stroke="var(--surface)" stroke-width="1.5"><title>${new Date(p.x).toLocaleDateString(intlLocale())}:${round1(p.y)} ${unitWord(unit)}</title></circle>`).join("");
   const grid=Array.from({length:Math.round((y1-y0)/step)+1},(_,k)=>y0+k*step).map(v=>{const y=Y(v);return `<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${P.l-6}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--muted)">${step<1?round1(v):Math.round(v)}</text>`;}).join("");
-  const end=points.at(-1),endY=Y(end.y);
-  const latest=`<text class="chart-latest" x="${X(end.x).toFixed(1)}" y="${(endY<P.t+14?endY+18:endY-9).toFixed(1)}" text-anchor="end" font-size="13" font-weight="700" fill="var(--ink)">${round1(end.y)}</text>`;
+  const end=points.at(-1),endY=Y(end.y),prevY=displayed.length>1?Y(displayed.at(-2).y):endY,below=prevY<endY-2?endY<H-P.b-16:endY<P.t+14;
+  const latest=`<text class="chart-latest" x="${X(end.x).toFixed(1)}" y="${(below?endY+18:endY-9).toFixed(1)}" text-anchor="end" font-size="13" font-weight="700" fill="var(--ink)" stroke="var(--surface)" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${round1(end.y)}</text>`;
   const d0=new Date(x0).toLocaleDateString(intlLocale(),{day:"numeric",month:"short"}), d1=new Date(x1).toLocaleDateString(intlLocale(),{day:"numeric",month:"short"});
   return `<div class="chart"><svg dir="ltr" viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="${t("Trend chart: {unit} with {n} points, from {from} to {to}",{unit:esc(unit),n:points.length,from:esc(d0),to:esc(d1)})}">${grid}
     <path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${dots}${latest}
@@ -2158,20 +2191,20 @@ function viewBody(){
   return `<section id="progress-body" class="section progress-body" aria-labelledby="body-heading"><h2 id="body-heading" class="section-title">${t("Log a measurement")}</h2>
       <div class="form-row">
         <label class="field-label">${t("Date")}<input type="date" id="bDate" value="${today()}"></label>
-        <div class="field-label weight-field"><label for="bWeight">${t("Weight")}</label><span class="field-pair"><input type="text" inputmode="decimal" autocomplete="off" id="bWeight" placeholder="${esc(sortBody(S.body).filter(b=>num(b.weight)>0).at(-1)?.weight??"")}"><select id="bUnit" aria-label="${t("Body weight unit")}">${["kg","lb"].map(u=>`<option ${u===(S.bodyUnit||bu)?"selected":""}>${u}</option>`).join("")}</select></span></div>
+        <div class="field-label weight-field"><label for="bWeight">${t("Weight")}</label><span class="field-pair"><input type="text" inputmode="decimal" autocomplete="off" id="bWeight"${sortBody(S.body).filter(b=>num(b.weight)>0).length?' aria-describedby="bWeight-last"':""}><select id="bUnit" aria-label="${t("Body weight unit")}">${["kg","lb"].map(u=>`<option ${u===(S.bodyUnit||bu)?"selected":""}>${u}</option>`).join("")}</select></span>${(()=>{const lb=sortBody(S.body).filter(b=>num(b.weight)>0).at(-1);return lb?`<small class="field-help" id="bWeight-last">${t("Last: {weight} {unit} on {date}",{weight:esc(lb.weight),unit:esc(bodyUnitOf(lb)),date:esc(fmtDate(lb.date))})}</small>`:"";})()}</div>
         <label class="field-label">${waistUnit()==="in"?t("Waist (in)"):t("Waist (cm)")}<input type="text" inputmode="decimal" autocomplete="off" id="bWaist" placeholder="${t("optional")}"></label>
       </div>${bodyExtraFields()}
       <div class="row-actions"><button class="btn primary" data-act="addbody">${t("Add entry")}</button></div>
       <p class="muted">${t("Weigh in a few mornings a week. The trend matters more than any single day.")}</p></section>
       ${bpts.length ? `<section class="section"><h2 class="section-title">${t("Body weight")}</h2>${chartSVG(bpts,"var(--accent-line)",bu)}</section>` : ""}
       ${wpts.length ? `<section class="section"><h2 class="section-title">${t("Waist")}</h2>${chartSVG(wpts,"var(--muted)",waistUnit())}</section>` : ""}
-      ${BODY_EXTRAS.map(([k,l])=>{const pts=visibleBody.filter(b=>num(b[k])).map(b=>({x:new Date(b.date+"T12:00:00").getTime(),y:waistShown(num(b[k]))}));return pts.length?`<section class="section"><h2 class="section-title">${t(l)}</h2>${chartSVG(pts,"var(--muted)",waistUnit())}</section>`:"";}).join("")}
+      ${BODY_EXTRAS.map(([k,l])=>{const pts=visibleBody.filter(b=>num(b[k])).map(b=>({x:new Date(b.date+"T12:00:00").getTime(),y:waistShown(num(b[k]))}));return pts.length>=2?`<section class="section"><h2 class="section-title">${t(l)}</h2>${chartSVG(pts,"var(--muted)",waistUnit())}</section>`:"";}).join("")}
       <section class="section"><h2 class="section-title">${t("Recent entries")}</h2>${recent ? `<ul class="list">${recent}</ul>` : `<div class="empty">${t("No body entries yet.")}</div>`}</section>${photoSection()}`;
 }
 
 function viewData(){
   return `<div class="data-grid" role="region" aria-label="${t("Backup and restore settings")}"><div class="section stack"><h2 class="section-title">${t("Back up this device")}</h2>${backupStatus()}
-    <p class="muted">${t("Puts your workouts, schedules, drafts and settings in one file you can keep anywhere.")}</p><button class="btn primary" data-act="export">${t("Export a backup file")}</button>${autoBackupBlock()}
+    <p class="muted">${t("Puts your workouts, schedules, drafts and settings in one file you can keep anywhere.")} ${t("Progress photos and your answers under You stay on this device.")}</p><button class="btn primary" data-act="export">${t("Export a backup file")}</button>${autoBackupBlock()}
     <textarea id="exportOut" readonly hidden aria-label="${t("Exported JSON")}"></textarea><button class="btn" data-act="copyexport" id="copyBtn" hidden>${t("Copy the backup as text")}</button></div>
     <div class="section stack"><h2 class="section-title">${t("Restore a backup")}</h2><p class="muted">${t("Works offline, with a backup from any version of Gym Tracker. The whole file is checked before anything changes.")}</p><label class="file-label">${t("Choose backup file")}<input type="file" id="importFile" accept="application/json,.json" aria-label="${t("Choose JSON backup")}"></label>
     <label class="field-label">${t("Import mode")}<select id="importMode" aria-describedby="import-mode-help"><option value="merge">${t("Add to what's here")}</option><option value="replace">${t("Replace everything here")}</option></select></label><p id="import-mode-help" class="muted">${t("Adding keeps what's here and brings in the rest. Replacing deletes anything that isn't in the backup, so export one first.")}</p><p id="importResult" role="status" aria-live="polite" aria-atomic="true" hidden></p><details class="sheet-more paste-backup" data-disclosure="paste-backup" ${openDisclosures.has("paste-backup")?"open":""}><summary>${t("Paste a backup as text")}</summary><textarea id="importText" placeholder="${t("Paste the backup text here…")}" aria-label="${t("Backup text")}"></textarea></details><button class="btn" data-act="import">${t("Review and import backup")}</button></div></div>
@@ -2323,7 +2356,7 @@ function endTour(how){
 const WELCOME_KEY="gt-welcome-v1",WELCOME_LANGS=[["en","English"],["fr","Français"],["ar","العربية"]];
 var welcomeWeightChecked="",welcomeStep=-1,welcomeChoice={unit:null,start:"new",goal:"muscle",place:"gym",equip:new Set(WELCOME_PLACES[0][2]),days:3,minutes:45,name:"",weight:"",level:1,focus:new Set(),avoid:new Set()};
 // Someone who already has a plan skips the questions that build one, so their setup is three steps shorter.
-function welcomeSteps(){return ["lang","unit","plan","you",...(welcomeChoice.start==="new"?["goal","level","equip","days","focus"]:[]),"done"];}
+function welcomeSteps(){return ["lang","unit","plan",...(welcomeChoice.start==="new"?["goal","level","equip","days","focus"]:[]),"done"];}
 const welcomeAt=name=>welcomeSteps().indexOf(name);
 function welcomeSeen(){try{return !!localStorage.getItem(WELCOME_KEY)||tourSeen();}catch{return true;}}
 function maybeWelcome(){if(typeof document.getElementById==="function"&&welcomeStep<0&&S.ready&&!welcomeSeen()&&!welcomeHasData())showWelcome(0);}
@@ -2811,7 +2844,7 @@ $("#app").addEventListener("click", async e => {
   }
   if(act==="adjustweight"||act==="uselastset"){
    const exercise=grp(),entry=exercise.sets[+b.dataset.j];if(!entry||entry.completed)return;
-   const previous=lastFor(exercise.name,exercise.exerciseId),last=previous?.sets[+b.dataset.j];
+   const previous=lastFor(exercise.name,exercise.exerciseId),last=matchLastSet(previous?.sets,exercise.sets,+b.dataset.j);
    if(act==="uselastset"){
     if(!last)return;
     if(String(entry.w??"").trim()!==""||String(entry.r??"").trim()!==""){toast(t("Clear this set before using the previous values."));return;}
@@ -2830,10 +2863,14 @@ $("#app").addEventListener("click", async e => {
    toast(t("{n} warm-up sets added. They don't count toward your records.",{n:sets.length}));return;
   }
   if(act==="deload"){
-   const ex=grp(),last=lastFor(ex.name,ex.exerciseId),step=loadStep(ex,+b.dataset.i,b.dataset.g||"");let changed=0;
-   ex.sets.forEach((s,j)=>{if(s.completed||(s.type||"working")!=="working")return;const prev=last?.sets?.[j],base=weightValue(s.w)>0?weightValue(s.w):prev&&(prev.type||"working")==="working"?conv(num(prev.w)||0,last.unit,ex.unit):workWeight(ex);if(!(base>0))return;s.w=String(Math.max(step,Math.round(base*.9/step)*step));changed++;});
-   if(!changed){toast(t("Enter your working weight first."));return;}
-   saveDrafts();render();toast(t("Weights set to 90%. Keep the reps, then build back up next time."));return;
+   const ex=grp(),g=b.dataset.g||"",i=+b.dataset.i,step=loadStep(ex,i,g),w=deloadWeight(ex,step);if(!w){toast(t("Enter your working weight first."));return;}
+   const before=new Map();ex.sets.forEach((s,j)=>{if(s.completed||(s.type||"working")!=="working")return;before.set(j,s.w??"");s.w=String(w);});
+   if(!before.size)return;deloadUndo.set(deloadKey(g,i),before);saveDrafts();render();toast(t("Lighter day: {weight} {unit} on every set",{weight:fmtNum(w),unit:esc(unitWord(ex.unit))}));return;
+  }
+  if(act==="deloadundo"){
+   const ex=grp(),g=b.dataset.g||"",i=+b.dataset.i,before=deloadUndo.get(deloadKey(g,i));
+   ex.sets.forEach((s,j)=>{if(s.completed||(s.type||"working")!=="working")return;s.w=before?.has(j)?before.get(j):"";});
+   deloadUndo.delete(deloadKey(g,i));saveDrafts();render();toast(t("Back to your usual weights"));return;
   }
   if(act==="prramp"){
    const ex=grp(),j=+b.dataset.j,set=ex.sets[j];if(!set||set.completed)return;
@@ -2863,11 +2900,12 @@ $("#app").addEventListener("click", async e => {
   }
   if (act === "completeset") { if(isHolding(b.dataset.g||"",+b.dataset.i,+b.dataset.j)){const list=b.dataset.g==="x"?getDraft(S.dayId).extra:getDraft(S.dayId).ex,set=list[+b.dataset.i].sets[+b.dataset.j],secs=holdSeconds();if(secs>0)set.r=String(secs);holdTimer=null;} const entry=grp().sets[+b.dataset.j]; if(entry.completed===true){entry.completed=false;delete entry.completedAt;}else{
    // Ticking an untouched row logs the numbers it shows: last time's reps, and today's weight once a set is logged.
-   if(String(entry.w??"").trim()===""&&String(entry.r??"").trim()===""){const ex=grp(),previous=lastFor(ex.name,ex.exerciseId),last=previous?.sets[+b.dataset.j],shown=b.closest(".setrow")?.querySelector('[data-f="r"]')?.placeholder;
+   if(String(entry.w??"").trim()===""&&String(entry.r??"").trim()===""){const ex=grp(),previous=lastFor(ex.name,ex.exerciseId),last=matchLastSet(previous?.sets,ex.sets,+b.dataset.j),shown=b.closest(".setrow")?.querySelector('[data-f="r"]')?.placeholder;
     // Only accept what the row is showing; a warm-up stays a warm-up, as with "Fill from last time".
     const lastR=measureOf(ex)==="distance"?String(convDistance(last?.r,distanceUnitOf(previous),distanceUnitOf(ex))):String(last?.r);
     if(last&&num(last.r)>0&&shown===lastR){const shownW=String(b.closest(".setrow")?.querySelector('[data-f="w"]')?.placeholder||"").trim();entry.w=validWeightText(shownW)&&num(shownW.replace(",","."))>0?shownW:String(tidy(conv(last.w??0,previous.unit,ex.unit),ex.unit));entry.r=lastR;if(last.type&&last.type!=="working"&&(!entry.type||entry.type==="working"))entry.type=last.type;}}
    if(String(entry.w??"").trim()===""&&String(entry.r??"").trim()!==""){const shownW=String(b.closest(".setrow")?.querySelector('[data-f="w"]')?.placeholder||"").trim();if(validWeightText(shownW)&&num(shownW.replace(",","."))>0)entry.w=shownW;}
+   if(String(entry.r??"").trim()===""&&String(entry.w??"").trim()!==""){const rf=b.closest(".setrow")?.querySelector('[data-f="r"]'),shownR=num(rf?.placeholder);if(rf&&!rf.classList.contains("is-target")&&Number.isInteger(shownR)&&shownR>0)entry.r=String(shownR);}
    {const g=b.dataset.g||"",i=+b.dataset.i,j=+b.dataset.j,key=setKey(g,i,j),problem=setProblem(entry,grp(),{ticking:true});
     // A rep target in an empty field is a hint, so say what to type and repeat the target.
     const target=b.closest(".setrow")?.querySelector('[data-f="r"].is-target')?.placeholder;
@@ -2898,7 +2936,8 @@ d.restTimer=seconds>0?timerTools.start(seconds):null;if(d.restTimer){announce(t(
   if(act==="copyforward"){const e=grp(),prev=lastFor(e.name,e.exerciseId);if(!prev){toast(t("No previous sets available"));return;}
    // Fill only empty, unticked rows in place (keeping their id, type and rest); never overwrite what was typed or ticked.
    let copied=0;const blank=v=>String(v??"").trim()==="";
-   prev.sets.forEach((x,j)=>{const w=String(tidy(conv(x.w||0,prev.unit,e.unit),e.unit)),r=String(x.r||""),type=x.type&&x.type!=="working"?x.type:null,target=e.sets[j];
+   const shift=warmupShift(prev.sets,e.sets);
+   prev.sets.forEach((x,j)=>{const w=String(tidy(conv(x.w||0,prev.unit,e.unit),e.unit)),r=String(x.r||""),type=x.type&&x.type!=="working"?x.type:null,target=e.sets[j+shift];
     if(!target){e.sets.push({w,r,...(type?{type}:{})});copied++;return;}
     if(target.completed===true||!blank(target.w)||!blank(target.r))return;
     target.w=w;target.r=r;if(type&&(!target.type||target.type==="working"))target.type=type;copied++;});
@@ -2972,6 +3011,7 @@ d.restTimer=seconds>0?timerTools.start(seconds):null;if(d.restTimer){announce(t(
   }
   if (act === "addbody") return addBody();
   if (act === "savecardio") return saveCardio();
+  if (act === "sharebackup") return shareBackup();
   if (act === "autobackupstart") return startAutoBackup();
   if (act === "autobackupstop") return stopAutoBackup();
   if (act === "autobackupnow" || act === "autobackupallow") { const ok=await writeAutoBackup(true); render(); toast(ok?t("Backup saved to {file}",{file:autoBackup.name}):t("Couldn't write the backup file.")); return; }
@@ -3098,7 +3138,7 @@ function fieldError(input,message){
   document.querySelectorAll('[aria-describedby="field-error"]').forEach(el=>{el.removeAttribute("aria-invalid");el.removeAttribute("aria-describedby");});
   if(!input||!message)return;
   const note=document.createElement("p");note.className="set-issue field-error";note.id="field-error";note.setAttribute("role","alert");note.innerHTML=icon('info')+"<span></span>";note.lastChild.textContent=message;
-  (input.closest(".field-label")||input).after(note);
+  const host=input.closest(".field-label");if(host&&host.tagName==="LABEL")host.append(note);else (host||input).after(note);
   input.setAttribute("aria-invalid","true");input.setAttribute("aria-describedby","field-error");input.focus();
   input.addEventListener("input",()=>fieldError(null),{once:true});
  }catch{if(message)toast(message);}
@@ -3242,7 +3282,9 @@ async function exportJSON(){
 async function importJSON(){
   let incoming,legacy=false,importedPreferenceKeys=[];
   try {
-    const j=JSON.parse($("#importText").value);
+    const raw=String($("#importText").value||"").trim();
+    if(!raw){const d=document.querySelector?.("details.paste-backup");if(d)d.open=true;throw new Error(t("Choose a backup file above, or paste the backup text first."));}
+    let j;try{j=JSON.parse(raw);}catch{throw new Error(t("That text isn't a Gym Tracker backup. Paste the whole file, from the first { to the last }."));}
     if(!j || typeof j!=="object" || Array.isArray(j))throw new Error(t("Expected a tracker backup object"));
     if(j.workouts)throw new Error(t("This is a default workout program. Use Load program JSON instead."));
     if(j.app!=="ppl-tracker")throw new Error(t("Expected app: ppl-tracker"));

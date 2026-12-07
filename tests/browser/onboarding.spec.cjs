@@ -21,7 +21,7 @@ test('first run: language, unit, goal, equipment and schedule, then the five-ste
  await page.goto('/gym-tracker/');
  await expect(welcome(page)).toBeVisible();
  await expect(title(page)).toHaveText('Choose your language');
- await expect(welcome(page)).toContainText('1 of 10');
+ await expect(welcome(page)).toContainText('1 of 9');
  await expect(page.locator('nav.tabs')).toBeHidden();
 
  // Choosing a language translates the screen in place, and switching back works.
@@ -49,39 +49,33 @@ test('first run: language, unit, goal, equipment and schedule, then the five-ste
  await next(page).click();
  await next(page).click();
 
- // A name and a weight are optional.
- await expect(title(page)).toHaveText('A little about you');
- await expect(welcome(page)).toContainText('4 of 10');
- await expect(welcome(page)).toContainText('Body weight (lb)');
- await next(page).click();
-
  // The goal sets reps, sets and rest; building muscle is the default.
  await expect(title(page)).toHaveText('What are you training for?');
- await expect(welcome(page)).toContainText('5 of 10');
+ await expect(welcome(page)).toContainText('4 of 9');
  await expect(welcome(page).getByRole('button',{name:/Build muscle/})).toHaveAttribute('aria-pressed','true');
  await next(page).click();
 
  await expect(title(page)).toHaveText('How much have you lifted before?');
- await expect(welcome(page)).toContainText('6 of 10');
+ await expect(welcome(page)).toContainText('5 of 9');
  await next(page).click();
 
  // A full gym is ticked to start with, so the screen shows what will be built.
  await expect(title(page)).toHaveText('Where do you train?');
- await expect(welcome(page)).toContainText('7 of 10');
+ await expect(welcome(page)).toContainText('6 of 9');
  await expect(welcome(page).getByRole('button',{name:/^Machines/})).toHaveAttribute('aria-pressed','true');
  await next(page).click();
 
  await expect(title(page)).toHaveText('How often can you train?');
- await expect(welcome(page)).toContainText('8 of 10');
+ await expect(welcome(page)).toContainText('7 of 9');
  await expect(welcome(page).getByRole('button',{name:'3 days a week'})).toHaveAttribute('aria-pressed','true');
  await next(page).click();
 
  await expect(title(page)).toHaveText('Anything to focus on, or go easy on?');
- await expect(welcome(page)).toContainText('9 of 10');
+ await expect(welcome(page)).toContainText('8 of 9');
  await next(page).click();
 
  await expect(title(page)).toHaveText('The bar is loaded');
- await expect(welcome(page)).toContainText('10 of 10');
+ await expect(welcome(page)).toContainText('9 of 9');
  await expect(welcome(page)).toContainText('Full body, 3 days a week');
  await expect(welcome(page).locator('.welcome-week li')).toHaveCount(3);
  await welcome(page).getByRole('button',{name:'Show me around'}).click();
@@ -129,7 +123,7 @@ test('Arabic chosen on the first screen carries through setup and the tour',asyn
  await expect(page.locator('html')).toHaveAttribute('dir','rtl');
  await expect(title(page)).toHaveText('اختر لغتك');
  const go=welcome(page).getByRole('button',{name:'متابعة',exact:true});
- for(let i=0;i<9;i++)await go.click();
+ for(let i=0;i<8;i++)await go.click();
  await welcome(page).locator('[data-welcome=tour]').click();
  await expect(tourCard(page)).toBeVisible();
  await expect(page.locator('html')).toHaveAttribute('lang','ar');
@@ -138,7 +132,7 @@ test('Arabic chosen on the first screen carries through setup and the tour',asyn
 
 test('ticked equipment tailors the first workout, and a gym with machines gets no barbell lifts',async({page})=>{
  await page.goto('/gym-tracker/');
- for(let i=0;i<6;i++)await next(page).click();
+ for(let i=0;i<5;i++)await next(page).click();
  // A full gym starts ticked; untick everything but the machines.
  for(const name of [/^Cable station/,/^Dumbbells/,/^Barbell and rack/,/^Pull-up bar/])await welcome(page).getByRole('button',{name}).click();
  await expect(welcome(page).getByRole('button',{name:/^Machines/})).toHaveAttribute('aria-pressed','true');
@@ -159,7 +153,7 @@ test('ticked equipment tailors the first workout, and a gym with machines gets n
 
 test('four days at home with dumbbells builds an upper and lower plan with the goal\'s reps and rest',async({page})=>{
  await page.goto('/gym-tracker/');
- for(let i=0;i<4;i++)await next(page).click();
+ for(let i=0;i<3;i++)await next(page).click();
  await welcome(page).getByRole('button',{name:/Get stronger/}).click();
  await next(page).click();await next(page).click();
  await welcome(page).getByRole('button',{name:'At home with dumbbells'}).click();
@@ -184,7 +178,7 @@ test('four days at home with dumbbells builds an upper and lower plan with the g
 
 test('no equipment plans body-weight moves only',async({page})=>{
  await page.goto('/gym-tracker/');
- for(let i=0;i<6;i++)await next(page).click();
+ for(let i=0;i<5;i++)await next(page).click();
  await welcome(page).getByRole('button',{name:'No equipment'}).click();
  await expect(welcome(page)).toContainText('Your plan will use body-weight moves you can do anywhere.');
  await next(page).click();await next(page).click();await next(page).click();
@@ -197,12 +191,10 @@ test('someone who already has a plan skips the equipment question and starts emp
  await page.goto('/gym-tracker/');
  await next(page).click();await next(page).click();
  await welcome(page).getByRole('button',{name:/^\+ Yes, I have a plan/}).click();
- await expect(welcome(page)).toContainText('3 of 5');
- await next(page).click();
- await expect(title(page)).toHaveText('A little about you');
+ await expect(welcome(page)).toContainText('3 of 4');
  await next(page).click();
  await expect(title(page)).toHaveText('The bar is loaded');
- await expect(welcome(page)).toContainText('5 of 5');
+ await expect(welcome(page)).toContainText('4 of 4');
  await expect(welcome(page).locator('.welcome-lineup')).toHaveCount(0);
  await welcome(page).getByRole('button',{name:'Skip the tour'}).click();
  await expect(page.getByRole('region',{name:'Choose how you train'})).toBeVisible();
@@ -238,7 +230,7 @@ test('keyboard focus stays inside the welcome screen and the tour card',async({p
   await page.keyboard.press('Tab');
   expect(await page.evaluate(()=>!!document.activeElement.closest('#welcome'))).toBe(true);
  }
- for(let i=0;i<9;i++)await next(page).click();
+ for(let i=0;i<8;i++)await next(page).click();
  await welcome(page).getByRole('button',{name:'Show me around'}).click();
  await tourCard(page).getByRole('button',{name:'Next: Schedule'}).click();
  for(let i=0;i<6;i++){

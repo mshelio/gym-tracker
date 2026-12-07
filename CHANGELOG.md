@@ -43,6 +43,15 @@
 - Distance exercises can count yards as well as meters: "Count each set in" offers Distance (meters) and Distance (yards), with your unit system's first. The unit is saved with the exercise as an optional `distanceUnit` ("yd"; absent means meters), so backups stay version 4 and everything logged before stays in meters. Last time's distance is converted when the units differ.
 
 ### Changed
+- Changing a set's weight and ticking it logs last time's reps shown in the row, instead of asking for them.
+- A stalled lift gets one piece of advice: "Use 90% today" replaces the progression hint, sets every working set to 90% of last time's top weight once (tapping again changes nothing), and offers Undo. The saved summary calls it a lighter day rather than a step back.
+- Warm-ups are a single line above the sets. Adding them no longer shifts last time's numbers on the working sets, and they don't count toward the sets done, the weight lifted or the review's unticked sets.
+- Automatic backups follow every change, not only workouts. Phones that can't keep a file get a Share a backup button on the Data page and in Today's reminder. The Data page says photos and your You answers stay on the device.
+- Last week's summary uses big numbers like the workout card and says when a muscle got no work. Log cardio sits with the workout card's other choices.
+- Setup no longer asks for a name and body weight; both are in Settings under You and the body log. New setups have 9 steps, or 4 with a plan of your own, and the last step's buttons no longer cover the plan.
+- Reminders can't be switched on for a plan without weekdays, and say why before asking for permission.
+- The body weight field shows your last weight as a note under it, not as a grey value Add entry wouldn't take. Single-entry measurements wait for a second entry before getting a chart.
+- Each home-screen shortcut has its own icon. Plate chips are sized like plates. One wording for "not backed up yet" everywhere.
 - Editing a built-in workout keeps its name and your units, and is titled Edit and the workout's name. If the workout is in your active plan, the plan uses your edited version from then on.
 - A workout's colour is one row on its page and in the editor; tap it to choose. Picking closes it, and custom colours are named by the workouts that use them. "No colour" leaves lists unmarked.
 - Very light and very dark colours, and yellow and white on the light screens, get an outline so they stay visible.

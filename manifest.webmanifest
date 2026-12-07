@@ -35,7 +35,7 @@
       "url": "./#start",
       "icons": [
         {
-          "src": "./assets/icons/icon-192.png",
+          "src": "./assets/icons/shortcut-start.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -47,7 +47,7 @@
       "url": "./#body",
       "icons": [
         {
-          "src": "./assets/icons/icon-192.png",
+          "src": "./assets/icons/shortcut-body.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -59,7 +59,7 @@
       "url": "./#cardio",
       "icons": [
         {
-          "src": "./assets/icons/icon-192.png",
+          "src": "./assets/icons/shortcut-cardio.png",
           "sizes": "192x192",
           "type": "image/png"
         }

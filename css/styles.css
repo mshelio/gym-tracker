@@ -155,7 +155,8 @@ nav.tabs button[aria-current=page]{color:var(--accent-text)}
 html[data-view="log"] header.top,html[data-view="review"] header.top,html[data-view="summary"] header.top{display:none}
 html[data-view="log"] #app{padding-top:0;padding-bottom:calc(200px + var(--safe-b))}
 html[data-view="review"] #app,html[data-view="summary"] #app{padding-bottom:calc(150px + var(--safe-b))}
-html[data-view="log"] .toast,html[data-view="review"] .toast{top:calc(14px + var(--safe-t));bottom:auto;transform:translate(-50%,-8px)}
+html[data-view="log"] .toast,html[data-view="review"] .toast{bottom:calc(var(--toast-b,16px) + var(--safe-b))}
+.toast.at-top,html[data-view] .toast.at-top{top:calc(14px + var(--safe-t));bottom:auto}
 html[data-view="log"] .toast.show,html[data-view="review"] .toast.show,html[data-view="summary"] .toast.show{transform:translate(-50%,0)}
 
 /* ---------- buttons ---------- */
@@ -438,7 +439,7 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:var(--ra
 /* What last time suggests is quieter than what has been entered, so an empty row never reads as a logged one. */
 .setrow input::placeholder{font:400 var(--fs-m) var(--body);font-stretch:normal;color:var(--muted);opacity:.85}
 .setrow input.is-target::placeholder{font-weight:400;font-size:var(--fs-s);opacity:.8}
-.setrow input.is-target:placeholder-shown{border-style:dashed;border-color:var(--line-strong);background:transparent}
+.setrow input.is-target:placeholder-shown{border-style:dashed;border-color:var(--control);background:transparent}
 .setrow input:not(.is-target)::placeholder{color:var(--ink);opacity:.5}
 .setrow input:not(:placeholder-shown){border-color:var(--muted)}
 .setrow input:focus{border:2px solid var(--accent-line)}
@@ -535,7 +536,12 @@ progress::-moz-progress-bar{background:var(--accent-line);border-radius:var(--ra
 .sheet-close{align-self:flex-start;width:44px;height:44px;border:0;border-radius:50%;background:var(--sunk);color:var(--muted)}
 .sheet-close:hover{color:var(--ink)}
 .sheet-head>div{flex:1;min-width:0}
-.sheet-head>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sheet-head>div{display:flex;flex-direction:column;gap:4px;min-width:min-content}
+.sheet-head{flex-wrap:wrap}
+.sheet-head>div{flex:1 1 0}
+/* A sentence under the title gets its own line, so the title never shrinks to a letter a line. */
+.sheet-meta:has(>span:only-child){order:3;flex:1 1 100%;align-items:flex-start;text-align:start}
+.sheet-meta>span:only-child{font-size:var(--fs-s);font-weight:500;line-height:1.35}
 .sheet-meta{font:700 condensed var(--fs-l) var(--display);font-variant-numeric:tabular-nums;text-align:end;display:flex;flex-direction:column;align-items:flex-end}
 .sheet-meta span{font:600 var(--fs-xs) var(--body);color:var(--muted)}
 .sheet-group{display:flex;flex-direction:column;gap:8px}
@@ -894,7 +900,7 @@ nav.tabs button[aria-current=page] svg{animation:tab-land .55s var(--ease-spring
 /* Floating pieces */
 .toast{border-radius:var(--pill);transform:translate(-50%,18px) scale(.9);transition:opacity .16s,transform .5s var(--ease-spring);box-shadow:var(--e2)}
 .toast.show{transform:translate(-50%,0) scale(1)}
-html[data-view="log"] .toast,html[data-view="review"] .toast{transform:translate(-50%,-18px) scale(.9)}
+.toast.at-top{transform:translate(-50%,-18px) scale(.9)}
 html[data-view="log"] .toast.show,html[data-view="review"] .toast.show,html[data-view="summary"] .toast.show{transform:translate(-50%,0) scale(1)}
 .resume-bar{background:var(--ink);color:var(--bg);border-radius:var(--pill);padding-inline-start:20px;box-shadow:var(--e2)}
 .resume-bar__cta{background:var(--accent);color:var(--accent-ink);border-radius:var(--pill);font-size:var(--fs-s)}
@@ -1180,17 +1186,30 @@ input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:1.2em}
 .weight-now{gap:.25em}
 /* Plates on each side of the bar, in competition colours. */
 .plate-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 0;font-size:var(--fs-s)}
-.plate-chips{display:inline-flex;gap:4px}
-.plate-chip{display:inline-grid;place-items:center;min-width:32px;height:32px;padding:0 6px;border-radius:var(--radius-xs);background:var(--plate,var(--surface-2));color:var(--plate-ink,var(--ink));font:700 var(--fs-s)/1 var(--body);font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1.5px var(--ring,transparent)}
+.plate-chips{display:inline-flex;align-items:center;gap:4px}
+.plate-chip{display:inline-grid;place-items:center;min-width:32px;height:calc(20px + var(--pr,1) * 22px);padding:0 6px;border-radius:var(--radius-xs);background:var(--plate,var(--surface-2));color:var(--plate-ink,var(--ink));font:700 var(--fs-s)/1 var(--body);font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1.5px var(--ring,transparent)}
 .plate-line small{flex-basis:100%}
+.plate-chip.plate-none,.plate-chip.plate-white{box-shadow:inset 0 0 0 1.5px var(--control)}
+/* Exercise options: one disclosure style. */
+.sheet .exercise-activation.sheet-more{border:0;border-top:1px solid var(--line);background:none;padding-inline:0;box-shadow:none}
 .exercise-note{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;padding:10px 12px;border-radius:var(--radius-sm);background:var(--surface-2);font-size:var(--fs-s);white-space:pre-line}
 .exercise-note svg{flex:none;width:16px;height:16px;margin-top:2px;color:var(--muted)}
-.coach-aside{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 10px;padding:10px 12px;border:1px dashed var(--line-strong);border-radius:var(--radius-sm);font-size:var(--fs-s)}
+.coach-aside{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 10px;padding:10px 12px;border:1px solid var(--control);border-radius:var(--radius-sm);font-size:var(--fs-s)}
+.coach-aside.is-on{border-color:var(--accent)}
+.coach-aside.is-on p{color:var(--ink)}
+/* Warm-ups are one quiet line above the sets, not another box of advice. */
+.warmup-chip{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:0 0 8px;padding:6px 2px;border:0;background:none;color:var(--ink);font:600 var(--fs-s) var(--body);text-align:start;cursor:pointer}
+.warmup-chip svg{flex:none;width:16px;height:16px}
+.warmup-chip .muted{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.warmup-chip:hover span:first-of-type{text-decoration:underline}
 .coach-aside p{margin:0;flex:1 1 200px;color:var(--muted)}
 /* Last week's summary on Today. */
 .week-recap{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--line)}
 .week-recap h2{margin:0 0 4px;font:700 condensed var(--fs-l)/1.1 var(--display)}
 .week-recap p{margin:0}
+.recap-stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:6px 0 8px}
+.recap-stats span{display:flex;flex-direction:column;font-size:var(--fs-xs);color:var(--muted)}
+.recap-stats b{font:700 condensed var(--fs-xl)/1.05 var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
 .week-recap p+p{margin-top:4px;font-size:var(--fs-s)}
 .home-extra{justify-content:flex-start}
 /* Automatic backups and reminders. */
@@ -1200,7 +1219,10 @@ input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:1.2em}
 .settings-reminders select:disabled{opacity:.5}
 /* More measurements and progress photos. */
 .body-more{margin:10px 0}
-.body-more>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.body-more>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;justify-content:space-between;list-style:none}
+.body-more>summary::-webkit-details-marker{display:none}
+.body-more>summary::after{content:"";width:8px;height:8px;margin-inline-end:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}
+.body-more[open]>summary::after{transform:rotate(-135deg) translate(-2px,-2px)}
 .progress-photos label.btn{position:relative;cursor:pointer}
 .progress-photos label.btn:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 .photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
@@ -1499,6 +1521,8 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .welcome-actions .welcome-back{margin-inline-end:auto}
 .welcome-actions:has(.welcome-back){flex-wrap:wrap}
 .welcome-actions:has(.welcome-back) .btn.primary{order:3;flex:1 1 100%}
+.welcome-actions:has(.welcome-back){position:static}
+.welcome-actions:has(.welcome-back)::before{display:none}
 .exercise-video-link.is-compact{display:inline-flex;align-items:center;min-height:44px;font-size:var(--fs-s);font-weight:600}
 .exercise-photo-detail a{display:inline-flex;align-items:center;min-height:44px}
 /* Photos read as ink on paper, so the plates and the accent stay the loudest things on screen. */
