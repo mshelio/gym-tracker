@@ -1679,3 +1679,23 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .colour-add input[type=color]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
 .colour-add svg{width:16px;height:16px;vertical-align:-3px}
 .colour-add:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+
+/* Swap an exercise: grouped suggestions, one tap to pick */
+.swap-open{justify-content:flex-start;text-align:start;gap:10px}
+.swap-open span{display:flex;flex-direction:column;align-items:flex-start}
+.swap-open small{font-size:var(--fs-s);color:var(--muted);font-weight:400}
+.swap-search{flex:none}
+.swap-hint{font-size:var(--fs-s);margin-top:-8px}
+.swap-results{display:flex;flex-direction:column;gap:14px}
+.swap-group__title{font-size:var(--fs-s);font-weight:600;color:var(--muted);margin:0 0 2px}
+.swap-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.swap-list li+li{border-top:1px solid var(--line)}
+.swap-option{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 0;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.swap-option .exercise-thumbnail,.swap-option .exercise-photo-unavailable{width:44px;height:44px;border-radius:var(--radius-sm);flex:none}
+.swap-option__name{display:flex;flex-direction:column;min-width:0}
+.swap-option__name strong{font-weight:600;overflow-wrap:anywhere}
+.swap-option__name small{font-size:var(--fs-s);color:var(--muted)}
+@media (hover:hover){.swap-option:hover .swap-option__name strong{text-decoration:underline;text-underline-offset:3px}}
+.swap-option:focus-visible{outline:2px solid var(--focus,currentColor);outline-offset:2px;border-radius:var(--radius-sm)}
+.swap-empty{font-size:var(--fs-s)}
+.swap-option__warn{font-size:var(--fs-s);color:var(--muted)}

@@ -12,8 +12,9 @@ test('exercise photos follow substitutions and remain available offline',async({
  const first=page.locator('[data-exercise-id="base-1"]');
  await expect(first.locator('.exercise-thumbnail')).toHaveAttribute('src',/Wide-Grip_Lat_Pulldown/);
  await openExerciseOptions(page,1);
- await page.getByRole('dialog').getByLabel('Exercise or alternative').selectOption({label:'Neutral-grip pulldown'});
- await closeSheet(page);
+ await page.getByRole('dialog').getByRole('button',{name:'Swap exercise'}).click();
+ await page.getByRole('dialog').locator('[data-act="swappick"][data-name="Neutral-grip pulldown"]').click();
+ await expect(page.locator('.sheet')).toHaveCount(0);
  await expect(first.locator('.exercise-thumbnail')).toHaveAttribute('src',/V-Bar_Pulldown/);
  // The video link and photo sit behind one line, so they don't crowd the sets mid-workout.
  await expect(first.locator('.exercise-video-link')).toBeHidden();

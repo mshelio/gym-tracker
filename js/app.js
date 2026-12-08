@@ -7,7 +7,7 @@ import { createInitialState } from "./state.js";
 import { conv, tidy, today, uid, num, fmtDate, e1rm, round1, sortSessions, sortBody, esc } from "./workouts.js";
 import { icon } from "./render.js";
 import { scheduleIndexFor } from "./schedules.js";
-import { READY_PLANS, AVOID_AREAS, FOCUS_AREAS, gentlerExercise, planWorkouts, planFit, planDays } from "./plans.js";
+import { READY_PLANS, AVOID_AREAS, AVOID_SWAPS, FOCUS_AREAS, gentlerExercise, planWorkouts, planFit, planDays } from "./plans.js";
 import { createLocalStorage } from "./storage.js";
 import { recommendProgression } from "./progression.js";
 import { calculateRecords, strengthHighlights } from "./records.js";
@@ -371,8 +371,14 @@ function matchDraftDefinition(day,entry,index){
   // only unambiguous identity until the saved draft has an explicit ID.
   const positional=day.ex[index];
   if(positional&&(entry.name===positional.n||(positional.alt||[]).includes(entry.name)))return positional;
-  return day.ex.find(def=>entry.name===def.n||(def.alt||[]).includes(entry.name))||null;
+  const named=day.ex.find(def=>entry.name===def.n||(def.alt||[]).includes(entry.name));
+  if(named)return named;
+  // A swapped exercise keeps the targets of the one it replaced, while the draft still matches the workout.
+  const d=S.drafts[day.id];
+  return d?.ex?.[index]===entry&&d.sig===day.ex.map(e=>e.n).join("|")&&day.ex.length===d.ex.length?positional||null:null;
 }
+// The workout's exercise a swapped one stands in for, or null.
+const swappedFrom=(entry,definition)=>definition&&entry?.name&&entry.name!==definition.n&&!(definition.alt||[]).includes(entry.name)?definition.n:null;
 // Supersets are chains of adjacent exercises linked with supersetNext, capped at four.
 const SUPERSET_MAX=4;
 function supersetGroup(list,i){
@@ -1308,7 +1314,7 @@ document.addEventListener("keydown",e=>{
  else if(!e.shiftKey&&(document.activeElement===last||!dialog.contains(document.activeElement))){e.preventDefault();first.focus();}
 },true);
 function openSheet(next,opener){
- sheet=next;restOverlayOpen=false;S.armedDelete=null;
+ sheet=next;restOverlayOpen=false;S.armedDelete=null;if(next?.kind==="exswap"){swapQuery="";swapKeep=false;}
  sheetReturn=opener?.dataset?`[data-act="${CSS.escape(opener.dataset.act)}"]`+["sheet","g","i","j","id"].filter(k=>opener.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(opener.dataset[k])}"]`).join(""):null;
  render();
  const panel=document.querySelector(".sheet");
@@ -1618,10 +1624,9 @@ function sessionSheet(){
 }
 function exerciseSheet(g,i){
  const d=getDraft(S.dayId),e=(g==="x"?d.extra:d.ex)[i];if(!e)return "";
- const definition=g==="x"?null:matchDraftDefinition(getDay(S.dayId),e,i),options=definition?.alt?.length?[definition.n,...definition.alt]:null;
  return `${sheetHead(t("Exercise options"),e.name?exName(e.name):esc(t("Extra exercise")))}
  ${e.name.trim()?`<label class="field-label">${t("Your notes")}<textarea data-f="exnote" data-g="${g}" data-i="${i}" data-key="exnote-${g}-${i}" rows="2" maxlength="500" placeholder="${t("Seat height, grip, anything to remember")}">${esc(settingFor(e,i,g).note||"")}</textarea><small class="field-help">${t("Shown on this exercise every workout.")}</small></label>`:""}
- ${options?`<label class="field-label exercise-substitution">${t("Swap exercise")}<select aria-label="${t("Exercise or alternative")}" data-act="variant" data-i="${i}">${options.map(o=>`<option value="${esc(o)}" ${o===e.name?"selected":""}>${exName(o)}</option>`).join("")}</select></label>`:""}
+ ${e.name.trim()?`<button type="button" class="btn swap-open" data-act="opensheet" data-sheet="exswap" data-g="${g}" data-i="${i}">${icon('swap')}<span>${t("Swap exercise")}${swappedFrom(e,g==="x"?null:matchDraftDefinition(getDay(S.dayId),e,i))?`<small>${t("Instead of {name}",{name:exName(swappedFrom(e,matchDraftDefinition(getDay(S.dayId),e,i)))})}</small>`:""}</span></button>`:""}
  ${g!=="x"&&i<d.ex.length-1?`<label class="toggle-row"><span>${t("Superset with {name}",{name:esc(d.ex[i+1].name)})}</span><input type="checkbox" data-act="supersetpair" data-i="${i}" ${e.supersetNext?"checked":""}></label>`:""}
  <details class="sheet-group sheet-more" data-disclosure="exercise-setup" ${openDisclosures.has("exercise-setup")?"open":""}><summary>${t("Unit, counting and defaults")}</summary>
  <div class="sheet-group"><p class="eyebrow">${t("Weight unit")}</p>${unitSeg(g,i,e.unit)}</div>
@@ -1629,6 +1634,102 @@ function exerciseSheet(g,i){
  <div class="sheet-group"><p class="eyebrow">${t("Defaults for this exercise")}</p>${exerciseDefaultControls(e,i,g,d)}</div></details>
  ${e.name.trim()?exerciseActivationInfo(e.name):""}
  <div class="sheet-actions">${g==="x"?`<button type="button" class="btn danger" data-act="rmextra" data-i="${i}">${t("Remove exercise")}</button>`:""}<button type="button" class="btn primary" data-act="closesheet">${t("Done")}</button></div>`;
+}
+/* ---------- swapping an exercise ---------- */
+// The gear each training place has; a full gym has everything.
+const PLACE_GEAR={home:["dumbbell","bodyweight","band"],body:["bodyweight","band"],kettlebell:["kettlebell","bodyweight","band"]};
+const SWAP_KINDS=new Set(["strength","powerlifting"]);
+const SWAP_GEAR_WORDS=new Set(["barbell","dumbbell","cable","machine","smith","seated","standing","the","with"]);
+let swapQuery="",swapKeep=false,swapPool=null,searchPool=null;
+const swapCatalog=()=>swapPool||=getExerciseCatalog().filter(x=>SWAP_KINDS.has(x.kind));
+const swapSearchCatalog=()=>searchPool||=getExerciseCatalog();
+// Ticked sets on this slot, and anything typed into it.
+const slotTicked=e=>(e?.sets||[]).some(s=>s.completed===true);
+const slotTyped=e=>(e?.sets||[]).some(s=>String(s.w??"").trim()!==""||String(s.r??"").trim()!=="");
+const hardOn=(name,avoid)=>avoid.find(a=>AVOID_SWAPS[a]&&Object.hasOwn(AVOID_SWAPS[a],name))||null;
+// Swaps for an exercise: the same emphasis, then the same main muscle, then the workout's own alternatives.
+// Suggestions fit the person's gear, leave out what is hard on an area they go easy on, and put
+// compound lifts first for a compound lift (isolation first for an isolation one). A search looks everywhere.
+function swapGroups(e,definition,query=""){
+ const profile=readProfile(),avoid=Array.isArray(profile.avoid)?profile.avoid:[],gear=PLACE_GEAR[profile.place]||null;
+ const self=resolveExerciseIdentity(e.name,e.exerciseId),meta=resolveExerciseMetadata(e.name);
+ // Exercises already in today's workout are not offered again.
+ const d=getDraft(S.dayId),taken=[...d.ex,...d.extra].filter(x=>x!==e&&x.name?.trim()),takenNames=new Set(taken.map(x=>x.name)),takenIds=new Set(taken.map(x=>resolveExerciseIdentity(x.name,x.exerciseId)).filter(Boolean));
+ const busy=n=>takenNames.has(n)||takenIds.has(resolveExerciseIdentity(n));
+ const same=n=>n===e.name||(!!self&&resolveExerciseIdentity(n)===self)||busy(n);
+ const alts=[...new Set([definition?.n,...(definition?.alt||[])].filter(Boolean))].filter(n=>n!==e.name&&!busy(n));
+ const altKeys=new Set(alts.flatMap(n=>[n,resolveExerciseIdentity(n)]).filter(Boolean));
+ const compound=swapCatalog().find(x=>x.exerciseId===meta?.exerciseId)?.compound??(meta?.secondaryMuscles||[]).length>=2;
+ const pool=swapCatalog().filter(x=>!same(x.name)&&!altKeys.has(x.name)&&!altKeys.has(x.exerciseId));
+ // Closest first: the same movement words (press, row, curl), compound for compound, free weights for free weights.
+ const words=n=>new Set(String(n).toLowerCase().split(/[^a-z]+/).filter(w=>w.length>2&&!SWAP_GEAR_WORDS.has(w)));
+ const own=words(e.name),loaded=x=>x!=="bodyweight"&&x!=="band";
+ const rank=list=>list.map(x=>({x,s:(x.library?0:4)+(x.compound===compound?3:0)+2*[...words(x.name)].filter(w=>own.has(w)).length+(loaded(x.equipment)===loaded(meta?.equipment)?1:0)+(x.level<=2?1:0)})).sort((a,b)=>b.s-a.s||exLabel(a.x.name).localeCompare(exLabel(b.x.name),intlLocale())).map(({x})=>x.name);
+ const needle=query.trim().toLocaleLowerCase(intlLocale());
+ if(needle){
+  const hit=n=>exSearch([n]).toLocaleLowerCase(intlLocale()).includes(needle);
+  // Search looks everywhere: the whole catalog and the person's own exercises.
+  const known=new Set(swapSearchCatalog().map(x=>x.name.toLowerCase()));
+  const own=[...new Set(allDays().flatMap(day=>day.ex.flatMap(x=>[x.n,...(x.alt||[])])))].filter(n=>n&&!known.has(n.toLowerCase())&&!same(n)&&!alts.includes(n)&&hit(n));
+  const found=swapSearchCatalog().filter(x=>!same(x.name)&&!altKeys.has(x.name)&&!altKeys.has(x.exerciseId)&&(hit(x.name)||muscleName(x.primaryMuscle).toLocaleLowerCase(intlLocale()).includes(needle)));
+  return [{key:"search",title:t("Matching exercises"),items:[...alts.filter(hit),...own,...rank(found)].slice(0,30)}].filter(group=>group.items.length);
+ }
+ const fits=x=>(!gear||gear.includes(x.equipment))&&!hardOn(x.name,avoid);
+ const muscle=meta?pool.filter(x=>x.primaryMuscle===meta.primaryMuscle&&fits(x)):[];
+ const focus=meta?.focus||[],emphasis=focus.length?muscle.filter(x=>x.focus.some(f=>focus.includes(f))):[];
+ const top=rank(emphasis).slice(0,6),shown=new Set(top);
+ return [
+  {key:"emphasis",title:t("Same emphasis"),items:top},
+  {key:"muscle",title:t("Same muscle"),items:rank(muscle).filter(n=>!shown.has(n)).slice(0,8)},
+  {key:"alt",title:t("From this workout"),items:alts}
+ ].filter(group=>group.items.length);
+}
+function swapOption(name,g,i,avoid){
+ const meta=resolveExerciseMetadata(name),last=lastFor(name),area=hardOn(name,avoid);
+ const kit=meta?.equipment&&meta.equipment!=="other"?equipmentName(meta.equipment):"";
+ const date=last?esc(fmtDate(last.date)):"",note=last?(kit?t("{equipment}, last done {date}",{equipment:esc(kit),date}):t("Last done {date}",{date})):esc(kit);
+ const warn=area?`<small class="swap-option__warn">${t("Hard on your {area}",{area:esc(t(AVOID_LABEL[area]||area).toLocaleLowerCase(intlLocale()))})}</small>`:"";
+ return `<li><button type="button" class="swap-option" data-act="swappick" data-g="${g}" data-i="${i}" data-name="${esc(name)}">${exerciseThumbnail(name)}<span class="swap-option__name"><strong>${exName(name)}</strong>${note?`<small>${note}</small>`:""}${warn}</span></button></li>`;
+}
+function swapResults(g,i){
+ const d=getDraft(S.dayId),e=(g==="x"?d.extra:d.ex)[i];if(!e)return "";
+ const definition=g==="x"?null:matchDraftDefinition(getDay(S.dayId),e,i),avoid=readProfile().avoid||[];
+ const groups=swapGroups(e,definition,swapQuery);
+ if(!groups.length)return `<p class="muted swap-empty">${swapQuery.trim()?t("No matching exercises."):t("Search for the exercise you want instead.")}</p>`;
+ return groups.map(group=>`<section class="swap-group" aria-labelledby="swap-${group.key}"><h3 class="swap-group__title" id="swap-${group.key}">${group.title}</h3><ul class="swap-list">${group.items.map(n=>swapOption(n,g,i,avoid)).join("")}</ul></section>`).join("");
+}
+function exerciseSwapSheet(g,i){
+ const d=getDraft(S.dayId),e=(g==="x"?d.extra:d.ex)[i];if(!e?.name?.trim())return "";
+ const day=getDay(S.dayId),definition=g==="x"?null:matchDraftDefinition(day,e,i),own=!!definition&&S.custom.some(c=>c.id===day.id);
+ const place=PLACE_GEAR[readProfile().place]?t("Suggestions fit your equipment. Search shows everything."):"";
+ return `${sheetHead(t("Swap exercise"),exName(e.name),`<span>${swappedFrom(e,definition)?t("Instead of {name}",{name:exName(swappedFrom(e,definition))}):t("Each exercise keeps its own history.")}</span>`)}
+ <label class="search-field swap-search">${icon('search')}<span class="sr-only">${t("Search exercises")}</span><input type="search" data-act="swapsearch" data-g="${g}" data-i="${i}" placeholder="${t("Search exercises")}" value="${esc(swapQuery)}" autocomplete="off"></label>
+ ${place?`<p class="muted swap-hint">${place}</p>`:""}
+ ${own?`<label class="toggle-row swap-keep"><span>${t("Use in {workout} from now on",{workout:esc(day.name)})}<small>${t("Off, only today's workout changes.")}</small></span><input type="checkbox" id="swap-keep" data-act="swapkeep" ${swapKeep?"checked":""}></label>`:""}
+ ${slotTicked(e)?`<p class="muted swap-hint">${t("Your ticked sets stay logged as {name}. The new exercise starts with empty sets.",{name:exName(e.name)})}</p>`:slotTyped(e)?`<p class="muted swap-hint">${t("What you typed here is cleared, so the new exercise starts fresh.")}</p>`:""}
+ <div class="swap-results" data-swap-results>${swapResults(g,i)}</div>
+ <div class="sheet-actions"><button type="button" class="btn" data-act="closesheet">${t("Cancel")}</button></div>`;
+}
+// Puts another exercise in this slot of today's workout; with keep, the custom workout uses it from now on.
+async function swapExercise(g,i,name,keep){
+ const d=getDraft(S.dayId),day=getDay(S.dayId),de=(g==="x"?d.extra:d.ex)[i];if(!de||!name)return;
+ const definition=g==="x"?null:matchDraftDefinition(day,de,i);
+ // Ticked sets stay logged under the old exercise, as an extra; the swap starts with empty sets.
+ if(slotTicked(de)){const {supersetNext,...rest}=de;d.extra.push({...rest,sets:de.sets.filter(s=>s.completed===true).map(s=>({...s}))});}
+ if(slotTicked(de)||slotTyped(de))de.sets=Array.from({length:Math.max(1,de.sets.filter(s=>!isWarmup(s)).length)},()=>({w:"",r:""}));
+ de.name=name;de.exerciseId=resolveExerciseIdentity(name)||undefined;de.unit=unitFor(name,day);
+ const rest=settingFor(de,i,g).restSeconds;if(rest!=null)de.restSeconds=rest;else delete de.restSeconds;
+ let kept=false;
+ const own=definition&&S.custom.find(c=>c.id===day.id),k=own?own.ex.indexOf(definition):-1;
+ if(keep&&k>=0){
+  const next={...definition,n:name,exerciseId:resolveExerciseIdentity(name)||uid("ex"),alt:[...new Set([definition.n,...(definition.alt||[])])].filter(n=>n!==name).slice(0,6)};
+  try{await putCustom(S.custom.map(c=>c.id===own.id?{...c,ex:c.ex.map((x,j)=>j===k?next:x)}:c));d.sig=getDay(S.dayId).ex.map(x=>x.n).join("|");kept=true;}
+  catch{toast(t("Couldn't save. Try again."));}
+ }
+ saveDrafts();
+ sheetReturn=`[data-act="opensheet"][data-sheet="exercise"][data-g="${g}"][data-i="${i}"]`;
+ closeSheet();
+ toast(kept?t("{workout} uses {name} from now on.",{workout:day.name,name:exLabel(name)}):t("Swapped for today."));
 }
 /* ---------- personal records during a session ---------- */
 // The best estimated 1RM in saved history, in the exercise's current unit. Null without history.
@@ -1761,7 +1862,7 @@ function setSheet(g,i,j){
 }
 function sheetMarkup(s=sheet){
  if(!s||!S.ready)return "";
- const body=s.kind==="swap"?swapSheet():s.kind==="weight"?weightSheet():s.kind==="session"&&getDay(S.dayId)?sessionSheet():s.kind==="exercise"?exerciseSheet(s.g||"",+s.i):s.kind==="set"?setSheet(s.g||"",+s.i,+s.j):s.kind==="muscles"?muscleSheet(s.name):s.kind==="addto"?addToSheet(s.name):s.kind==="reschedule"?rescheduleSheet():s.kind==="cardio"?cardioSheet():"";
+ const body=s.kind==="swap"?swapSheet():s.kind==="weight"?weightSheet():s.kind==="session"&&getDay(S.dayId)?sessionSheet():s.kind==="exercise"?exerciseSheet(s.g||"",+s.i):s.kind==="exswap"?exerciseSwapSheet(s.g||"",+s.i):s.kind==="set"?setSheet(s.g||"",+s.i,+s.j):s.kind==="muscles"?muscleSheet(s.name):s.kind==="addto"?addToSheet(s.name):s.kind==="reschedule"?rescheduleSheet():s.kind==="cardio"?cardioSheet():"";
  if(!body)return "";
  return `<div class="sheet-layer" data-sheet-layer><button type="button" class="sheet-backdrop" data-act="closesheet" tabindex="-1" aria-hidden="true"></button><section class="sheet sheet-${esc(s.kind)}" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><span class="sheet-grabber" aria-hidden="true"></span>${body}</section></div>`;
 }
@@ -2596,7 +2697,9 @@ $("#app").addEventListener("click",e=>{
 $("#app").addEventListener("input", e => {
   const tg = e.target;
   if(tg.matches("[data-exercise-search]")){exerciseQuery=tg.value;applyExerciseFilter();return;}
-  if(tg.dataset.ef==="n" && S.editing){S.editing.ex[+tg.dataset.i].n=tg.value;const row=tg.closest("[data-exercise-search-item]");if(row){row.dataset.exerciseSearchItem=exSearch([tg.value]);const note=row.querySelector("[data-row-muscles]");if(note)note.textContent=editorMuscles(tg.value);}return;}
+  if(tg.dataset.act==="swapkeep"){swapKeep=tg.checked;return;}
+  if(tg.dataset.act==="swapsearch"){swapQuery=tg.value;const box=document.querySelector("[data-swap-results]");if(box)box.innerHTML=swapResults(tg.dataset.g||"",+tg.dataset.i);return;}
+  if(tg.dataset.ef==="n" && S.editing){S.editing.ex[+tg.dataset.i].n=tg.value;S.editing.ex[+tg.dataset.i].alt=[];const row=tg.closest("[data-exercise-search-item]");if(row){row.dataset.exerciseSearchItem=exSearch([tg.value]);const note=row.querySelector("[data-row-muscles]");if(note)note.textContent=editorMuscles(tg.value);}return;}
   if(savedSessionEdit && tg.dataset.historyField){savedSessionEdit[tg.dataset.historyField]=tg.value;return;}
   if(savedSessionEdit && tg.dataset.historySet){savedSessionEdit.exercises[+tg.dataset.i].sets[+tg.dataset.j][tg.dataset.historySet]=tg.value;return;}
   if(tg.hasAttribute?.("data-schedule-name") && S.scheduleEditing){S.scheduleEditing.name=tg.value;return;}
@@ -2714,7 +2817,7 @@ $("#app").addEventListener("change", async e => {
   if (tg.id === "programFile" && tg.files?.[0]) { useProgramFile(tg.files[0]); return; }
   if (tg.dataset.ed === "color" && S.editing) { S.editing.color = tg.value; openDisclosures.delete("colour-edcolour"); render(); document.querySelector(".colour-pick>summary")?.focus({preventScroll:true}); return; }
   if (tg.dataset.colourfor) { openDisclosures.delete("colour-tpl-colour"); setWorkoutColour(tg.dataset.colourfor,tg.value).then(()=>{render();document.querySelector(".colour-pick>summary")?.focus({preventScroll:true});}).catch(()=>toast(t("Couldn't save. Try again."))); return; }
-  if (tg.dataset.act === "variant") { const de = getDraft(S.dayId).ex[+tg.dataset.i]; if(de.name!==tg.value){de.name=tg.value;de.exerciseId=resolveExerciseIdentity(tg.value)||undefined;} de.unit = unitFor(tg.value, getDay(S.dayId)); saveDrafts(); render(); }
+
   if (tg.id === "bUnit") { S.bodyUnit = tg.value; return; }
   if (tg.dataset.act === "progressEx") { S.progressEx = tg.value; render(); }
   if (tg.id === "importFile" && tg.files && tg.files[0]) { tg.files[0].text().then(txt => { $("#importText").value = txt; toast(t("File loaded. Tap Import JSON.")); }); }
@@ -2740,6 +2843,7 @@ $("#app").addEventListener("click", async e => {
    if(b.dataset.sheet==="muscles"&&!String(name||"").trim()){toast(t("Name the exercise first."));return;}
    openSheet({kind:b.dataset.sheet,g:b.dataset.g||"",i:b.dataset.i,j:b.dataset.j,name},b);return;}
   if(act==="closesheet"||act==="sheetclose"){closeSheet();return;}
+  if(act==="swappick"){await swapExercise(b.dataset.g||"",+b.dataset.i,b.dataset.name,swapKeep&&!!document.querySelector("#swap-keep"));return;}
   if(act==="addtoworkout"){
    const w=S.custom.find(x=>x.id===b.dataset.id),n=b.dataset.name;if(!w||!n)return;
    const id=resolveExerciseIdentity(n);b.disabled=true;
@@ -3111,7 +3215,7 @@ async function saveWorkout(btn){
     const s = Math.min(10, Math.max(1, Math.round(num(e.s) || 3))), measure=measureOf(e), cap=MEASURE_CAP[measure];
     let lo = Math.min(cap, Math.max(1, Math.round(num(e.lo) || 8))), hi = Math.min(cap, Math.max(1, Math.round(num(e.hi) || lo)));
     if (lo > hi) [lo, hi] = [hi, lo];
-    return { n: (e.n||"").trim().slice(0,80), s, lo, hi, alt: [], ...templateFields(e), ...(e.exerciseId||(!previousDefinition||!previousDefinition.ex?.[i]||previousDefinition.ex[i].n!==e.n)?{exerciseId:resolveExerciseIdentity(e.n,e.exerciseId)||uid("ex")}:{}) };
+    return { n: (e.n||"").trim().slice(0,80), s, lo, hi, alt: (Array.isArray(e.alt)?e.alt:[]).filter(a=>typeof a==="string"&&a.trim()&&a!==(e.n||"").trim()).slice(0,6), ...templateFields(e), ...(e.exerciseId||(!previousDefinition||!previousDefinition.ex?.[i]||previousDefinition.ex[i].n!==e.n)?{exerciseId:resolveExerciseIdentity(e.n,e.exerciseId)||uid("ex")}:{}) };
   }).filter(e => e.n);
   capSupersets(ex);
   if (!name) { toast(t("Give the workout a name.")); return; }

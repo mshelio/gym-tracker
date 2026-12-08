@@ -235,8 +235,12 @@ const focusFor=(name,primaryMuscle,explicit)=>explicit?.length?explicit:(FOCUS_R
 // m strongman, y plyometrics, c cardio, t stretching) come from the exercise library; curated entries
 // take them from their photo's exercise when it is the same movement.
 const KINDS={s:"strength",p:"powerlifting",o:"olympic",m:"strongman",y:"plyometrics",c:"cardio",t:"stretching"};
+// A curated exercise is compound when its photo's library exercise is the same movement and compound,
+// or when it trains two or more other muscles, or is a pull that also works the biceps.
+const libraryCompound=new Map(LIBRARY.map(x=>[x[8],!!x[10]]));
+const curatedCompound=(c,primaryMuscle,secondaryMuscles)=>(c[2]===""&&libraryCompound.get(c[0])===true)||secondaryMuscles.length>=2||(primaryMuscle==="back"&&secondaryMuscles.includes("biceps"));
 const entries=[
- ...known.map(([id,name,primaryMuscle,secondaryMuscles,equipment,aliases,focus])=>{const c=CURATED[normalize(name)]||[];return {id:"catalog:"+id,name,primaryMuscle,secondaryMuscles,equipment,aliases,focus:focusFor(name,primaryMuscle,focus),level:c[3]||2,kind:KINDS[c[4]]||"strength",library:false};}),
+ ...known.map(([id,name,primaryMuscle,secondaryMuscles,equipment,aliases,focus])=>{const c=CURATED[normalize(name)]||[];return {id:"catalog:"+id,name,primaryMuscle,secondaryMuscles,equipment,aliases,focus:focusFor(name,primaryMuscle,focus),level:c[3]||2,kind:KINDS[c[4]]||"strength",compound:curatedCompound(c,primaryMuscle,secondaryMuscles),library:false};}),
  // Library exercises (from free-exercise-db) keep their own IDs, apart from the curated ones.
  ...LIBRARY.map(([id,name,primaryMuscle,secondaryMuscles,equipment,focus,level,kind,,,compound])=>({id:"catalog:lib-"+id,name,primaryMuscle,secondaryMuscles,equipment,aliases:[],focus:focusFor(name,primaryMuscle,focus),level,kind:KINDS[kind]||"strength",compound:!!compound,library:true}))
 ];
@@ -246,7 +250,7 @@ for(const value of entries)for(const alias of value.aliases){const k=normalize(a
 export const EQUIPMENT_TYPES=[...new Set([...entries.map(entry=>entry.equipment),"other"])].sort();
 // Curated exercises first, then the library. curatedOnly leaves the library out.
 export function getExerciseCatalog({curatedOnly=false}={}){
- return entries.filter(e=>!curatedOnly||!e.library).map(e=>({exerciseId:e.id,name:e.name,primaryMuscle:e.primaryMuscle,secondaryMuscles:[...e.secondaryMuscles],equipment:e.equipment,focus:[...e.focus],level:e.level,kind:e.kind,library:e.library}));
+ return entries.filter(e=>!curatedOnly||!e.library).map(e=>({exerciseId:e.id,name:e.name,primaryMuscle:e.primaryMuscle,secondaryMuscles:[...e.secondaryMuscles],equipment:e.equipment,focus:[...e.focus],level:e.level,kind:e.kind,compound:!!e.compound,library:e.library}));
 }
 // The built-in values for a name, ignoring anything the user changed. Null for unknown names.
 export function builtInExerciseMetadata(name){
