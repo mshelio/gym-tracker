@@ -802,9 +802,10 @@ function startedOn(){
  const first=S.sessions.reduce((min,s)=>!min||s.date<min?s.date:min,"");
  return [set,first].filter(Boolean).sort()[0]||"";
 }
+function blockLine(){const now=blockNow();if(!now)return "";return now.lighter?`<p class="block-line is-lighter">${t("Lighter week: weights at about 90%")}</p>`:`<p class="block-line">${t("Block week {week} of {weeks}",{week:now.week,weeks:now.weeks})}</p>`;}
 function weekOverview(week,count){
  const since=startedOn(),unlogged=d=>d.type==='planned'&&d.date<today()&&(!since||d.date>=since);
- return `<section class="section week-overview" aria-label="${t("Weekly training overview")}"><div class="week-heading"><button class="icon-btn" data-act="homeweek" data-delta="-1" aria-label="${t("Previous week")}">${icon('back')}</button><div><h2>${homeWeekOffset===0?t("This week"):esc(fmtDate(week[0].date))+' – '+esc(fmtDate(week[6].date))}</h2>${homeWeekOffset===0?`<p class="muted">${t("<b>{n}</b> sessions, Monday to Sunday",{n:count})}</p>`:`<button class="week-reset" data-act="homeweekreset">${t("Back to this week")}</button>`}</div><button class="icon-btn" data-act="homeweek" data-delta="1" aria-label="${t("Next week")}">${icon('next')}</button></div>
+ return `<section class="section week-overview" aria-label="${t("Weekly training overview")}"><div class="week-heading"><button class="icon-btn" data-act="homeweek" data-delta="-1" aria-label="${t("Previous week")}">${icon('back')}</button><div><h2>${homeWeekOffset===0?t("This week"):esc(fmtDate(week[0].date))+' – '+esc(fmtDate(week[6].date))}</h2>${homeWeekOffset===0?`<p class="muted">${t("<b>{n}</b> sessions, Monday to Sunday",{n:count})}</p>${blockLine()}`:`<button class="week-reset" data-act="homeweekreset">${t("Back to this week")}</button>`}</div><button class="icon-btn" data-act="homeweek" data-delta="1" aria-label="${t("Next week")}">${icon('next')}</button></div>
  <div class="week-strip">${week.map((d,i)=>{const gone=unlogged(d),plate=d.type==='planned'?colourOf(getDay(d.workoutId)):d.type==='completed'?(()=>{const s=S.sessions.find(x=>x.date===d.date);return s?sessionColour(s):'none';})():'';
    return `<div class="week-day ${d.type}${gone?' is-unlogged':''}${d.type==='completed'?' plate-'+esc(plate):''}" ${d.date===today()?'aria-current="date"':''} aria-label="${t("{date}: {status}",{date:esc(fmtDate(d.date)),status:d.type==='none'?t("No scheduled workout"):d.type==='completed'?t("completed"):gone?t("planned, not logged"):d.type==='planned'?t("planned"):d.type==='rest'?t("rest"):d.type==='skipped'?t("skipped"):d.type})}"><span>${weekdayName(i,"narrow")}</span><strong>${Number(d.date.slice(-2))}</strong><small aria-hidden="true">${d.type==='completed'?icon('check'):d.type==='planned'?`<i class="week-dot plate-${esc(plate)}"></i>`:d.type==='rest'?'<i class="week-rest"></i>':d.type==='skipped'?'×':''}</small></div>`;}).join('')}</div>${week.some(d=>d.type==='planned')?`<p class="week-note" aria-hidden="true">${week.some(d=>d.type==='planned'&&!unlogged(d))?`<span><i class="week-dot plate-none"></i>${t("Planned")}</span>`:''}${week.some(unlogged)?`<span><i class="week-dot is-hollow"></i>${t("Planned but not logged")}</span>`:''}</p>`:''}</section>`;
 }
@@ -1106,12 +1107,36 @@ function viewExercises(){
  const nav=kinds+`<div class="exercise-group-nav" role="group" aria-label="${t("Show one muscle")}">${chip("",t("All"),entries.length)}${filled.map(([m,list])=>chip(m,groupName(m),list.length)).join('')}</div>`;
  const sections=filled.map(([m,list])=>`<section class="exercise-group" data-exercise-group="${esc(m)}" aria-labelledby="exercise-group-title-${esc(m)}"><h3 id="exercise-group-title-${esc(m)}">${esc(groupName(m))} <span class="muted">${list.length}</span></h3><ul>${list.map(row).join('')}</ul></section>`).join('');
  return `${exerciseSearchBox(true)}<p class="muted exercise-library-intro">${t("{n} exercises, grouped by the muscle they train most.",{n:entries.length})}</p><section class="section exercise-library" aria-label="${t("Exercise encyclopedia")}">${nav}${sections}</section>`;
-}function viewPlan(){
+}
+/* ---------- training blocks ---------- */
+// A block is a few weeks of building, then a lighter week; it repeats until ended. Kept on this device.
+const BLOCK_KEY="gt-block",BLOCK_LENGTHS=[4,5,6];
+const mondayOf=date=>dateOffset(date,-((new Date(date+"T12:00:00Z").getUTCDay()+6)%7));
+function readBlock(){try{const b=JSON.parse(localStorage.getItem(BLOCK_KEY)||"null");return b&&/^\d{4}-\d{2}-\d{2}$/.test(b.start)&&BLOCK_LENGTHS.includes(b.weeks)?b:null;}catch{return null;}}
+function writeBlock(b){try{if(b)localStorage.setItem(BLOCK_KEY,JSON.stringify(b));else localStorage.removeItem(BLOCK_KEY);}catch{}}
+// Where this week sits in the block: week 1 to n, the lighter week last, and the date the next block starts.
+function blockNow(date=today()){
+ const b=readBlock();if(!b)return null;
+ const idx=Math.floor((Date.parse(mondayOf(date)+"T12:00:00Z")-Date.parse(b.start+"T12:00:00Z"))/604800000);if(idx<0)return null;
+ const week=idx%b.weeks+1,round=Math.floor(idx/b.weeks)+1;
+ return {...b,week,round,lighter:week===b.weeks,lighterStarts:dateOffset(mondayOf(date),(b.weeks-week)*7),nextStarts:dateOffset(mondayOf(date),(b.weeks-week+1)*7)};
+}
+const lighterWeek=()=>!!blockNow()?.lighter;
+function blockCard(){
+ const now=blockNow();
+ if(!now)return `<section class="section block-card" aria-labelledby="block-heading"><h2 id="block-heading">${t("Training block")}</h2><p class="muted">${t("Build for a few weeks, then take a lighter week to recover. Progress tends to keep coming when the hard weeks have an end.")}</p><p class="block-start-label">${t("Start this week, with the last week lighter:")}</p><div class="row-actions block-lengths">${BLOCK_LENGTHS.map(n=>`<button type="button" class="btn" data-act="blockstart" data-weeks="${n}">${t("{n} weeks",{n})}</button>`).join("")}</div></section>`;
+ const pills=Array.from({length:now.weeks},(_,k)=>{const w=k+1,last=w===now.weeks;return `<li class="block-week${w===now.week?" is-now":""}${w<now.week?" is-done":""}${last?" is-lighter":""}" ${w===now.week?'aria-current="step"':""}><span>${last?t("Lighter"):w}</span></li>`;}).join("");
+ const detail=now.lighter?t("Use about 90% of your usual weights and keep the reps. The next block starts {date}.",{date:esc(fmtDate(now.nextStarts))}):t("Add a little weight or a rep when you reach the top of the range. The lighter week starts {date}.",{date:esc(fmtDate(now.lighterStarts))});
+ return `<section class="section block-card is-on" aria-labelledby="block-heading"><div class="block-head"><h2 id="block-heading">${now.lighter?t("Lighter week"):t("Week {week} of {weeks}",{week:now.week,weeks:now.weeks})}</h2>${now.round>1?`<span class="muted">${t("Block {n}",{n:now.round})}</span>`:""}</div>
+ <ol class="block-weeks" aria-label="${t("Weeks in this block")}">${pills}</ol><p>${detail}</p><p class="muted">${t("Blocks repeat until you end them.")}</p>
+ <div class="row-actions">${now.lighter?"":`<button type="button" class="btn small" data-act="blocklighter">${t("Take the lighter week now")}</button>`}<button type="button" class="btn small ghost" data-act="blockend">${t("End block")}</button></div></section>`;
+}
+function viewPlan(){
  if(planLibraryOpen)return viewPlanLibrary();
  if(S.scheduleEditing)return viewScheduleEditor();
  if(S.manageSchedules)return viewScheduleManager();
  const s=activeSchedule();
- if(!s)return `<section class="section plan-overview is-empty" aria-label="${t("Schedule overview")}"><p class="eyebrow">${t("No active schedule")}</p><h2 class="display-title">${t("Train your way")}</h2><p class="muted">${t("A plan puts your workouts in order, so Today always shows what comes next. You can also train without one and pick a workout each day.")}</p><button class="btn primary" data-act="openplans">${t("Choose a ready-made plan")}</button><button class="btn" data-act="manageschedules">${t("Make your own plan")}</button><button type="button" class="btn ghost" data-destination="library">${t("Browse workouts")}</button></section>`;
+ if(!s)return `<section class="section plan-overview is-empty" aria-label="${t("Schedule overview")}"><p class="eyebrow">${t("No active schedule")}</p><h2 class="display-title">${t("Train your way")}</h2><p class="muted">${t("A plan puts your workouts in order, so Today always shows what comes next. You can also train without one and pick a workout each day.")}</p><button class="btn primary" data-act="openplans">${t("Choose a ready-made plan")}</button><button class="btn" data-act="manageschedules">${t("Make your own plan")}</button><button type="button" class="btn ghost" data-destination="library">${t("Browse workouts")}</button></section>${blockCard()}`;
  const idx=scheduleIndex(s);
  const steps=s.days.map((id,i)=>{
   const w=id?getDay(id):null,state=i===idx?"current":s.mode==="cycle"&&i<idx?"done":"";
@@ -1119,7 +1144,7 @@ function viewExercises(){
  }).join("");
  return `<section class="section plan-overview" aria-label="${t("Active schedule")}"><div class="plan-overview-head"><div><h2 class="display-title">${esc(s.name)}</h2><p class="muted">${s.mode==="weekly"?t("Weekly plan that follows your calendar"):t("Repeating sequence of {n} steps, not tied to weekdays",{n:s.days.length})}</p></div></div><ol class="plan-steps">${steps}</ol>
  ${nextSlot()==null?`<p class="notice">${s.mode==="weekly"?t("Today is a rest day."):t("Rest is next in your sequence.")} ${t("You can still log any workout from Today.")}</p>`:""}
- <div class="row-actions two">${s.mode==="cycle"?`<button class="btn ghost" data-act="skipscheduled">${nextSlot()==null?t("Mark rest complete"):t("Skip {name}",{name:esc(getDay(nextSlot())?.name||t("step"))})}</button>`:""}<button class="btn" data-act="editschedule" data-id="${esc(s.id)}">${s.mode==="weekly"?t("Edit week"):t("Edit sequence")}</button></div><div class="plan-links"><button type="button" class="link-btn plan-manage" data-act="manageschedules">${t("Your plans")}</button><button type="button" class="link-btn" data-act="openplans">${t("Ready-made plans")}</button></div></section>`;
+ <div class="row-actions two">${s.mode==="cycle"?`<button class="btn ghost" data-act="skipscheduled">${nextSlot()==null?t("Mark rest complete"):t("Skip {name}",{name:esc(getDay(nextSlot())?.name||t("step"))})}</button>`:""}<button class="btn" data-act="editschedule" data-id="${esc(s.id)}">${s.mode==="weekly"?t("Edit week"):t("Edit sequence")}</button></div><div class="plan-links"><button type="button" class="link-btn plan-manage" data-act="manageschedules">${t("Your plans")}</button><button type="button" class="link-btn" data-act="openplans">${t("Ready-made plans")}</button></div></section>${blockCard()}`;
 }
 const FOCUS_LABEL={chest:"Chest",back:"Back",shoulders:"Shoulders",arms:"Arms",legs:"Legs",glutes:"Glutes",core:"Core"};
 // Settings › You: setup's answers. Kept on this device; ready-made plans and new setups use them.
@@ -1811,11 +1836,12 @@ function deloadWeight(ex,step){
 function deloadOn(ex,step){const w=deloadWeight(ex,step),work=ex.sets.filter(s=>(s.type||"working")==="working");return w!=null&&work.length>0&&work.every(s=>weightValue(s.w)===w);}
 // Replaces the progression hint on a stalled lift, so the card gives one piece of advice.
 function stallAside(de,g,i,done){
- if(!de.name?.trim()||measureOf(de)!=="reps"||!stalledLift(de.name)||!workWeight(de))return "";
+ const lighter=lighterWeek();
+ if(!de.name?.trim()||measureOf(de)!=="reps"||!(lighter||stalledLift(de.name))||!workWeight(de))return "";
  const step=loadStep(de,i,g),at=`data-g="${g}" data-i="${i}"`;
  if(deloadOn(de,step))return `<div class="coach-aside is-on"><p>${t("Lighter day: {weight} {unit} on every set. Keep the reps, then build back up next time.",{weight:fmtNum(deloadWeight(de,step)),unit:esc(unitWord(de.unit))})}</p>${done?"":`<button type="button" class="btn small" data-act="deloadundo" ${at}>${t("Undo")}</button>`}</div>`;
  if(done)return "";
- return `<div class="coach-aside"><p>${t("No new best in your last three sessions. A lighter day at 90% often restarts progress.")}</p><button type="button" class="btn small" data-act="deload" ${at}>${t("Use 90% today")}</button></div>`;
+ return `<div class="coach-aside"><p>${lighter?t("It's your lighter week. About 90% today lets you recover and come back stronger."):t("No new best in your last three sessions. A lighter day at 90% often restarts progress.")}</p><button type="button" class="btn small" data-act="deload" ${at}>${t("Use 90% today")}</button></div>`;
 }
 function exerciseExtras(de,g,i,m,done){
  if(!de.name?.trim())return "";
@@ -2207,7 +2233,7 @@ function progressInsights(){
 const VOLUME_TARGETS={light:[6,12],standard:[10,20],high:[15,25]};
 const volumeMuscles=()=>Object.keys(MUSCLE_HEADS).filter(m=>m!=="forearms"&&m!=="adductors");
 let volumeWeek="this";
-function volumeTargetKey(){try{const v=localStorage.getItem("gt-volume-target");if(Object.hasOwn(VOLUME_TARGETS,v))return v;}catch{}return readProfile().level==="beginner"?"light":"standard";}
+function volumeTargetKey(){try{const v=localStorage.getItem("gt-volume-target");if(Object.hasOwn(VOLUME_TARGETS,v))return v;}catch{}return [1,"1","beginner"].includes(readProfile().level)?"light":"standard";}
 function weekMuscleSets(from,to){
  const m=muscleVolumeSummary(S.sessions.filter(s=>!isCardio(s)),{from,to,unit:"kg",secondaryCredit:0.5}),sets=new Map();
  for(const x of [...m.primary,...m.secondary])sets.set(x.muscle,(sets.get(x.muscle)||0)+x.hardSets);
@@ -2874,6 +2900,9 @@ $("#app").addEventListener("click", async e => {
    if(b.dataset.sheet==="muscles"&&!String(name||"").trim()){toast(t("Name the exercise first."));return;}
    openSheet({kind:b.dataset.sheet,g:b.dataset.g||"",i:b.dataset.i,j:b.dataset.j,name},b);return;}
   if(act==="closesheet"||act==="sheetclose"){closeSheet();return;}
+  if(act==="blockstart"){const weeks=+b.dataset.weeks;if(!BLOCK_LENGTHS.includes(weeks))return;writeBlock({start:mondayOf(today()),weeks});render();toast(t("Block started: week 1 of {n}.",{n:weeks}));return;}
+  if(act==="blocklighter"){const now=blockNow();if(!now)return;writeBlock({start:dateOffset(mondayOf(today()),-(now.weeks-1)*7),weeks:now.weeks});render();toast(t("This is now your lighter week."));return;}
+  if(act==="blockend"){writeBlock(null);render();toast(t("Block ended."));return;}
   if(act==="volweek"){volumeWeek=b.dataset.week==="last"?"last":"this";render();return;}
   if(act==="swappick"){await swapExercise(b.dataset.g||"",+b.dataset.i,b.dataset.name,swapKeep&&!!document.querySelector("#swap-keep"));return;}
   if(act==="addtoworkout"){

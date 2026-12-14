@@ -1717,3 +1717,20 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .volume-key{display:inline-block;width:18px;height:10px;margin-inline-end:6px;vertical-align:-1px;border-radius:var(--radius-xs);background:color-mix(in srgb,var(--ok) 22%,transparent)}
 .volume-target{flex:0 1 12em}
 @media (forced-colors:active){.volume-band,.volume-key{background:Highlight;forced-color-adjust:none;opacity:.4}.volume-fill{background:CanvasText;forced-color-adjust:none}}
+/* Training block: a few building weeks, then a lighter one */
+.block-card h2{margin:0}
+.block-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.block-start-label{margin:4px 0 0;font-weight:600}
+.block-lengths .btn{flex:1}
+.block-weeks{list-style:none;margin:12px 0 4px;padding:0;display:flex;gap:6px}
+.block-week{flex:1;min-width:0}
+.block-week span{display:flex;align-items:center;justify-content:center;height:34px;border-radius:var(--radius-sm);border:1px solid var(--line-strong);font-weight:700;font-variant-numeric:tabular-nums;color:var(--muted);font-size:var(--fs-s);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+.block-week.is-lighter{flex:1.6}
+.block-week.is-lighter span{border-style:dashed}
+.block-week.is-done span{background:var(--surface-2);border-color:transparent}
+.block-week.is-now span{background:var(--ink);border-color:var(--ink);color:var(--bg,#fff)}
+.block-card p{margin:8px 0 0}
+.block-card .row-actions{margin-top:12px}
+.block-line{margin:2px 0 0;font-size:var(--fs-s);color:var(--muted)}
+.block-line.is-lighter{color:var(--ink);font-weight:600}
+@media (forced-colors:active){.block-week.is-now span{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
