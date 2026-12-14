@@ -928,6 +928,37 @@
         },
         "defaultUnit": {
           "$ref": "#/$defs/unit"
+        },
+        "trainingBlock": {
+          "type": "object",
+          "description": "A training block: building weeks from the Monday it started, the last week lighter. Repeats until removed.",
+          "properties": {
+            "start": {
+              "$ref": "#/$defs/date"
+            },
+            "weeks": {
+              "type": "integer",
+              "enum": [
+                4,
+                5,
+                6
+              ]
+            }
+          },
+          "required": [
+            "start",
+            "weeks"
+          ],
+          "additionalProperties": false
+        },
+        "volumeTarget": {
+          "type": "string",
+          "enum": [
+            "light",
+            "standard",
+            "high"
+          ],
+          "description": "Weekly hard sets per muscle: light 6-12, standard 10-20, high 15-25."
         }
       },
       "required": [
