@@ -1699,3 +1699,21 @@ html:has(.rest-bar){scroll-padding-bottom:130px}
 .swap-option:focus-visible{outline:2px solid var(--focus,currentColor);outline-offset:2px;border-radius:var(--radius-sm)}
 .swap-empty{font-size:var(--fs-s)}
 .swap-option__warn{font-size:var(--fs-s);color:var(--muted)}
+
+/* Sets per muscle: each muscle's week against a shaded target band */
+.weekly-volume .section-heading{flex-wrap:wrap;gap:8px}
+.weekly-volume__summary{margin:0 0 12px;font-weight:600}
+.volume-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.volume-row{display:grid;grid-template-columns:minmax(0,7em) minmax(0,1fr) 2.6em;gap:10px;align-items:center;min-height:26px;font-size:var(--fs-s)}
+.volume-row b{text-align:end;font-variant-numeric:tabular-nums}
+.volume-track{position:relative;height:10px;border-radius:var(--radius-xs);background:var(--surface-2);overflow:hidden}
+.volume-band{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 22%,transparent)}
+.volume-fill{position:absolute;inset-block:2px;inset-inline-start:0;border-radius:var(--radius-xs);background:var(--control)}
+.volume-row.is-in .volume-fill{background:var(--ok)}
+.volume-row.is-over .volume-fill{background:var(--ink)}
+.volume-row.is-under .volume-row__name{color:var(--muted)}
+.weekly-volume__key{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:14px}
+.weekly-volume__key p{margin:0;font-size:var(--fs-s);flex:1 1 16em}
+.volume-key{display:inline-block;width:18px;height:10px;margin-inline-end:6px;vertical-align:-1px;border-radius:var(--radius-xs);background:color-mix(in srgb,var(--ok) 22%,transparent)}
+.volume-target{flex:0 1 12em}
+@media (forced-colors:active){.volume-band,.volume-key{background:Highlight;forced-color-adjust:none;opacity:.4}.volume-fill{background:CanvasText;forced-color-adjust:none}}

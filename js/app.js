@@ -2202,6 +2202,36 @@ function progressInsights(){
  const sub=recent.sessions?(planned?t("Your average over the last four full weeks, with {n} planned.",{n:planned}):t("Your average over the last four full weeks.")):t("The summary below fills in as you log workouts.");
  return `<section class="progress-summary" aria-label="${t("Summary of your training")}"><h2 class="progress-summary__lead">${lead}</h2><p class="muted">${sub}</p>${items.length?`<ul class="insights">${items.slice(0,5).map(x=>`<li class="insight is-${x.tone}"><div><strong>${esc(x.title)}</strong><span>${esc(x.detail)}</span></div>${x.lift?`<button type="button" class="btn small ghost" data-act="progresslift" data-name="${esc(x.lift)}">${t("See lift")}</button>`:""}</li>`).join("")}</ul>`:""}</section>`;
 }
+/* ---------- weekly sets per muscle ---------- */
+// Hard sets each muscle got in a week, against a range. Helper work counts at half, as in Muscle balance.
+const VOLUME_TARGETS={light:[6,12],standard:[10,20],high:[15,25]};
+const volumeMuscles=()=>Object.keys(MUSCLE_HEADS).filter(m=>m!=="forearms"&&m!=="adductors");
+let volumeWeek="this";
+function volumeTargetKey(){try{const v=localStorage.getItem("gt-volume-target");if(Object.hasOwn(VOLUME_TARGETS,v))return v;}catch{}return readProfile().level==="beginner"?"light":"standard";}
+function weekMuscleSets(from,to){
+ const m=muscleVolumeSummary(S.sessions.filter(s=>!isCardio(s)),{from,to,unit:"kg",secondaryCredit:0.5}),sets=new Map();
+ for(const x of [...m.primary,...m.secondary])sets.set(x.muscle,(sets.get(x.muscle)||0)+x.hardSets);
+ return sets;
+}
+function weeklyVolume(){
+ const now=today(),monday=dateOffset(now,-((new Date(now+"T12:00:00Z").getUTCDay()+6)%7)),last=volumeWeek==="last";
+ const from=last?dateOffset(monday,-7):monday,to=last?dateOffset(monday,-1):now;
+ const key=volumeTargetKey(),[lo,hi]=VOLUME_TARGETS[key],sets=weekMuscleSets(from,to);
+ const rows=volumeMuscles().map(m=>({m,n:Math.round((sets.get(m)||0)*10)/10}));
+ const scale=Math.max(hi*1.25,...rows.map(r=>r.n)),pct=v=>Math.round(v/scale*1000)/10;
+ const state=n=>n<lo?"under":n>hi?"over":"in";
+ const under=rows.filter(r=>state(r.n)==="under").sort((a,b)=>a.n-b.n),over=rows.filter(r=>state(r.n)==="over").sort((a,b)=>b.n-a.n);
+ const names=list=>listWords(list.slice(0,3).map(r=>muscleWord(r.m)));
+ const inRange=rows.length-under.length-over.length;
+ const summary=!rows.some(r=>r.n>0)?(last?t("No hard sets last week."):t("No hard sets yet this week. Each workout fills this in.")):!under.length&&!over.length?t("Every muscle is in range."):
+  [t("{n} of {total} muscles in range.",{n:inRange,total:rows.length}),under.length?t("Lowest: {muscles}.",{muscles:names(under)}):"",over.length?t("Over {hi}: {muscles}.",{hi,muscles:names(over)}):""].filter(Boolean).join(" ");
+ const word={under:t("below target"),in:t("in range"),over:t("over target")};
+ const list=rows.map(({m,n})=>{const st=state(n);return `<li class="volume-row is-${st}"><span class="volume-row__name">${esc(muscleName(m))}</span><span class="volume-track" aria-hidden="true"><span class="volume-band" style="inset-inline-start:${pct(lo)}%;width:${pct(hi-lo)}%"></span><span class="volume-fill" style="width:${pct(n)}%"></span></span><b>${tidyNumber(n)}</b><span class="sr-only">${word[st]}</span></li>`;}).join("");
+ return `<section id="progress-volume" class="section weekly-volume" aria-labelledby="weekly-volume-heading"><div class="section-heading"><h2 id="weekly-volume-heading">${t("Sets per muscle")}</h2><span class="seg" role="group" aria-label="${t("Week")}">${[["this",t("This week")],["last",t("Last week")]].map(([w,l])=>`<button type="button" data-act="volweek" data-week="${w}" aria-pressed="${volumeWeek===w}">${l}</button>`).join("")}</span></div>
+ <p class="weekly-volume__summary">${esc(summary)}</p>
+ <ul class="volume-list">${list}</ul>
+ <div class="weekly-volume__key"><p class="muted"><span class="volume-key" aria-hidden="true"></span>${t("Target {lo}–{hi} hard sets a week. Helper muscles count half.",{lo,hi})}</p><label class="field-label volume-target">${t("Target")}<select data-volume-target>${[["light",t("6–12 sets, lighter")],["standard",t("10–20 sets")],["high",t("15–25 sets, high")]].map(([v,l])=>`<option value="${v}" ${v===key?"selected":""}>${l}</option>`).join("")}</select></label></div></section>`;
+}
 function progressEmpty(text){
  return `<section class="section empty-start" aria-label="${t("Nothing to chart yet")}"><h2 class="display-title">${t("Nothing to chart yet")}</h2><p class="muted">${text}</p><button type="button" class="btn primary" data-destination="home">${t("Go to Today")}</button></section>`;
 }
@@ -2258,7 +2288,7 @@ function viewProgress(){
     <h4>${t("Primary hard-set trend")}</h4>${muscle.weekly.length?chartSVG(muscle.weekly.map(w=>({x:Date.parse(w.week+"T12:00:00Z"),y:w.primary.reduce((sum,m)=>sum+m.hardSets,0)})),"var(--accent-line)",t("primary hard sets")):""}
     <h4>${t("Weekly muscle training")}</h4>${muscle.weekly.length?muscle.weekly.map(w=>`<details><summary>${t("Week of {week}",{week:esc(w.week)})}</summary><table><tbody>${muscleRows(w.primary,t("Primary"))}${muscleRows(w.secondary,t("Secondary"))}${muscleRows([{...w.unknown,muscle:t("Unknown")}],t("Unclassified"))}</tbody></table></details>`).join(""):`<p class="empty">${t("No muscle-volume data in this range.")}</p>`}</details></details>
   </section>`;
-  return `${glossary(["hard","volume"],summary.unit)}${progressInsights()}${analyticsFilterBar(filter,"progress-range")}${analyticsHTML}${muscleHTML}`;
+  return `${glossary(["hard","volume"],summary.unit)}${progressInsights()}${weeklyVolume()}${analyticsFilterBar(filter,"progress-range")}${analyticsHTML}${muscleHTML}`;
 }
 function viewLifts(){
   if(!S.sessions.length)return progressEmpty(t("Your strength trends appear here once you've logged a session."));
@@ -2765,6 +2795,7 @@ $("#app").addEventListener("change", async e => {
    S[field]=field==='defaultUnit'?(e.target.value==='lb'?'lb':'kg'):Number(e.target.value);if(field==='defaultUnit')S.bodyUnit=S[field];
    if(!await writeLocal()){S[field]=old;toast(t("Could not save preference. Try again."));}else toast(t("Preference saved"));render();return;
   }
+  if(e.target.matches("[data-volume-target]")){try{localStorage.setItem("gt-volume-target",e.target.value);}catch{}render();return;}
   if(e.target.matches("[data-muscle-map-metric]")){muscleMapMetric=e.target.value==="volume"?"volume":"hardSets";render();return;}
   if(e.target.matches?.("[data-range-select]")){if(e.target.value==="")return;const days=Number(e.target.value);S.analyticsFilter={...(S.analyticsFilter||{workout:"",exercise:""}),from:days?dateOffset(today(),-(days-1)):"",to:""};render();return;}
   if(e.target.dataset.analytics){S.analyticsFilter={...(S.analyticsFilter||{}),[e.target.dataset.analytics]:e.target.value};render();return;}
@@ -2843,6 +2874,7 @@ $("#app").addEventListener("click", async e => {
    if(b.dataset.sheet==="muscles"&&!String(name||"").trim()){toast(t("Name the exercise first."));return;}
    openSheet({kind:b.dataset.sheet,g:b.dataset.g||"",i:b.dataset.i,j:b.dataset.j,name},b);return;}
   if(act==="closesheet"||act==="sheetclose"){closeSheet();return;}
+  if(act==="volweek"){volumeWeek=b.dataset.week==="last"?"last":"this";render();return;}
   if(act==="swappick"){await swapExercise(b.dataset.g||"",+b.dataset.i,b.dataset.name,swapKeep&&!!document.querySelector("#swap-keep"));return;}
   if(act==="addtoworkout"){
    const w=S.custom.find(x=>x.id===b.dataset.id),n=b.dataset.name;if(!w||!n)return;
